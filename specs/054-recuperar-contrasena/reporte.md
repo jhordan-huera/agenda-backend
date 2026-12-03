@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Implementada en dev · **Fecha**: 2026-11-20
+**Estado**: Publicada (2026-11-20, PR back #83 y front #69) · **Fecha**: 2026-11-20
 
 **Repos**: los dos · **Migración**: Sí: `061_recuperar_contrasena.sql`
 
