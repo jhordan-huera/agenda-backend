@@ -393,6 +393,12 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
 - Primero el celular: las cuadrículas llevan `grid-cols-1` de base y nada se sale de la pantalla.
 - Accesible: cada campo con su etiqueta, foco visible, contraste suficiente, `prefers-reduced-motion`
   respetado y textos que tengan sentido con lector de pantalla.
+- La página de reservas es la «Cabecera de marca» (spec 055, 2026-12-02): una franja ancha del color del
+  negocio (`--hero`, con su texto a 4,5:1 también en el oscuro) con la tarjeta de la reserva y «Tu reserva»
+  montadas encima; los pasos como círculos numerados unidos por una línea que se llena al avanzar; cada servicio
+  con su próxima hora libre, calculada en el navegador con las mismas reglas que los horarios; «Tu reserva» como
+  un talón. Las animaciones son sólo de CSS, cortas, responden a lo que hace el paciente y se apagan con
+  `prefers-reduced-motion`.
 
 ## Restricciones técnicas y de seguridad
 
@@ -463,4 +469,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.52.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-11-20
+**Versión**: 1.53.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-02
