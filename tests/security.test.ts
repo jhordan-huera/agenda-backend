@@ -211,6 +211,21 @@ r = await owner("PUT", `${ownerBusiness}/services/${service.id}`, { ...full, pri
 ok(r.status === 200, "ocultar el precio de un servicio", r.body);
 const hidden = (await agent()("GET", "/public/businesses/jhordan")).body.services.find((s: any) => s.id === service.id);
 ok(hidden.price === 0 && hidden.homeVisitFee === 0 && hidden.showPrice === false, "con el precio oculto no se envía el precio", hidden);
+ok(hidden.hasPrice === true, "pero sí que se cobra (spec 056: el paso «Pago» desde el inicio), sin el monto", hidden);
+r = await owner("PUT", `${ownerBusiness}/services/${service.id}`, { ...full, price: 0, homeVisitFee: 12, showPrice: false });
+const homeFee = (await agent()("GET", `/public/businesses/jhordan?t=${Date.now()}`)).body.services.find((s: any) => s.id === service.id);
+ok(
+  r.status === 200 && homeFee.hasPrice === false && homeFee.hasHomeVisitFee === true && homeFee.homeVisitFee === 0,
+  "sin precio y con recargo a domicilio oculto: dice que sólo se cobra el recargo, sin el monto",
+  homeFee,
+);
+r = await owner("PUT", `${ownerBusiness}/services/${service.id}`, { ...full, price: 45, showPrice: false });
+ok(r.status === 200, "el servicio vuelve al precio oculto de arriba", r.body);
+const publicProfile = JSON.stringify((await agent()("GET", `/public/businesses/jhordan?t=${Date.now()}`)).body);
+ok(
+  !/bankAccounts?"/.test(publicProfile) && !publicProfile.includes("0200123456"),
+  "el perfil público no lleva las cuentas para transferir ni sus números (sólo `acceptsTransfers`)",
+);
 
 console.log("Textos enormes que hacían trabajar a la API (la regla del nombre, 2026-11-14)");
 // Con la regla vieja, «a-a-a-…» de 1 MB tardaba minutos: el tiempo crecía con el cuadrado del largo.

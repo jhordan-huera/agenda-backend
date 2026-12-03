@@ -128,6 +128,13 @@ ok(r.status === 400, "la cuenta antigua también se valida", r.body);
 r = await owner("PUT", `${B}/professionals/${professional.id}`, { ...legacyBody, bankAccount: null });
 ok(r.status === 200 && r.body.bankAccounts.length === 0 && r.body.bankAccount === null, "`bankAccount: null` quita el cobro por transferencia", r.body);
 ok(storedNumbers() === "/ null", "sin cuentas: lista vacía y bank_account null", storedNumbers());
+// Spec 056: la página pública sólo dice si la agenda recibe transferencias (para el paso «Pago»), sin las cuentas.
+const withoutAccounts: PublicBusinessProfile = (await visitor("GET", `/public/businesses/${business.slug}?t=${Date.now()}`)).body;
+ok(
+  withoutAccounts.professionals.find((p) => p.id === professional.id)?.acceptsTransfers === false,
+  "sin cuentas, la página pública dice que la agenda no recibe transferencias",
+  withoutAccounts.professionals,
+);
 r = await owner("PUT", `${B}/professionals/${professional.id}`, { ...legacyBody, bankAccounts: [account, pichinchaAccount], bankAccount: null });
 ok(r.status === 200 && r.body.bankAccounts.length === 2, "si vienen las dos, manda `bankAccounts`", r.body.bankAccounts);
 r = await owner("GET", `${B}/professionals`);
@@ -144,6 +151,22 @@ const free = (
   })
 ).body;
 const profile: PublicBusinessProfile = (await visitor("GET", `/public/businesses/${business.slug}?t=${Date.now()}`)).body;
+ok(
+  profile.professionals.find((p) => p.id === professional.id)?.acceptsTransfers === true,
+  "con sus 2 cuentas, la página pública dice que la agenda recibe transferencias (spec 056)",
+  profile.professionals,
+);
+ok(
+  !JSON.stringify(profile).includes("0200123456") && !JSON.stringify(profile).includes("2200987654") &&
+    profile.professionals.every((p) => !("bankAccounts" in p) && !("bankAccount" in p)),
+  "y no lleva las cuentas: se ven al reservar",
+  profile.professionals,
+);
+ok(
+  profile.services.find((s) => s.id === paid.id)?.hasPrice === true && profile.services.find((s) => s.id === free.id)?.hasPrice === false,
+  "cada servicio dice si se cobra: el de precio sí, «Valoración gratuita» no",
+  profile.services.map((s) => [s.name, s.hasPrice]),
+);
 const now = getZonedNow(profile.business.timezone);
 const context = { ...profile, settings: profile.business.bookingSettings, now };
 const slots: { date: string; startTime: string }[] = [];

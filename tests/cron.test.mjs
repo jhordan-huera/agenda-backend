@@ -90,9 +90,12 @@ let first = lastRun();
 const remindersAfter = Number(sql("select count(*) from notifications where type = 'appointment_reminder'"));
 ok(run.code === 0 && first?.report.since === null, "primera ejecución: termina bien y queda en cron_runs", run.output.slice(-300));
 ok(first?.report.reminders > 0 && first.report.reminders === remindersAfter - remindersBefore, "pone en cola los recordatorios de las citas próximas", [first?.report.reminders, remindersAfter - remindersBefore]);
+// Los primeros días del mes la pasada también pone en cola los informes mensuales: se cuentan, así la prueba no
+// depende del día.
 ok(
-  Number(sql("select count(*) from notifications where status = 'queued'")) === queuedBefore + first.report.reminders + reminderCopies() - copiesBefore,
-  "sin Gmail no envía nada: todo sigue en cola (recordatorios y sus copias)",
+  Number(sql("select count(*) from notifications where status = 'queued'")) ===
+    queuedBefore + first.report.reminders + reminderCopies() - copiesBefore + (first.report.monthlyReports ?? 0),
+  "sin Gmail no envía nada: todo sigue en cola (recordatorios, sus copias y los informes del mes)",
 );
 ok(
   /Recordatorios: \d+ · invitaciones de calendario: \d+ · recordatorios de pago: \d+ · informes mensuales: \d+ · lista de espera: \d+ · encuestas: \d+ · controles: \d+ · reservas por la página: \d+ · pacientes nuevos del panel: \d+ · citas del panel: \d+ · series del panel: \d+ · series canceladas: \d+ · cambios de estado: \d+ · cambios de cuenta: \d+ · importaciones: \d+ · enviados/.test(run.output) &&
