@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Implementada en dev · **Fecha**: 2026-12-03
+**Estado**: Publicada (2026-12-03, PR back #86 y front #71) · **Fecha**: 2026-12-03
 
 **Repos**: los dos (el código es del front; el backend lleva la spec y la constitución) · **Migración**: No
 
