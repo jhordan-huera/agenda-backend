@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/055-reservas-cabecera-de-marca` (rama de trabajo: `dev`) · **Creada**: 2026-12-02
 
-**Estado**: Aprobada (2026-12-02, «si apruebo, haz el plan»)
+**Estado**: Implementada (2026-12-03)
 
 **Repos**:
 - **agenda-front:** la página de reservas (`/book/:slug`) y sus piezas.

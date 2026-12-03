@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/056-paso-pago-y-logo-negocio` (rama de trabajo: `dev`) · **Creada**: 2026-12-03
 
-**Estado**: Aprobada (2026-12-03, «si apruebo, haz el plan»)
+**Estado**: Implementada (2026-12-03)
 
 **Repos**:
 - **agenda-front:** el paso «Pago» de la página de reservas (`/book/:slug`) y el logo en el menú del panel.

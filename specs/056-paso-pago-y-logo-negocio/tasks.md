@@ -36,7 +36,7 @@ Rutas: `front/` = agenda-front; `back/` = agenda-backend. Sin migración. La bet
 - [X] T016 Constitución 1.54.0 en los dos repos (.specify/memory/constitution.md): el paso «Pago», los sí/no públicos sin montos ni cuentas, el logo del negocio en el menú del panel y «Letra Sora» → Geist Mono
 - [X] T017 Back: todas las suites (`npm test`)
 - [X] T018 Front: build, lint y todos los `check:*`
-- [X] T019 Recorrido de la reserva en Chromium a 1440 px en claro y en WebKit a 390 px en oscuro (y 320 px con 6 círculos), con `dev:local` y la reserva y la subida simuladas (sin emails): una cuenta y varias, precio oculto, subir, «Lo subo después» y «Ver los datos del pago», WhatsApp y «Listo», sin precio y sin cuentas, «el primero disponible» mixto, «Reservar esta hora», soltar un archivo, menos movimiento; los círculos al abrir y en «Pago»; capturas en specs/056-paso-pago-y-logo-negocio/capturas/
+- [X] T019 Recorrido de la reserva en Chromium a 1440 px en claro y en WebKit a 390 px en oscuro (y 320 px con 6 círculos), con `dev:local` y la reserva y la subida simuladas (sin emails): una cuenta y varias, precio oculto, subir, «Lo subo después» y «Ver los datos del pago», WhatsApp y «Listo», sin precio y sin cuentas, «el primero disponible» mixto, «Reservar esta hora», soltar un archivo, menos movimiento; los círculos al abrir y en «Pago»; capturas para el dueño (revisadas y borradas: no se guardan en el repo)
 - [X] T020 Capturas del panel (menú abierto, encogido y celular, claro y oscuro) con un logo ancho, uno alto, uno cuadrado, uno oscuro transparente y sin logo, más `/admin` y el modo soporte; saltos de pantalla al entrar al panel
 
 ### Lo que salió en la comprobación (2026-12-03)
@@ -45,7 +45,8 @@ Rutas: `front/` = agenda-front; `back/` = agenda-backend. Sin migración. La bet
   del mes la pasada del cron pone en cola los informes mensuales y la prueba no los contaba. Ahora los cuenta
   (`report.monthlyReports`), así no depende del día.
 - **T018**: build, lint y los 15 `check:*`, también después de los dos arreglos de abajo.
-- **T019**: 45 de 45 (Chromium a 1440 px y 320 px, WebKit a 390 px en oscuro), sin errores en la consola. A 390 px
+- **T019**: 47 de 47 (Chromium a 1440 px y 320 px, WebKit a 390 px en oscuro), sin errores en la consola; el caso
+  de una sola cuenta se sumó al hacer el reporte. A 390 px
   el número de cuenta se partía entre dos dígitos («22000000 / 00»): en `DataList` (bank-transfer-card.tsx), un
   número que no cabe al lado de la etiqueta baja entero a su línea, a la derecha; el recorrido comprueba que
   ninguno se parte a 320 y 390 px.
@@ -58,8 +59,7 @@ Rutas: `front/` = agenda-front; `back/` = agenda-backend. Sin migración. La bet
   viejas para `/admin` (504 «Outdated Optimize Dep»).
 - La demo local tiene citas de noviembre sin cerrar: los recorridos simulan el contador «Por cerrar» en 0 para
   entrar al panel, sin tocar la base.
-- Capturas en `capturas/reserva` y `capturas/panel`. No se suben: muestran el nombre y el email del dueño en la
-  demo.
+- Las capturas se revisaron y después se borraron a pedido del dueño: no se guardan en el repo.
 
 ## Dependencias
 
