@@ -429,21 +429,30 @@ function toPublicBusiness({
   return business;
 }
 
-/** Sin su cuenta, su email ni sus avisos. */
+/**
+ * Sin su cuenta, su email ni sus avisos. Las cuentas para transferir tampoco: sólo si tiene alguna (spec 056), para
+ * que la página muestre el paso «Pago» desde el inicio. Las cuentas se ven al reservar.
+ */
 function toPublicProfessional(professional: Professional): PublicProfessional {
   const { id, displayName, title, avatarUrl, allServices, serviceIds } = professional;
-  return { id, displayName, title, avatarUrl, allServices, serviceIds };
+  return { id, displayName, title, avatarUrl, allServices, serviceIds, acceptsTransfers: professional.bankAccounts.length > 0 };
 }
 
 /**
- * Con el precio oculto, ni el precio ni el recargo a domicilio salen del servidor. Las personas por
- * sesión, con su valor efectivo: 1 si el negocio no tiene las citas con varios pacientes.
+ * Con el precio oculto, ni el precio ni el recargo a domicilio salen del servidor: sólo si se cobran (spec 056,
+ * calculado antes de ocultarlos), para que la página sepa si habrá paso «Pago». Las personas por sesión, con su
+ * valor efectivo: 1 si el negocio no tiene las citas con varios pacientes.
  */
 function toPublicService(
   business: Business,
   { isActive: _active, createdAt: _created, ...service }: Service,
 ): PublicService {
-  const shown = { ...service, peoplePerSession: peopleFor(business, service) };
+  const shown = {
+    ...service,
+    peoplePerSession: peopleFor(business, service),
+    hasPrice: service.price > 0,
+    hasHomeVisitFee: service.homeVisitFee > 0,
+  };
   return isPriceVisible(shown) ? shown : { ...shown, price: 0, homeVisitFee: 0 };
 }
 

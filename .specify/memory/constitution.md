@@ -133,6 +133,11 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   mano y sin contar en el tope. Al subirse el comprobante, el profesional de la agenda recibe el email y el
   aviso aunque no tenga activados los avisos de sus citas. Sin el interruptor, el enlace de pago sigue como
   siempre.
+- El paso «Pago» de la reserva (spec 056, 2026-12-03): cuando la cita se cobra y la agenda tiene cuentas, el último
+  paso, después de «Confirmar», muestra las cuentas y deja subir el comprobante o enviarlo por WhatsApp. La cita ya
+  está reservada y el paso es opcional siempre («Lo subo después»), también con «Pedir el comprobante de pago». Las
+  cuentas se siguen viendo sólo después de reservar: la página pública sólo dice si una agenda recibe
+  transferencias y si un servicio se cobra, sin números de cuenta ni el precio oculto.
 - «Por cobrar» (spec 046, 2026-11-12): lo que debe cada paciente son sus sesiones Completadas, con precio y sin
   la marca de pagada, atendidas desde el día en que se publicó la función (`PENDING_PAYMENTS_SINCE`: lo anterior
   no cuenta, para no mostrar como deuda lo que ya se cobró sin marcar). Cuenta para el paciente principal, el que
@@ -381,8 +386,8 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
 
 ### VII. Diseño coherente, accesible y para el celular
 
-- Letra Sora. Estilo SaaS: lienzo `--canvas`, tarjetas, degradado del tomate al tono del durazno de la
-  marca.
+- Letra Geist Mono en todo (desde el 2026-11-16); sólo el nombre del logotipo en Geist. Estilo SaaS: lienzo
+  `--canvas`, tarjetas, degradado del tomate al tono del durazno de la marca.
 - Dos modos, claro y oscuro: cada persona elige el suyo en su cuenta (Claro, Oscuro o Automático,
   por defecto Automático) y las páginas de los pacientes siguen a su aparato. Los dos salen de los
   mismos colores del negocio o del super admin, con contraste AA. Los emails, lo impreso, el QR y
@@ -399,6 +404,9 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   con su próxima hora libre, calculada en el navegador con las mismas reglas que los horarios; «Tu reserva» como
   un talón. Las animaciones son sólo de CSS, cortas, responden a lo que hace el paciente y se apagan con
   `prefers-reduced-motion`.
+- El menú del panel de un negocio lleva su logo en lugar del calendario de Agenda360 (spec 056, 2026-12-03), entero
+  sobre una placa blanca en un hueco fijo, con «Agenda360» al lado; sin logo, el calendario. /admin sigue con el
+  calendario.
 
 ## Restricciones técnicas y de seguridad
 
@@ -469,4 +477,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.53.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-02
+**Versión**: 1.54.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-03

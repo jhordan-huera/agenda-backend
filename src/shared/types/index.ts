@@ -1906,10 +1906,18 @@ export type PublicBusiness = Omit<
   | "paymentReminders"
   | "createdAt"
 >;
-/** Sin su cuenta, su email ni sus avisos. */
-export type PublicProfessional = Pick<Professional, "id" | "displayName" | "title" | "avatarUrl" | "allServices" | "serviceIds">;
-/** Con el precio oculto (`showPrice` false), `price` y `homeVisitFee` llegan a 0. */
-export type PublicService = Omit<Service, "isActive" | "createdAt">;
+/**
+ * Sin su cuenta, su email ni sus avisos. `acceptsTransfers` (spec 056): si tiene cuentas para transferir, sin
+ * mostrarlas (se ven al reservar). Así la página de reservas sabe desde el inicio si habrá paso «Pago».
+ */
+export type PublicProfessional = Pick<Professional, "id" | "displayName" | "title" | "avatarUrl" | "allServices" | "serviceIds"> & {
+  acceptsTransfers: boolean;
+};
+/**
+ * Con el precio oculto (`showPrice` false), `price` y `homeVisitFee` llegan a 0. `hasPrice` y `hasHomeVisitFee`
+ * (spec 056) dicen sólo si se cobran, sin el monto: así la página de reservas sabe si habrá paso «Pago».
+ */
+export type PublicService = Omit<Service, "isActive" | "createdAt"> & { hasPrice: boolean; hasHomeVisitFee: boolean };
 /** Sin el motivo: el cliente sólo necesita saber que esas horas no están disponibles. */
 export type PublicBlockedTime = Omit<BlockedTime, "reason" | "createdAt">;
 
