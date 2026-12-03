@@ -40,7 +40,7 @@ Rutas: `front/` = agenda-front. El backend sólo lleva la spec y la constitució
 - [X] T017 front/scripts/check-booking-page.ts y `npm run check:booking-page`: la próxima hora frente al paso «Fecha y hora» (anticipación, bloqueos, ocupadas y varias agendas), los textos y las descripciones repetidas
 - [X] T018 Constitución 1.53.0 en los dos repos (.specify/memory/constitution.md)
 - [X] T019 Front: build, lint, `check:contrast`, `check:waitlist`, `check:control-reminders` y `check:booking-page`; el peso de la ruta de reservas antes y después
-- [X] T020 Recorrido en Chromium a 1440 px en claro y en WebKit a 390 px en oscuro (y 320 px), con `dev:local`: una agenda y varias, pareja, transferencia, «Reservar esta hora», «Reservar mi control», página no encontrada, teclado y menos movimiento; capturas en specs/055-reservas-cabecera-de-marca/capturas/
+- [X] T020 Recorrido en Chromium a 1440 px en claro y en WebKit a 390 px en oscuro (y 320 px), con `dev:local`: una agenda y varias, pareja, transferencia, «Reservar esta hora», «Reservar mi control», página no encontrada, teclado y menos movimiento; capturas para el dueño (revisadas y borradas: no se guardan en el repo)
 - [X] T021 Saltos de pantalla medidos al abrir y al avanzar (build por HTTP/2 y `web-vitals`)
 
 ## Dependencias
