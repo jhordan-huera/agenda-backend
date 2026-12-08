@@ -306,6 +306,13 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   abren su detalle por negocio (spec 042, 2026-11-11), con la misma regla: sólo cifras, nunca pacientes ni
   citas sueltas; quiénes son se ve en el modo soporte. Ahí cuentan también los suspendidos, con su marca,
   porque la tarjeta los cuenta.
+- La analítica también se ve por mes (spec 057, 2026-12-07): el selector «Mes» al lado de 30 y 90 días, y la
+  pestaña «Mes a mes» con los últimos 12 meses de la plataforma. Cada mes tiene su foto, que prepara el cron
+  como las de 30 y 90 días: cada mañana el mes en curso (desde el día 2, hasta ayer, frente a los mismos días
+  del anterior) y el anterior, y los meses pasados que falten, solos. Las fotos de los meses no se borran, y al
+  volver a preparar un mes no bajan las cifras que salen de registros que se borran con el tiempo (la campana,
+  la actividad): se avisa cuando faltan. Un negocio suspendido sale también de los meses pasados al leerlos. La
+  salud y las ventas son de hoy: con un mes, se muestran las de 30 días con su aviso.
 - El informe mensual (spec 040, 2026-11-10): el día 1, desde las 8:00 de su hora, el propietario de cada
   negocio activo con citas el mes anterior recibe por email el resumen de ese mes: citas, reservas online,
   recordatorios, confirmaciones, cancelaciones con tiempo, pacientes nuevos, comprobantes, ingresos
@@ -407,6 +414,11 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
 - El menú del panel de un negocio lleva su logo en lugar del calendario de Agenda360 (spec 056, 2026-12-03), entero
   sobre una placa blanca en un hueco fijo, con «Agenda360» al lado; sin logo, el calendario. /admin sigue con el
   calendario.
+- Las gráficas (spec 057, 2026-12-07) van en una sola gama: el color del panel y sus tonos (la misma tinta, otra
+  claridad, con 2:1 o más sobre la tarjeta) y grises para el periodo anterior y «Otros». Los únicos colores aparte
+  son los que ya significan algo, como los de la salud. Un pastel tiene como mucho 5 partes y «Otros». Cada gráfica
+  tiene su frase para los lectores de pantalla, su ayuda con las cifras exactas y «Ver como tabla»; alto fijo, sin
+  animación y, al cambiar de periodo, la anterior queda hasta que llega la nueva.
 
 ## Restricciones técnicas y de seguridad
 
@@ -477,4 +489,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.54.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-03
+**Versión**: 1.55.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-07

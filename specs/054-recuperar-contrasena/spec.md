@@ -2,8 +2,8 @@
 
 **Carpeta**: `specs/054-recuperar-contrasena` (rama de trabajo: `dev`) · **Creada**: 2026-11-20
 
-**Estado**: Implementada (2026-11-20), en `dev`. Plan y decisiones aprobados en el chat el 2026-11-20 (ver «Decisiones
-aprobadas»).
+**Estado**: Publicada (2026-11-20, PR back #83 y front #69). Plan y decisiones aprobados en el chat el 2026-11-20
+(ver «Decisiones aprobadas»).
 
 Plan técnico: [plan.md](plan.md). Reporte: [reporte.md](reporte.md).
 
