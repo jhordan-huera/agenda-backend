@@ -361,6 +361,11 @@ ok(
   a.value,
 );
 ok(same(a.health, { score: 100, group: "healthy", reasons: [] }), "salud de A: 100, sano", a.health);
+ok(
+  same(a.counts, { completed: 24, noShow: 6, cancelled: 5, total: 45, online: 12, reached: 20, confirmedReached: 8, createdInPeriod: false }),
+  "las cuentas de A para los totales (spec 057): 24 atendidas, 6 no asistió, 5 canceladas de 45, 12 online, 8 confirmadas de 20",
+  a.counts,
+);
 ok(same(a.upsell, ["Equipo completo: 3 de 3 usuarios"]), "listo para subir de plan: el equipo completo de Pro", a.upsell);
 const a90 = of(A, snapshot90);
 ok(a90.appointments === 72 && a90.growth === "new" && a90.previousAppointments === 0, "en 90 días: 72 citas y «nuevo» (antes no tenía)", [a90.appointments, a90.growth]);
@@ -371,7 +376,7 @@ ok(b.noShowRate === 0.05 && b.averageTicket === 30 && b.growth === 0 && b.online
 ok(c.noShowRate === 0.1 && c.onlineRate === 0.5 && c.averageTicket === 20, "C: 2 de 20 no asistió, 10 de 20 online y ticket $20", c);
 ok(e.noShowRate === 0.4 && e.onlineRate === 0.25, "E: 8 de 20 no asistió y 5 de 20 online", e);
 ok(f.fewData && f.noShowRate === 0.4 && f.appointments === 5, "F: 5 citas, «pocos datos» (su tasa se ve, con la marca)", f);
-ok(g.growth === "new" && g.appointments === 0 && g.fewData, "G (de hace 5 días): «nuevo», con ceros", g);
+ok(g.growth === "new" && g.appointments === 0 && g.fewData && g.counts?.createdInPeriod === true, "G (de hace 5 días): «nuevo», con ceros (creado dentro del periodo)", g);
 ok(of(H) === undefined && of(H, snapshot90) === undefined, "H: suspendido, no está en la foto (ni en la de 90 días)", of(H));
 const s = of(S);
 ok(same(s.agendas, { active: 2, contracted: 2 }) && s.features.multiAgenda, "S (Business): 2 de 2 agendas contratadas, varias agendas", s.agendas);
@@ -410,6 +415,12 @@ ok(
   same(typeA.topDays.map((d) => [d.day, d.appointments]), top(demandDays)) && same(typeA.topHours.map((d) => [d.hour, d.appointments]), top(demandHours)),
   "los 3 días y las 3 horas de más demanda",
   { snapshot: [typeA.topDays, typeA.topHours], esperado: [top(demandDays), top(demandHours)] },
+);
+const sorted = (counts: Map<number, number>) => [...counts.entries()].sort((x, y) => x[0] - y[0]);
+ok(
+  same(typeA.demand?.days.map((d) => [d.day, d.appointments]), sorted(demandDays)) && same(typeA.demand?.hours.map((d) => [d.hour, d.appointments]), sorted(demandHours)),
+  "la demanda entera (spec 057): cada día de la semana y cada hora, en orden",
+  typeA.demand,
 );
 const typeB = type(TYPE_B)!;
 ok(typeB.fewData && typeB.withData === 2 && typeB.medians.noShowRate === null, "tipo B: sólo 2 con datos, «pocos datos» y sin medianas", typeB);
@@ -564,6 +575,49 @@ ok(
   "adopción: el % de negocios activos que usa cada función",
   adoption,
 );
+console.log("Los totales nuevos de la plataforma (spec 057)");
+ok(snapshot.version === 2 && snapshot90.version === 2 && snapshot.month === undefined && snapshot.businesses.every((biz) => biz.counts), "la foto es de la versión 2, sin mes, y cada negocio trae sus cuentas");
+const counted = (pick: (counts: NonNullable<BusinessAnalytics["counts"]>) => number) => sumOf((biz) => pick(biz.counts!));
+const rate = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 10_000) / 10_000 : null);
+const inDollars = snapshot.businesses.filter((biz) => biz.currency === "USD");
+const booked = sumOf((biz) => biz.appointments);
+ok(
+  snapshot.platform.booked === booked &&
+    same(snapshot.platform.outcomes, {
+      completed: counted((x) => x.completed),
+      noShow: counted((x) => x.noShow),
+      cancelled: counted((x) => x.cancelled),
+      unclosed: sumOf((biz) => biz.unclosed),
+    }),
+  "citas sin cancelar y cómo terminaron: las sumas de los negocios",
+  [snapshot.platform.booked, snapshot.platform.outcomes],
+);
+ok(
+  same(snapshot.platform.rates, {
+    onlineRate: rate(counted((x) => x.online), booked),
+    noShowRate: rate(counted((x) => x.noShow), counted((x) => x.completed) + counted((x) => x.noShow)),
+    cancelRate: rate(counted((x) => x.cancelled), counted((x) => x.total)),
+    confirmRate: rate(counted((x) => x.confirmedReached), counted((x) => x.reached)),
+  }),
+  "las tasas de la plataforma, con todas las citas juntas",
+  snapshot.platform.rates,
+);
+ok(
+  same(snapshot.platform.revenue, {
+    estimated: Math.round(inDollars.reduce((total, biz) => total + biz.estimatedRevenue, 0) * 10_000) / 10_000,
+    collected: Math.round(inDollars.reduce((total, biz) => total + biz.collected, 0) * 10_000) / 10_000,
+    otherCurrency: snapshot.businesses.length - inDollars.length,
+  }),
+  "los ingresos en dólares (los de otra moneda se cuentan aparte)",
+  snapshot.platform.revenue,
+);
+ok(
+  snapshot.platform.businessesWithAppointments === snapshot.businesses.filter((biz) => biz.appointments > 0).length &&
+    snapshot.platform.newBusinesses === snapshot.businesses.filter((biz) => biz.counts?.createdInPeriod).length &&
+    snapshot.platform.newBusinesses! >= 1,
+  "los negocios con citas y los nuevos (G, entre ellos)",
+  [snapshot.platform.businessesWithAppointments, snapshot.platform.newBusinesses],
+);
 const withoutData = of(B);
 ok(withoutData.value.noShowBefore === null && withoutData.value.since === null, "sin recordatorios ni confirmaciones, no hay antes y después", withoutData.value);
 
@@ -609,7 +663,7 @@ const afterSix = getZonedNow(ZONE).minutes >= 6 * 60 && getZonedNow(ZONE).date =
 ok(
   cron.code === 0 &&
     (afterSix
-      ? /· analítica: preparada \(\d+ negocios\) · \d+ ms/.test(cron.output) && photosToday() === 2 && lastReport?.status === "prepared"
+      ? /· analítica: preparada \(\d+ negocios\)(, meses: [^·]+)? · \d+ ms/.test(cron.output) && photosToday() === 2 && lastReport?.status === "prepared"
       : / · analítica: se prepara después de las 06:00 · \d+ ms/.test(cron.output) && lastReport?.status === "early"),
   `el registro del cron: «analítica: ${afterSix ? "preparada (N negocios)" : "se prepara después de las 06:00"}»`,
   [cron.output.slice(-300), lastReport],

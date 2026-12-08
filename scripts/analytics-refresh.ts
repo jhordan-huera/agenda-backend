@@ -1,8 +1,9 @@
 /**
  * `npm run analytics:refresh`: prepara ya la foto de hoy de la analítica del super admin (spec 016), la
- * de 30 y la de 90 días, contra la base del entorno, a cualquier hora y aunque ya estuviera (la
- * reemplaza). Es para probar en local: en producción la prepara el cron de GitHub cada mañana, después
- * de las 06:00 de Ecuador (para no esperar, GitHub → Actions → «Run workflow»).
+ * de 30 y la de 90 días, y las de todos los meses desde el primero con citas (spec 057), contra la base del
+ * entorno, a cualquier hora y aunque ya estuvieran (las reemplaza). Es para probar en local: en producción las
+ * prepara el cron de GitHub cada mañana, después de las 06:00 de Ecuador (para no esperar, GitHub → Actions →
+ * «Run workflow»).
  *
  * Con la base de producción desde este equipo no hace nada: desde aquí sólo se consulta en lectura. Sólo
  * imprime cifras, nunca datos de pacientes.
@@ -24,9 +25,10 @@ try {
   const started = Date.now();
   const result = await refreshAnalytics({ force: true });
   console.info(
-    `✓ Analítica preparada: ${result.businesses ?? 0} negocios, 30 y 90 días (${Date.now() - started} ms). ` +
-      `Fotos de más de 30 días borradas: ${result.purged}.`,
+    `✓ Analítica preparada: ${result.businesses ?? 0} negocios, 30 y 90 días, y ${result.months?.prepared ?? 0} meses ` +
+      `(${Date.now() - started} ms). Fotos de más de 30 días borradas: ${result.purged}.`,
   );
+  if (result.months?.failed) process.exitCode = 1;
 } catch (error) {
   console.error("✗ No se pudo preparar la analítica:", error instanceof Error ? error.message : error);
   process.exitCode = 1;
