@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Implementada en dev · **Fecha**: 2026-12-07
+**Estado**: Publicada (2026-12-07, PR back #90 y front #75) · **Fecha**: 2026-12-07
 
 **Repos**: los dos · **Migración**: Sí: `062_analitica_por_mes.sql`
 
