@@ -251,10 +251,16 @@ adminRoutes.get(
   "/growth",
   handle((req) => adminService.getGrowthDetail(req.ctx)),
 );
-// Analítica (spec 016): la última foto que preparó el cron (?days=30|90). Lee una fila; no calcula nada.
+// Analítica (spec 016): la última foto que preparó el cron (?days=30|90) o la de un mes (?month=AAAA-MM, spec
+// 057). Lee una fila; no calcula nada.
 adminRoutes.get(
   "/analytics",
   handle((req) => analyticsService.getSnapshot(req.ctx, req.query)),
+);
+// «Mes a mes» (spec 057): los meses con foto y lo justo de los últimos 12 para las gráficas.
+adminRoutes.get(
+  "/analytics/months",
+  handle((req) => analyticsService.getMonths(req.ctx)),
 );
 // El calendario de la plataforma (spec 035): sólo cifras por día, hora, negocio, agenda y estado; nunca
 // pacientes ni citas sueltas. Se calcula al abrirlo, con un rango de 42 días como mucho.

@@ -142,6 +142,7 @@ export const TABLE_INFO: Record<string, { label: string; retention: string }> = 
   panel_notice_reads: { label: "Avisos de la campana leídos", retention: "30 días, con su aviso" },
   panel_notice_state: { label: "«Marcar todo como leído» de cada persona", retention: "Nunca (una fila por persona)" },
   analytics_snapshots: { label: "Fotos de la analítica", retention: "30 días" },
+  analytics_month_snapshots: { label: "Fotos de la analítica por mes", retention: "Nunca" },
   database_stats: { label: "Historial del tamaño de la base", retention: "400 días" },
   backup_runs: { label: "Copias de seguridad registradas", retention: "1 año" },
   platform_settings: { label: "Configuración de la plataforma", retention: "Nunca (una fila)" },
