@@ -1578,6 +1578,12 @@ export interface AdminBillingList {
  */
 export type AnalyticsPeriodDays = 30 | 90;
 
+/** Un mes del calendario (spec 057): «AAAA-MM». */
+export type AnalyticsMonth = string;
+
+/** El periodo que se mira en la analítica: los últimos 30 o 90 días, o un mes (spec 057). */
+export type AnalyticsPeriod = { days: AnalyticsPeriodDays } | { month: AnalyticsMonth };
+
 /** Las funciones de Agenda360 cuyo uso se mide en cada negocio (R6). */
 export type FeatureKey =
   | "bookingPage"
@@ -1681,6 +1687,25 @@ export interface BusinessAnalytics {
     since: ISODate | null;
   };
   fewData: boolean;
+  /**
+   * Las cuentas con que se calculan sus tasas, para sumar las de la plataforma (spec 057). Las fotos de antes
+   * de la 057 no las tienen.
+   */
+  counts?: {
+    /** Atendidas, no asistió y canceladas del periodo. */
+    completed: number;
+    noShow: number;
+    cancelled: number;
+    /** Todas las del periodo, también las canceladas. */
+    total: number;
+    /** Reservas desde la página, sin las canceladas. */
+    online: number;
+    /** Citas (sin canceladas) que recibieron un recordatorio o un email con el enlace «Tu cita», y de ellas las confirmadas. */
+    reached: number;
+    confirmedReached: number;
+    /** El negocio se creó dentro del periodo. */
+    createdInPeriod: boolean;
+  };
 }
 
 /** Las cifras de un tipo de negocio (R3), sólo con sus negocios activos. */
@@ -1702,6 +1727,11 @@ export interface CategoryAnalytics {
   topDays: { day: DayOfWeek; appointments: number }[];
   topHours: { hour: number; appointments: number }[];
   fewData: boolean;
+  /** Toda la demanda del periodo, por día de la semana y por hora de inicio (spec 057; no está en las fotos de antes). */
+  demand?: {
+    days: { day: DayOfWeek; appointments: number }[];
+    hours: { hour: number; appointments: number }[];
+  };
 }
 
 /** Los totales de la plataforma en el periodo (R7) y la adopción de cada función (R6). */
@@ -1715,13 +1745,26 @@ export interface PlatformTotals {
   newClients: number;
   /** Negocios activos que usan cada función y su parte (0 a 1). */
   adoption: Record<FeatureKey, { businesses: number; rate: number }>;
+  /* Spec 057: para las gráficas. No están en las fotos de antes de la 057. */
+  /** Las citas del periodo sin las canceladas. */
+  booked?: number;
+  /** Cómo terminaron las citas del periodo («sin cerrar»: pasadas y todavía Pendientes o Confirmadas). */
+  outcomes?: { completed: number; noShow: number; cancelled: number; unclosed: number };
+  /** Las tasas de la plataforma, con todas las citas juntas (null: sin citas con qué calcularla). */
+  rates?: Record<AnalyticsRateKey, number | null>;
+  /** Ingresos estimados y cobrados de los negocios en dólares; `otherCurrency`: los negocios en otra moneda, que no se suman. */
+  revenue?: { estimated: number; collected: number; otherCurrency: number };
+  /** Negocios con alguna cita en el periodo (sin contar las canceladas) y negocios creados en el periodo. */
+  businessesWithAppointments?: number;
+  newBusinesses?: number;
 }
 
 /** La foto diaria de la analítica (tabla analytics_snapshots): la prepara el cron, la página sólo la lee. */
 export interface AnalyticsSnapshot {
   computedAt: ISODateTime;
-  periodDays: AnalyticsPeriodDays;
-  /** El periodo en la hora de Ecuador: desde (incluido) y hasta (hoy, sin incluir). */
+  /** Los días del periodo: 30 o 90, o los del mes (los que ya pasaron, si está en curso). */
+  periodDays: number;
+  /** El periodo en la hora de Ecuador: desde (incluido) y hasta (sin incluir; hoy, salvo en un mes cerrado). */
   from: ISODate;
   to: ISODate;
   /** Una por negocio activo: los suspendidos no salen en la analítica (2026-11-10; las fotos de antes sí los traen). */
@@ -1729,6 +1772,59 @@ export interface AnalyticsSnapshot {
   /** Una por tipo con negocios activos, más «Sin tipo» si hace falta. */
   categories: CategoryAnalytics[];
   platform: PlatformTotals;
+  /** 2 desde la spec 057 (con `counts`, `demand` y los totales nuevos); sin esto, una foto de antes. */
+  version?: number;
+  /** Sólo en la foto de un mes (spec 057). */
+  month?: AnalyticsMonthInfo;
+}
+
+/** De qué mes es una foto y con qué se compara (spec 057). */
+export interface AnalyticsMonthInfo {
+  month: AnalyticsMonth;
+  /** El mes estaba en curso al prepararla: va hasta ayer y se compara con los mismos días del anterior. */
+  partial: boolean;
+  /** El periodo con que se compara, en la hora de Ecuador: desde (incluido) y hasta (sin incluir). */
+  previousFrom: ISODate;
+  previousTo: ISODate;
+  /**
+   * Cifras que salen de registros que se borran con el tiempo y faltaban al prepararla: `bell`, las lecturas de la
+   * campana (30 días); `activity`, las cancelaciones con tiempo y la importación de pacientes (la actividad, 5 meses).
+   */
+  incomplete: { bell: boolean; activity: boolean };
+}
+
+/** Lo de un mes que usan las gráficas de «Mes a mes» (spec 057): los totales de la plataforma, sólo negocios activos. */
+export interface AnalyticsMonthTotals {
+  /** Citas sin las canceladas, y de ellas las reservadas desde la página. */
+  booked: number;
+  online: number;
+  rates: Record<AnalyticsRateKey, number | null>;
+  revenue: { estimated: number; collected: number; otherCurrency: number };
+  businessesWithAppointments: number;
+  newBusinesses: number;
+  newClients: number;
+}
+
+/** Un mes de «Mes a mes». */
+export interface AnalyticsMonthPoint {
+  month: AnalyticsMonth;
+  /** ready: con su foto (o el día 1 del mes en curso, en cero); pending: todavía sin preparar. */
+  status: "ready" | "pending";
+  /** El mes en curso: «hasta hoy». */
+  partial: boolean;
+  computedAt: ISODateTime | null;
+  /** null si está pendiente. */
+  totals: AnalyticsMonthTotals | null;
+  /** Las citas (sin canceladas) de cada negocio activo en el mes, por su id: la línea de su hoja. */
+  businesses: Record<string, number>;
+}
+
+/** GET /api/admin/analytics/months (spec 057). */
+export interface AnalyticsMonths {
+  /** Los meses con su foto, del más reciente al más viejo: el selector «Mes». */
+  available: AnalyticsMonth[];
+  /** Los últimos 12 meses (o desde el primero preparado), del más viejo al más reciente, terminando en el mes en curso. */
+  series: AnalyticsMonthPoint[];
 }
 
 /** La parte de un negocio en la última foto de 30 días, para la tarjeta «Frente a su tipo» de su ficha. */

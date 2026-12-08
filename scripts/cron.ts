@@ -426,12 +426,12 @@ export function describePanelLine(report: ScheduledTasksReport): string {
 }
 
 /**
- * "· analítica: preparada (N negocios)": la foto diaria del super admin (spec 016). Sólo cifras: el
- * registro es público.
+ * "· analítica: preparada (N negocios), meses: 2 preparados": la foto diaria del super admin (spec 016) y las de
+ * los meses (spec 057), sólo si esta pasada hizo algo con ellos. Sólo cifras: el registro es público.
  */
 export function describeAnalyticsLine(report: ScheduledTasksReport): string {
   if (!report.analytics) return "";
-  const { status, businesses } = report.analytics;
+  const { status, businesses, months } = report.analytics;
   const detail =
     status === "prepared"
       ? `preparada (${plural(businesses ?? 0, "negocio", "negocios")})`
@@ -440,7 +440,14 @@ export function describeAnalyticsLine(report: ScheduledTasksReport): string {
         : status === "early"
           ? "se prepara después de las 06:00"
           : "falló (se reintenta en la próxima pasada)";
-  return ` · analítica: ${detail}`;
+  const monthsDetail = !months
+    ? ""
+    : months.failed
+      ? ", meses: fallaron (se reintentan en la próxima pasada)"
+      : months.prepared > 0 || months.pending > 0
+        ? `, meses: ${plural(months.prepared, "preparado", "preparados")}${months.pending > 0 ? `, ${plural(months.pending, "pendiente", "pendientes")} para mañana` : ""}`
+        : "";
+  return ` · analítica: ${detail}${monthsDetail}`;
 }
 
 /**
