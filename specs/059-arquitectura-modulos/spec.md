@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/059-arquitectura-modulos` (rama de trabajo: `dev`) · **Creada**: 2026-12-09
 
-**Estado**: Borrador
+**Estado**: Fase 1 implementada en dev (2026-12-09); fases 2 y 3 sin empezar
 
 **Repos**:
 - **agenda-backend:**

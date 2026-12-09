@@ -78,11 +78,11 @@ archivo va en otro commit. Ninguno mezcla funciones nuevas (RF-021).
 
 ### Comprobación de la fase 1
 
-- [ ] T021 [US3] back: `npm run typecheck`, `npm test` (84 suites, con la de las rutas) y `npm run check:modules`.
-- [ ] T022 [US3] El arranque (mediana de 10) contra T003: no más de un 10 % de diferencia.
-- [ ] T023 [US3] El recorrido de humo de T003 otra vez: lo mismo, sin errores en la consola.
-- [ ] T024 [US2] Un cambio de prueba, que no se guarda: `src/services/payment-service.ts` importa `src/modules/appointments/appointment-fields.ts`. `check:modules` lo señala con el archivo, la línea y el uso correcto. Con `MODE = "obligatoria"`, falla.
-- [ ] T025 back/specs/059-arquitectura-modulos/reporte.md: la sección de la fase 1 (requisitos, medidas, commits, cómo publicar con la 058 y su migración 063 primero).
+- [X] T021 [US3] back: `npm run typecheck`, `npm test` (84 suites, con la de las rutas) y `npm run check:modules`.
+- [X] T022 [US3] El arranque (mediana de 10) contra T003: no más de un 10 % de diferencia.
+- [X] T023 [US3] El recorrido de humo de T003 otra vez: lo mismo, sin errores en la consola.
+- [X] T024 [US2] Un cambio de prueba, que no se guarda: `src/services/payment-service.ts` importa `src/modules/appointments/appointment-fields.ts`. `check:modules` lo señala con el archivo, la línea y el uso correcto. Con `MODE = "obligatoria"`, falla.
+- [X] T025 back/specs/059-arquitectura-modulos/reporte.md: la sección de la fase 1 (requisitos, medidas, commits, cómo publicar con la 058 y su migración 063 primero).
 
 ## Fase 2: Backend, parte 2
 
