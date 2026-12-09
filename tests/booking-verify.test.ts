@@ -199,7 +199,7 @@ sql(`insert into clinical_profiles (business_id, client_id, updated_by_name) val
 r = await elena("POST", `${B}/clients/${provisional2}/confirm-claim`, {});
 ok(r.status === 409 && /historia clínica/.test(r.body.error.message), "si el paciente aparte ya tiene historia clínica, no se une", r.body);
 ok(sql(`select claimed_client_id from clients where id = '${provisional2}'`) === otherId, "y sigue por verificar");
-r = await elena("PATCH", `${B}/appointments/${c.body.appointmentId}/status`, { status: "cancelled" });
+r = await elena("PATCH", `${B}/appointments/${c.body.appointmentId}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 ok(
   r.status === 200 && count(`select count(*) from notifications where appointment_id = '${c.body.appointmentId}' and type = 'appointment_cancelled' and to_email = '${claimer2.email}'`) === 1,
   "al cancelar la cita, la cancelación llega al correo escrito",

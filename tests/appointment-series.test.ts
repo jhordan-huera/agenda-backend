@@ -614,7 +614,7 @@ ok(r.status === 200 && emailsOf([pending.created[1].id]).includes(`appointment_c
 console.log("Cancelar ésta y las siguientes");
 r = await owner("PATCH", `${B}/appointments/${ids[4]}/status`, { status: "completed", notify: false });
 ok(r.status === 200, "la 5.ª ya está «Atendida»", r.body);
-r = await owner("POST", `${B}/appointments/${ids[2]}/cancel-following`, { notify: true });
+r = await owner("POST", `${B}/appointments/${ids[2]}/cancel-following`, { notify: true, cancel: { reason: "rescheduled" } });
 ok(
   r.status === 200 && r.body.cancelled.map((a: Appointment) => a.series?.index).join(",") === "3,4,6,7" && r.body.cancelled.every((a: Appointment) => a.status === "cancelled"),
   "desde la 3.ª de 7: se cancelan la 3.ª, la 4.ª, la 6.ª y la 7.ª",
@@ -653,18 +653,18 @@ ok(
   "una sola entrada «Canceló 4 citas de la serie de … desde el …»",
   cancelLogs,
 );
-r = await owner("POST", `${B}/appointments/${ids[2]}/cancel-following`, { notify: true });
+r = await owner("POST", `${B}/appointments/${ids[2]}/cancel-following`, { notify: true, cancel: { reason: "rescheduled" } });
 ok(r.status === 409 && r.body.error.message === "No quedan citas activas de la serie desde ésta.", "repetirlo → 409 «No quedan citas activas…»", r.body);
-r = await owner("POST", `${B}/appointments/${meanwhile.body.id}/cancel-following`, {});
+r = await owner("POST", `${B}/appointments/${meanwhile.body.id}/cancel-following`, { cancel: { reason: "rescheduled" } });
 ok(r.status === 409 && r.body.error.message === "Esta cita no es de una serie.", "una cita suelta → 409 «Esta cita no es de una serie.»", r.body);
 
-const silentCancel = await owner("POST", `${B}/appointments/${couple.created[1].id}/cancel-following`, { notify: false });
+const silentCancel = await owner("POST", `${B}/appointments/${couple.created[1].id}/cancel-following`, { notify: false, cancel: { reason: "rescheduled" } });
 ok(silentCancel.status === 200 && silentCancel.body.cancelled.length === 2, "con notify: false, se cancelan", silentCancel.body);
 ok(count(`select count(*) from notifications where type = 'appointment_series_cancelled' and appointment_id in (${couple.created.map((a) => `'${a.id}'`).join(", ")})`) === 0, "pero sin ningún email");
 const silentLog = sql(`select summary from audit_logs where action = 'appointment.series_cancelled' and entity_id = '${couple.series.id}'`);
 ok(silentLog.endsWith("(sin avisar al paciente)"), "y la actividad termina en «(sin avisar al paciente)»", silentLog);
 sql(`update businesses set notification_settings = notification_settings || '{"cancellations": false}' where id = '${businessId}'`);
-r = await owner("POST", `${B}/appointments/${pending.created[0].id}/cancel-following`, {});
+r = await owner("POST", `${B}/appointments/${pending.created[0].id}/cancel-following`, { cancel: { reason: "rescheduled" } });
 ok(r.status === 200 && r.body.cancelled.length === 3, "con «Cancelaciones» apagado, se cancelan…", r.body);
 ok(count(`select count(*) from notifications where type = 'appointment_series_cancelled' and appointment_id in (${pending.created.map((a) => `'${a.id}'`).join(", ")})`) === 0, "…sin ningún email");
 sql(`update businesses set notification_settings = notification_settings || '{"cancellations": true}' where id = '${businessId}'`);
@@ -734,14 +734,14 @@ sql(`update businesses set professional_scope = 'all' where id = '${dentalId}'`)
 const third = valeriaSeries.created[2];
 r = await ricardo("PUT", `${VB}/appointments/${third.id}`, { ...valeriaInput, date: third.date, professionalId: ricardoAgenda });
 ok(r.status === 200 && r.body.professionalId === ricardoAgenda, "recepción pasa la 3.ª a otra agenda", r.body);
-r = await valeria("POST", `${VB}/appointments/${valeriaSeries.created[1].id}/cancel-following`, { notify: false });
+r = await valeria("POST", `${VB}/appointments/${valeriaSeries.created[1].id}/cancel-following`, { notify: false, cancel: { reason: "rescheduled" } });
 ok(
   r.status === 200 && r.body.cancelled.map((a: Appointment) => a.series?.index).join(",") === "2,4" &&
     sql(`select status from appointments where id = '${third.id}'`) === "confirmed",
   "«Cancelar ésta y las siguientes» de Valeria no cancela la que se pasó a otra agenda",
   r.body,
 );
-r = await valeria("POST", `${VB}/appointments/${third.id}/cancel-following`, {});
+r = await valeria("POST", `${VB}/appointments/${third.id}/cancel-following`, { cancel: { reason: "rescheduled" } });
 ok(r.status === 404, "ni la deja cancelarla desde ella (no es de su agenda)", r.body);
 
 /* --------------------------------------------------------------- Dos a la vez -- */
@@ -847,7 +847,7 @@ try {
   ok(!ntfy.received.some((n) => n.title === "Agenda360: nueva cita" && n.message.includes("Nora A.")), "sus citas no salen como «Agenda360: nueva cita»", ntfy.received.map((n) => n.title));
   ok(/series del panel: 1 · series canceladas: 0/.test(run.output), "el registro del cron lo cuenta", run.output.slice(-500));
   ntfy.received.length = 0;
-  r = await owner("POST", `${B}/appointments/${noraSeries.created[2].id}/cancel-following`, { notify: true });
+  r = await owner("POST", `${B}/appointments/${noraSeries.created[2].id}/cancel-following`, { notify: true, cancel: { reason: "rescheduled" } });
   ok(r.status === 200 && r.body.cancelled.length === 5, "se cancelan 5", r.body);
   run = await runCron(ntfy.url);
   const cancelNotices = ntfy.received.filter((n) => n.title === "Agenda360: serie de citas cancelada");

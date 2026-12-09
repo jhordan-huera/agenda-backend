@@ -101,7 +101,7 @@ console.log("El interruptor");
 let r = await join({});
 ok(r.status === 404, "con la lista apagada, anotarse responde como un negocio que no existe", r.status);
 const before = appointment(T1);
-r = await ricardo("PATCH", `${B}/appointments/${before}/status`, { status: "cancelled", notify: false });
+r = await ricardo("PATCH", `${B}/appointments/${before}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 ok(r.status === 200 && freedSlots() === 0, "con la lista apagada, cancelar no anota la hora", [r.status, freedSlots()]);
 r = await setWaitlist(elena, true);
 ok(r.status === 403, "Recepción no la enciende", r.status);
@@ -265,7 +265,7 @@ const shortEmail = mail();
 await join({ email: shortEmail, until: addDaysISO(D, -1) });
 
 const x = appointment(T1);
-r = await ricardo("PATCH", `${B}/appointments/${x}/status`, { status: "cancelled", notify: false });
+r = await ricardo("PATCH", `${B}/appointments/${x}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 ok(r.status === 200 && freedSlots() === 1, "cancelar desde el panel (sin avisar) anota la hora", [r.status, freedSlots()]);
 let result = await queueWaitlistOffers(at(addDaysISO(D, -2), "08:00"));
 ok(result.queued === 2 && result.failures === 0, "el cron avisa a dos personas", result);
@@ -289,7 +289,7 @@ ok(result.queued === 0, "la pasada siguiente no repite", result);
 console.log("\nVarias horas en un email y el tope de 3 al día");
 const y = appointment(T1);
 const z = appointment(T2);
-await ricardo("PATCH", `${B}/appointments/${y}/status`, { status: "cancelled", notify: false });
+await ricardo("PATCH", `${B}/appointments/${y}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 // Cambiar la hora también libera la anterior.
 sql(`update appointments set start_time = '${plus(T2, duration)}', end_time = '${plus(T2, duration * 2)}' where id = '${z}'`);
 ok(freedSlots() === 2, "cancelar y cambiar la hora anotan dos horas", freedSlots());
@@ -298,13 +298,13 @@ const latest = sql(`select body from notifications where to_email = '${anaEmail}
 ok(emailsTo(anaEmail, "waitlist_offer") === 2 && latest.includes(`hora=${T1.replace(":", "%3A")}`), "Ana recibe un solo email más con las horas que le sirven", [emailsTo(anaEmail, "waitlist_offer")]);
 sql(`update waitlist_entries set offers_on = '${addDaysISO(D, -2)}', offers_today = 3 where id = '${anaId}'`);
 const w = appointment(T1);
-await ricardo("PATCH", `${B}/appointments/${w}/status`, { status: "cancelled", notify: false });
+await ricardo("PATCH", `${B}/appointments/${w}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 await queueWaitlistOffers(at(addDaysISO(D, -2), "10:00"));
 ok(emailsTo(anaEmail, "waitlist_offer") === 2, "con 3 en el día, no le llega otro");
 
 console.log("\nLa anticipación mínima");
 const v = appointment(T1);
-await ricardo("PATCH", `${B}/appointments/${v}/status`, { status: "cancelled", notify: false });
+await ricardo("PATCH", `${B}/appointments/${v}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 const anyBefore = emailsTo(anyEmail, "waitlist_offer");
 const noticesBefore = count(`select count(*) from panel_notices where business_id = '${businessId}' and kind = 'waitlist_slot'`);
 await queueWaitlistOffers(at(D, plus(T1, -120)));
@@ -398,7 +398,7 @@ await queueWaitlistOffers(at(addDaysISO(D, -2), "12:10"));
 ok(count(`select count(*) from waitlist_entries where id = '${anaId}'`) === 0, "a los 30 días de cerrada se borra");
 r = await setWaitlist(ricardo, false);
 const off = appointment(T2);
-await ricardo("PATCH", `${B}/appointments/${off}/status`, { status: "cancelled", notify: false });
+await ricardo("PATCH", `${B}/appointments/${off}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 ok(freedSlots() === 0, "con la lista apagada, nada se anota");
 
 done("de la lista de espera");

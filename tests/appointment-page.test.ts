@@ -312,7 +312,7 @@ const otherAgenda = agenda();
 r = await owner("PUT", `${B}/appointments/${moving.id}`, input({ ...later, date: movedDate }, diego.id, { professionalId: otherAgenda }));
 ok(r.status === 200 && confirmedAt(moving.id) === "" && extraConfirmedAt(moving.id, emma.id) === "", "y cambiar el profesional", r.body);
 ok(await confirmBoth(), "(vuelven a confirmar)");
-r = await owner("PATCH", `${B}/appointments/${moving.id}/status`, { status: "cancelled" });
+r = await owner("PATCH", `${B}/appointments/${moving.id}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 ok(r.status === 200 && confirmedAt(moving.id) === "" && extraConfirmedAt(moving.id, emma.id) === "", "cancelarla desde el panel la borra", r.body);
 r = await owner("PATCH", `${B}/appointments/${moving.id}/status`, { status: "confirmed" });
 ok(r.status === 200 && confirmedAt(moving.id) === "", "al reactivarla sigue sin confirmar", r.body);

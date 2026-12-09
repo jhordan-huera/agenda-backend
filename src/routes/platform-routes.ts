@@ -165,7 +165,7 @@ publicRoutes.post(
 publicRoutes.post(
   "/appointments/:token/cancel",
   appointmentActionLimit,
-  handle((req) => appointmentPageService.cancel(req.params.token)),
+  handle((req) => appointmentPageService.cancel(req.params.token, req.body)),
 );
 
 // Lista de espera (spec 047): anotarse desde la página de reservas (con CAPTCHA y su propio límite) y el

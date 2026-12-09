@@ -201,11 +201,23 @@ export const seriesSql = (alias = "appointments") =>
       from appointment_series s where s.id = ${alias}.series_id)`;
 
 /**
+ * El motivo de la cancelación (spec 058): `{ source, reason, note, byName, at }`; null si la cita no tiene
+ * (no está cancelada o se canceló antes de la spec). `alias`: el de la tabla appointments, o ninguno.
+ */
+export const cancelDetailsSql = (alias?: string) => {
+  const column = (name: string) => (alias ? `${alias}.${name}` : name);
+  return `case when ${column("cancel_source")} is null then null
+               else json_build_object('source', ${column("cancel_source")}, 'reason', ${column("cancel_reason")},
+                                      'note', ${column("cancel_note")}, 'byName', ${column("cancelled_by_name")},
+                                      'at', ${isoSql(column("cancelled_at"))}) end`;
+};
+
+/**
  * Las columnas de la cita, sus otros pacientes (`extraClientIds`), quiénes confirmaron
- * (`clientConfirmations`) y su serie (`series`).
+ * (`clientConfirmations`), su serie (`series`) y el motivo de la cancelación (`cancelDetails`).
  */
 export const appointmentColumns = (alias?: string) =>
-  `${appointmentBaseColumns(alias)}, ${extraClientIdsSql(alias)} as "extraClientIds", ${clientConfirmationsSql(alias)} as "clientConfirmations", ${seriesSql(alias)} as "series"`;
+  `${appointmentBaseColumns(alias)}, ${extraClientIdsSql(alias)} as "extraClientIds", ${clientConfirmationsSql(alias)} as "clientConfirmations", ${seriesSql(alias)} as "series", ${cancelDetailsSql(alias)} as "cancelDetails"`;
 
 export const paymentReceiptColumns = columns({
   id: "id",

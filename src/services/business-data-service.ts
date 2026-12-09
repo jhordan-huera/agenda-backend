@@ -6,6 +6,7 @@ import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import {
   APPOINTMENT_STATUS_CONFIG,
   BLOCKING_STATUSES,
+  cancelReasonLabel,
   correctionTargets,
   ENDED_CORRECTION_MESSAGE,
   LOCKED_FIELDS_MESSAGE,
@@ -22,7 +23,9 @@ import {
   appointmentCorrectionSchema,
   appointmentSchema,
   appointmentStatusSchema,
+  teamCancelSchema,
   whatsAppNoticeSchema,
+  type PatientCancelInput,
 } from "../shared/lib/validations/appointment.ts";
 import { clientSchemaFor, confirmClaimSchema } from "../shared/lib/validations/client.ts";
 import { dateField } from "../shared/lib/validations/fields.ts";
@@ -31,6 +34,7 @@ import { serviceSchema } from "../shared/lib/validations/service.ts";
 import { z } from "zod";
 import type {
   Appointment,
+  AppointmentCancelDetails,
   AppointmentStatus,
   BlockedTime,
   Business,
@@ -680,6 +684,8 @@ export async function buildAppointmentFields(db: Db, businessId: string, input: 
     isVirtual: data.isVirtual,
     /** Vacío: sin elegir (ver resolveAppointmentProfessional). */
     requestedProfessionalId: data.professionalId,
+    /** El motivo si la cita pasa a «Cancelada» (spec 058, ver cancelDetailsFor). */
+    requestedCancel: data.cancel,
   };
 }
 
@@ -696,13 +702,18 @@ export const homeVisitJson = (visit: HomeVisitAddress | null) => (visit ? JSON.s
  * La base borra sola la confirmación si cambian la fecha, la hora o el profesional, o si se cancela
  * (migración 037). La de las otras personas la borra un trigger `after`, que corre después del
  * `returning`: por eso la cita se vuelve a leer al final.
+ * El motivo de la cancelación (spec 058) sale de `cancelDetails` (ver cancelDetailsFor) y sólo queda en una
+ * cita cancelada: con otro estado se borra, y la actividad conserva el motivo. `at` vacío: ahora.
  */
 export async function saveAppointment(db: Db, appointment: Appointment, rescheduled: boolean): Promise<Appointment> {
+  const cancel = appointment.status === "cancelled" ? (appointment.cancelDetails ?? null) : null;
   await db.query(
     `update appointments
         set client_id = $2, service_id = $3, date = $4, start_time = $5, end_time = $6,
             status = $7, notes = $8, price = $9, home_visit = $10, professional_id = $11, is_virtual = $12,
             scheduled_at = case when $13 then now() else scheduled_at end,
+            cancel_source = $14, cancel_reason = $15, cancel_note = $16, cancelled_by_name = $17,
+            cancelled_at = case when $14::text is null then null else coalesce($18::timestamptz, now()) end,
             payment_token = case when client_id is distinct from $2::uuid then replace(gen_random_uuid()::text, '-', '') else payment_token end,
             client_confirmed_at = case when client_id is distinct from $2::uuid then null else client_confirmed_at end,
             updated_at = now()
@@ -721,9 +732,39 @@ export async function saveAppointment(db: Db, appointment: Appointment, reschedu
       appointment.professionalId,
       appointment.isVirtual,
       rescheduled,
+      cancel?.source ?? null,
+      cancel?.reason ?? null,
+      cancel?.note ?? null,
+      cancel?.byName ?? null,
+      cancel?.at || null,
     ],
   );
   return (await one<Appointment>(db, `select ${appointmentColumns()} from appointments where id = $1`, [appointment.id]))!;
+}
+
+/**
+ * El motivo de la cancelación que queda en la cita al pasar de `before` a `nextStatus` (spec 058):
+ * - con otro estado, ninguno;
+ * - si ya estaba cancelada, el que tenía;
+ * - si se cancela, el del equipo, obligatorio (`cancel`, ver teamCancelSchema), con quien canceló y ahora.
+ * Sin motivo, la API responde que se elija (un panel abierto desde antes de la spec pide actualizar la página).
+ */
+export function cancelDetailsFor(
+  before: Pick<Appointment, "status" | "cancelDetails"> | null,
+  nextStatus: AppointmentStatus,
+  cancel: unknown,
+  byName: string,
+): AppointmentCancelDetails | null {
+  if (nextStatus !== "cancelled") return null;
+  if (before?.status === "cancelled") return before.cancelDetails ?? null;
+  const data = parseInput(teamCancelSchema, cancel);
+  return { source: "team", reason: data.reason, note: data.note, byName, at: "" };
+}
+
+/** El motivo de una cita que se crea ya cancelada, como lo deja una cancelación en la actividad (spec 058). */
+async function createdCancelChanges(db: Db, appointment: Appointment) {
+  const created = await appointmentForAudit(db, appointment);
+  return diffChanges({ ...created, cancelReason: "—", cancelNote: null }, created, APPOINTMENT_FIELDS);
 }
 
 /** La cita con los nombres que muestra la auditoría. */
@@ -750,6 +791,8 @@ async function appointmentForAudit(db: Db, appointment: Appointment): Promise<Ap
     homeAddress: appointment.homeVisit?.address ?? null,
     modality: appointment.isVirtual ? "Virtual" : appointment.homeVisit ? "A domicilio" : "En el local",
     patientConfirmed: confirmedNames.length > 0 ? joinNames(confirmedNames) : "Nadie",
+    cancelReason: cancelReasonLabel(appointment.cancelDetails ?? null) ?? "—",
+    cancelNote: appointment.cancelDetails?.note ?? null,
   };
 }
 
@@ -792,6 +835,7 @@ export function assertStatusChange(from: AppointmentStatus, to: AppointmentStatu
  * profesional al paciente, el aviso al paciente si `notifyPatient` (spec 008: sus emails entran en el cupo de
  * Gmail al enviarse, spec 015) y la entrada en la actividad que da `entry`, con «Estado» en los cambios (lo
  * que leen ntfy y la actividad). Lo usan el cambio de estado del panel y la corrección del propietario.
+ * `cancel`: el motivo si la cita se cancela (spec 058, ver cancelDetailsFor).
  */
 async function saveStatusChange(
   db: Db,
@@ -800,8 +844,13 @@ async function saveStatusChange(
   nextStatus: AppointmentStatus,
   notifyPatient: boolean,
   entry: (appointment: Appointment) => Promise<{ action: string; summary: string }>,
+  cancel?: unknown,
 ): Promise<Appointment> {
-  const updated: Appointment = { ...before, status: nextStatus };
+  const updated: Appointment = {
+    ...before,
+    status: nextStatus,
+    cancelDetails: cancelDetailsFor(before, nextStatus, cancel, actor.name),
+  };
   await assertNoConflict(db, updated);
   await assertLimitOnChange(db, before, updated);
   const appointment = await saveAppointment(db, updated, resetsSchedule(before, updated));
@@ -829,7 +878,7 @@ async function saveStatusChange(
  * fila del negocio bloqueada): la ficha y la lista «Por cerrar» (una por una y «Marcar todas», spec 018)
  * pasan por aquí. Antes, la regla de la spec 020 (assertStatusChange). Guarda la cita, libera el acceso del
  * profesional al paciente si toca, avisa al paciente si `notifyPatient` y deja su entrada en la actividad,
- * con «Estado» en los cambios (ver saveStatusChange).
+ * con «Estado» en los cambios (ver saveStatusChange). Para cancelar, `cancel` es el motivo (spec 058).
  */
 export async function changeAppointmentStatus(
   db: Db,
@@ -837,12 +886,21 @@ export async function changeAppointmentStatus(
   before: Appointment,
   nextStatus: AppointmentStatus,
   notifyPatient: boolean,
+  cancel?: unknown,
 ): Promise<Appointment> {
   assertStatusChange(before.status, nextStatus);
-  return saveStatusChange(db, actor, before, nextStatus, notifyPatient, async (appointment) => ({
-    action: `appointment.${nextStatus}`,
-    summary: `${STATUS_VERBS[nextStatus]} la cita de ${await describeAppointment(db, appointment)}${notifyPatient ? "" : WITHOUT_NOTICE}`,
-  }));
+  return saveStatusChange(
+    db,
+    actor,
+    before,
+    nextStatus,
+    notifyPatient,
+    async (appointment) => ({
+      action: `appointment.${nextStatus}`,
+      summary: `${STATUS_VERBS[nextStatus]} la cita de ${await describeAppointment(db, appointment)}${notifyPatient ? "" : WITHOUT_NOTICE}`,
+    }),
+    cancel,
+  );
 }
 
 /** El mismo lugar de una visita a domicilio (o los dos en el local). */
@@ -858,7 +916,7 @@ const sameHomeVisit = (a: HomeVisitAddress | null, b: HomeVisitAddress | null) =
  */
 function changesMoreThanNotes(
   before: Appointment,
-  fields: Omit<Awaited<ReturnType<typeof buildAppointmentFields>>, "requestedProfessionalId" | "requestedExtraClientIds">,
+  fields: Omit<Awaited<ReturnType<typeof buildAppointmentFields>>, "requestedProfessionalId" | "requestedExtraClientIds" | "requestedCancel">,
   requested: { professionalId: string; extraClientIds: string[] | undefined },
 ): boolean {
   const sameExtra =
@@ -918,9 +976,11 @@ export const appointmentService = {
     return transaction(async (db) => {
       const actor = await authorize(db, ctx, businessId, "appointments.manage", { lock: true });
       const scope = await agendaScope(db, actor, businessId);
-      const { requestedProfessionalId, requestedExtraClientIds, ...fields } = await buildAppointmentFields(db, businessId, input);
+      const { requestedProfessionalId, requestedExtraClientIds, requestedCancel, ...fields } = await buildAppointmentFields(db, businessId, input);
       // Las citas del panel nacen confirmadas: «Pendiente» es sólo para las reservas online (2026-10-17).
       if (fields.status === "pending") throw new AppError("validation", PANEL_PENDING_MESSAGE);
+      // Una cita que se registra ya «Cancelada» lleva su motivo, como toda cancelación del panel (spec 058).
+      const cancelDetails = cancelDetailsFor(null, fields.status, requestedCancel, actor.name);
       await assertClientInScope(db, scope, fields.clientId);
       const extraClientIds = await resolveExtraClients(db, {
         businessId,
@@ -945,6 +1005,7 @@ export const appointmentService = {
         paidAt: null,
         clientConfirmations: [],
         series: null,
+        cancelDetails,
         createdAt: "",
         updatedAt: "",
       };
@@ -955,8 +1016,9 @@ export const appointmentService = {
         db,
         `insert into appointments
            (business_id, client_id, service_id, professional_id, date, start_time, end_time, status, notes, price,
-            home_visit, is_virtual, source)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'dashboard')
+            home_visit, is_virtual, source, cancel_source, cancel_reason, cancel_note, cancelled_by_name, cancelled_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'dashboard', $13, $14, $15, $16,
+                 case when $13::text is null then null else now() end)
          returning ${appointmentColumns()}`,
         [
           businessId,
@@ -971,6 +1033,10 @@ export const appointmentService = {
           fields.price,
           homeVisitJson(fields.homeVisit),
           fields.isVirtual,
+          cancelDetails?.source ?? null,
+          cancelDetails?.reason ?? null,
+          cancelDetails?.note ?? null,
+          cancelDetails?.byName ?? null,
         ],
       ))!;
       const appointment = await saveExtraClients(db, inserted, extraClientIds, []);
@@ -986,6 +1052,8 @@ export const appointmentService = {
         entityType: "appointment",
         entityId: appointment.id,
         summary: `Creó la cita de ${await describeAppointment(db, appointment)}`,
+        // Registrada ya «Cancelada»: su motivo, como en toda cancelación (spec 058).
+        changes: appointment.cancelDetails ? await createdCancelChanges(db, appointment) : null,
       });
       // «Cita nueva en tu agenda» en el celular del propietario, si es de su agenda y no la agendó él (spec 013).
       await notifyNewAppointment(db, appointment, actor.userId);
@@ -1006,7 +1074,7 @@ export const appointmentService = {
       );
       const scope = await agendaScope(db, actor, businessId);
       assertAppointmentInScope(scope, before);
-      const { requestedProfessionalId, requestedExtraClientIds, ...fields } = await buildAppointmentFields(db, businessId, input);
+      const { requestedProfessionalId, requestedExtraClientIds, requestedCancel, ...fields } = await buildAppointmentFields(db, businessId, input);
       // Una cita completada queda fija: de «Editar» sólo cambian sus notas (el pago y los comprobantes van por
       // sus rutas). Y ninguna cita vuelve a Pendiente (spec 020).
       if (fields.status !== before.status) assertStatusChange(before.status, fields.status);
@@ -1029,7 +1097,14 @@ export const appointmentService = {
         requestedProfessionalId && requestedProfessionalId !== before.professionalId
           ? await resolveAppointmentProfessional(db, businessId, actor, scope, requestedProfessionalId)
           : before.professionalId;
-      const updated: Appointment = { ...before, ...fields, extraClientIds, professionalId };
+      const updated: Appointment = {
+        ...before,
+        ...fields,
+        extraClientIds,
+        professionalId,
+        // Pasar a «Cancelada» lleva su motivo; una que ya lo estaba conserva el suyo (spec 058).
+        cancelDetails: cancelDetailsFor(before, fields.status, requestedCancel, actor.name),
+      };
       // Otro profesional u otro servicio: tiene que atenderlo (una cita que ya estaba así se puede seguir editando).
       if (professionalId !== before.professionalId || updated.serviceId !== before.serviceId) {
         await assertOffersService(db, businessId, professionalId, updated.serviceId);
@@ -1066,6 +1141,7 @@ export const appointmentService = {
    * ningún email ni copia, y la actividad lo dice (spec 008). Sin `notify`, se avisa.
    * `onlyIfOpen` (la lista «Por cerrar», spec 018): sólo si la cita sigue Pendiente o Confirmada. Si otra
    * persona ya la cerró, se respeta su estado y responde `conflict` (el panel recarga la lista).
+   * `cancel`: el motivo, obligatorio para cancelar (spec 058, ver cancelDetailsFor).
    */
   async updateStatus(
     ctx: RequestContext,
@@ -1074,6 +1150,7 @@ export const appointmentService = {
     status: unknown,
     notify: unknown = true,
     onlyIfOpen: unknown = false,
+    cancel: unknown = undefined,
   ): Promise<Appointment> {
     const nextStatus = parseInput(appointmentStatusSchema, status);
     const notifyPatient = parseInput(z.boolean({ error: "Indica si se avisa al paciente" }), notify ?? true);
@@ -1095,7 +1172,7 @@ export const appointmentService = {
           `Alguien ya cerró esta cita: está «${APPOINTMENT_STATUS_CONFIG[before.status].label}». La lista se actualizó.`,
         );
       }
-      return changeAppointmentStatus(db, actor, before, nextStatus, notifyPatient);
+      return changeAppointmentStatus(db, actor, before, nextStatus, notifyPatient, cancel);
     });
   },
 
@@ -1104,6 +1181,7 @@ export const appointmentService = {
    * soporte (que entra con sus permisos, ver authorize). Pasa a Confirmada, No asistió o Cancelada con un
    * motivo de 10 a 300 caracteres, que queda en la actividad con el estado anterior y el nuevo. Sin `notify`
    * no se avisa al paciente: es un arreglo interno. Después, la cita sigue las reglas de su nuevo estado.
+   * A «Cancelada» lleva también el motivo de la cancelación (spec 058), y el texto de la corrección es su nota.
    */
   async correctStatus(ctx: RequestContext, businessId: string, appointmentId: string, input: unknown): Promise<Appointment> {
     const data = parseInput(appointmentCorrectionSchema, input ?? {});
@@ -1140,12 +1218,21 @@ export const appointmentService = {
       const from = APPOINTMENT_STATUS_CONFIG[before.status].label;
       const to = APPOINTMENT_STATUS_CONFIG[data.status].label;
       // «Sin avisar al paciente» va al final, como en todo cambio de estado: es lo que lee el aviso de ntfy.
-      return saveStatusChange(db, actor, before, data.status, data.notify, async (appointment) => ({
-        action: "appointment.status_corrected",
-        summary:
-          `Corrigió el estado de la cita de ${await describeAppointment(db, appointment)} de «${from}» a «${to}». ` +
-          `Motivo: ${data.reason}${data.notify ? "" : WITHOUT_NOTICE}`,
-      }));
+      // A «Cancelada», el motivo de la lista y el texto de la corrección como su nota (spec 058).
+      return saveStatusChange(
+        db,
+        actor,
+        before,
+        data.status,
+        data.notify,
+        async (appointment) => ({
+          action: "appointment.status_corrected",
+          summary:
+            `Corrigió el estado de la cita de ${await describeAppointment(db, appointment)} de «${from}» a «${to}». ` +
+            `Motivo: ${data.reason}${data.notify ? "" : WITHOUT_NOTICE}`,
+        }),
+        data.status === "cancelled" ? { reason: data.cancelReason, note: data.reason } : undefined,
+      );
     });
   },
 
@@ -1200,9 +1287,17 @@ export const PATIENT_LINK_ACTOR = "Paciente (desde su email)";
  * copia al profesional, el aviso al negocio y la actividad con «Estado», que es lo que lee el aviso
  * de ntfy. La hora queda libre. El acceso del rol Profesional a la ficha no se libera: eso lo decide
  * el negocio, nunca el paciente.
+ * `cancel`: el motivo y la nota que eligió el paciente, los dos opcionales (spec 058); quedan como suyos.
  */
-export async function cancelFromPatientLink(db: Db, before: Appointment): Promise<Appointment> {
-  const appointment = await saveAppointment(db, { ...before, status: "cancelled" }, false);
+export async function cancelFromPatientLink(db: Db, before: Appointment, cancel: PatientCancelInput): Promise<Appointment> {
+  const cancelDetails: AppointmentCancelDetails = {
+    source: "patient",
+    reason: cancel.reason,
+    note: cancel.note,
+    byName: PATIENT_LINK_ACTOR,
+    at: "",
+  };
+  const appointment = await saveAppointment(db, { ...before, status: "cancelled", cancelDetails }, false);
   await notifyAppointmentChange(db, before, appointment, "patient_link", null);
   await syncCalendarInvites(db, [appointment.id]);
   await logAudit(db, {

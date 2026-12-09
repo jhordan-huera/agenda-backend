@@ -111,11 +111,11 @@ ok(r.status === 200 && r.body.endTime === "24:00", "cita que termina a medianoch
 const midnightId = r.body.id;
 r = await owner("PUT", `${B}/appointments/${appointmentId}`, { ...appt, startTime: "19:00" });
 ok(r.status === 200 && r.body.startTime === "19:00" && r.body.endTime === "20:00", "reprogramar cita", r.body);
-r = await owner("PATCH", `${B}/appointments/${appointmentId}/status`, { status: "cancelled" });
+r = await owner("PATCH", `${B}/appointments/${appointmentId}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 ok(r.body?.status === "cancelled", "cancelar cita", r.body);
 r = await owner("PATCH", `${B}/appointments/${appointmentId}/status`, { status: "inventado" });
 ok(r.status === 400, "estado inválido → 400", r.body);
-r = await owner("PATCH", `${B}/appointments/${midnightId}/status`, { status: "cancelled" });
+r = await owner("PATCH", `${B}/appointments/${midnightId}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 r = await owner("DELETE", `${B}/services/${serviceId}`);
 ok(r.status === 409, "borrar servicio con citas → 409", r.body);
 r = await owner("GET", `${B}/notifications`);
