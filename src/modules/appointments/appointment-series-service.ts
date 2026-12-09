@@ -41,16 +41,10 @@ import { resolveExtraClients, saveExtraClients } from "./appointment-clients.ts"
 import { appointmentClientIds, clientNamesOf } from "../../core/people.ts";
 import { agendaScope, assertAppointmentInScope, assertClientInScope } from "../../core/agenda-scope.ts";
 import { logAudit } from "../../core/audit.ts";
-import { WITHOUT_NOTICE } from "../../services/booking-alerts.ts";
-import {
-  assertOffersService,
-  buildAppointmentFields,
-  cancelDetailsFor,
-  homeVisitJson,
-  listSchedules,
-  resolveAppointmentProfessional,
-  saveAppointment,
-} from "./appointment-service.ts";
+import { WITHOUT_NOTICE } from "./appointment-status.ts";
+import { assertOffersService, buildAppointmentFields, cancelDetailsFor, homeVisitJson, saveAppointment } from "./appointment-fields.ts";
+import { listSchedules } from "../schedules/index.ts";
+import { resolveAppointmentProfessional } from "../../services/professional-service.ts";
 import { syncCalendarInvites } from "../../services/calendar-invites.ts";
 import { findOwned } from "../../core/db/find-owned.ts";
 import { authorize, parseInput, type Actor, type RequestContext } from "../../core/context.ts";

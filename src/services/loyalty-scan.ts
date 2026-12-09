@@ -10,7 +10,8 @@ import type { Appointment, ScanAppointment, ScanClient, ScanResult } from "../sh
 import { normalizePhone } from "../shared/lib/validations/fields.ts";
 import { agendaScope, assertAppointmentInScope, assertClientInScope, ownClientCondition, type AgendaScope } from "../core/agenda-scope.ts";
 import { logAudit } from "../core/audit.ts";
-import { changeAppointmentStatus, insertClient } from "../modules/appointments/appointment-service.ts";
+import { changeAppointmentStatus } from "../modules/appointments/index.ts";
+import { insertClient } from "../modules/clients/index.ts";
 import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
 import { assertLoyaltyAllowed } from "./loyalty.ts";
 import { patientCardUrl, queueEmail } from "./notifications.ts";

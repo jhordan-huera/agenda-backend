@@ -10,7 +10,7 @@ import type {
   CloseAllResult,
 } from "../../shared/types/index.ts";
 import { agendaScope } from "../../core/agenda-scope.ts";
-import { changeAppointmentStatus } from "./appointment-service.ts";
+import { changeAppointmentStatus } from "./appointment-status.ts";
 import { authorize, parseInput, type RequestContext } from "../../core/context.ts";
 
 /**

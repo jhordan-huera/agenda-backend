@@ -13,7 +13,7 @@ import { addDaysISO, getZonedNow } from "../shared/lib/time.ts";
 import type { Business, ControlReminder, ISODate, ISODateTime, PublicControlReminder } from "../shared/types/index.ts";
 import { agendaScope } from "../core/agenda-scope.ts";
 import { logAudit } from "../core/audit.ts";
-import { PATIENT_LINK_ACTOR } from "../modules/appointments/appointment-service.ts";
+import { PATIENT_LINK_ACTOR } from "../modules/appointments/index.ts";
 import { authorize, type RequestContext } from "../core/context.ts";
 import { controlBookUrl, controlReminderUrl, queueEmail } from "./notifications.ts";
 

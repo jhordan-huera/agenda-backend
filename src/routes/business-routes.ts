@@ -1,30 +1,18 @@
-import express, { Router, type RequestHandler } from "express";
+import { Router, type RequestHandler } from "express";
 import { clientIp } from "../core/http/client-ip.ts";
 import { handle, limitRequests, queryParam } from "../core/http/handlers.ts";
 import { requireSuperAdminTwoFactor } from "../core/http/session.ts";
 import { businessService, subscriptionService, teamService, userService } from "../services/account-service.ts";
 import { auditLogService, notificationService } from "../services/activity-service.ts";
 import { billingService } from "../services/billing-service.ts";
-import { appointmentSeriesService } from "../modules/appointments/appointment-series-service.ts";
-import { appointmentsToCloseService } from "../modules/appointments/appointments-to-close.ts";
 import { clinicalAttachmentService } from "../services/clinical-attachment-service.ts";
 import { clinicalService } from "../services/clinical-service.ts";
 import { clinicalTemplateService } from "../services/clinical-template-service.ts";
-import { clientImportService } from "../modules/clients/client-import-service.ts";
-import { requireUser } from "../core/context.ts";
 import { controlReminderService } from "../services/control-reminders.ts";
 import { loyaltyScanService } from "../services/loyalty-scan.ts";
 import { loyaltyService } from "../services/loyalty.ts";
 import { patientAccountService } from "../services/patient-accounts.ts";
 import { dataExportService } from "../services/data-export-service.ts";
-import {
-  appointmentService,
-  blockedTimeService,
-  clientService,
-  scheduleService,
-  serviceService,
-  setAppointmentArrival,
-} from "../modules/appointments/appointment-service.ts";
 import { imageService } from "../services/image-service.ts";
 import { panelNoticeService } from "../services/panel-notices.ts";
 import { paymentService } from "../services/payment-service.ts";
@@ -71,12 +59,11 @@ imageRoutes.post(
 
 /**
  * Todo lo que cuelga de /api/businesses/:businessId pertenece a un negocio: cada
- * servicio comprueba que la sesión es miembro y que su rol tiene permiso.
+ * servicio comprueba que la sesión es miembro y que su rol tiene permiso. Aquí quedan las rutas de las áreas que
+ * todavía no tienen módulo (spec 059); src/routes.ts las junta con las de los módulos, detrás de la verificación en
+ * dos pasos del super admin.
  */
 export const businessRoutes = Router();
-
-// El super admin entra a los negocios en modo soporte ("Gestionar negocio"): con la verificación en dos pasos.
-businessRoutes.use(requireSuperAdminTwoFactor);
 
 businessRoutes.post(
   "/",
@@ -119,10 +106,6 @@ businessRoutes.delete(
 businessRoutes.patch(
   "/:businessId/professionals/:professionalId/calendar-invites",
   handle((req) => professionalService.setCalendarInvites(req.ctx, req.params.businessId, req.params.professionalId, req.body)),
-);
-businessRoutes.put(
-  "/:businessId/professionals/:professionalId/schedule",
-  handle((req) => scheduleService.saveWeek(req.ctx, req.params.businessId, req.body, req.params.professionalId)),
 );
 
 // Equipo
@@ -197,55 +180,6 @@ businessRoutes.post(
 businessRoutes.delete(
   "/:businessId/subscription/request",
   handle((req) => subscriptionService.cancelPlanRequest(req.ctx, req.params.businessId)),
-);
-
-// Clientes
-businessRoutes.get(
-  "/:businessId/clients",
-  handle((req) => clientService.list(req.ctx, req.params.businessId)),
-);
-businessRoutes.get(
-  "/:businessId/clients/activity",
-  handle((req) => clientService.activity(req.ctx, req.params.businessId)),
-);
-businessRoutes.post(
-  "/:businessId/clients",
-  handle((req) => clientService.create(req.ctx, req.params.businessId, req.body)),
-);
-// Importar pacientes desde un Excel o un CSV (spec 012): primero la sesión (un anónimo no hace leer
-// 4 MB), después el límite por conexión y por último el cuerpo, de hasta 4 MB (el resto de la API, 2 MB:
-// ver app.ts). El rol y el negocio los comprueba el servicio.
-businessRoutes.post(
-  "/:businessId/clients/import",
-  (req, _res, next) => {
-    requireUser(req.ctx);
-    next();
-  },
-  limitRequests({
-    name: "importar-pacientes",
-    windowMinutes: 15,
-    max: 20,
-    message: "Demasiadas importaciones seguidas. Espera unos minutos.",
-  }),
-  express.json({ limit: "4mb" }),
-  handle((req) => clientImportService.importMany(req.ctx, req.params.businessId, req.body)),
-);
-businessRoutes.get(
-  "/:businessId/clients/:clientId",
-  handle((req) => clientService.getById(req.ctx, req.params.businessId, req.params.clientId)),
-);
-businessRoutes.put(
-  "/:businessId/clients/:clientId",
-  handle((req) => clientService.update(req.ctx, req.params.businessId, req.params.clientId, req.body)),
-);
-businessRoutes.delete(
-  "/:businessId/clients/:clientId",
-  handle((req) => clientService.remove(req.ctx, req.params.businessId, req.params.clientId)),
-);
-// «Es el mismo paciente»: une un paciente «Por verificar» a la ficha cuya cédula escribió (spec 009).
-businessRoutes.post(
-  "/:businessId/clients/:clientId/confirm-claim",
-  handle((req) => clientService.confirmClaim(req.ctx, req.params.businessId, req.params.clientId, req.body)),
 );
 
 // Descargar los datos del negocio (spec 028): el propietario, todo; el rol Profesional, lo de su agenda (y
@@ -363,84 +297,7 @@ businessRoutes.patch(
   handle((req) => clinicalService.changeNoteDate(req.ctx, req.params.businessId, req.params.noteId, req.body)),
 );
 
-// Servicios
-businessRoutes.get(
-  "/:businessId/services",
-  handle((req) => serviceService.list(req.ctx, req.params.businessId)),
-);
-businessRoutes.post(
-  "/:businessId/services",
-  handle((req) => serviceService.create(req.ctx, req.params.businessId, req.body)),
-);
-businessRoutes.put(
-  "/:businessId/services/:serviceId",
-  handle((req) => serviceService.update(req.ctx, req.params.businessId, req.params.serviceId, req.body)),
-);
-businessRoutes.delete(
-  "/:businessId/services/:serviceId",
-  handle((req) => serviceService.remove(req.ctx, req.params.businessId, req.params.serviceId)),
-);
-
-// Citas
-businessRoutes.get(
-  "/:businessId/appointments",
-  handle((req) =>
-    appointmentService.list(req.ctx, req.params.businessId, {
-      from: queryParam(req, "from"),
-      to: queryParam(req, "to"),
-      clientId: queryParam(req, "clientId"),
-    }),
-  ),
-);
-businessRoutes.post(
-  "/:businessId/appointments",
-  handle((req) => appointmentService.create(req.ctx, req.params.businessId, req.body)),
-);
-// Citas por cerrar (spec 018): la lista, el contador del panel y «Marcar todas como completadas». Antes
-// de /appointments/:appointmentId, que si no tomaría «to-close» por el id de una cita.
-businessRoutes.get(
-  "/:businessId/appointments/to-close",
-  handle((req) => appointmentsToCloseService.list(req.ctx, req.params.businessId, req.query)),
-);
-businessRoutes.get(
-  "/:businessId/appointments/to-close/count",
-  handle((req) => appointmentsToCloseService.count(req.ctx, req.params.businessId)),
-);
-businessRoutes.post(
-  "/:businessId/appointments/close-all",
-  handle((req) => appointmentsToCloseService.closeAll(req.ctx, req.params.businessId, req.body)),
-);
-businessRoutes.get(
-  "/:businessId/appointments/:appointmentId",
-  handle((req) => appointmentService.getById(req.ctx, req.params.businessId, req.params.appointmentId)),
-);
-businessRoutes.put(
-  "/:businessId/appointments/:appointmentId",
-  handle((req) => appointmentService.update(req.ctx, req.params.businessId, req.params.appointmentId, req.body)),
-);
-businessRoutes.patch(
-  "/:businessId/appointments/:appointmentId/status",
-  handle((req) =>
-    appointmentService.updateStatus(
-      req.ctx,
-      req.params.businessId,
-      req.params.appointmentId,
-      req.body?.status,
-      req.body?.notify,
-      req.body?.onlyIfOpen,
-      req.body?.cancel,
-    ),
-  ),
-);
-// Corregir una cita completada (spec 020): sólo el propietario, con un motivo que queda en la actividad.
-businessRoutes.post(
-  "/:businessId/appointments/:appointmentId/correct-status",
-  handle((req) => appointmentService.correctStatus(req.ctx, req.params.businessId, req.params.appointmentId, req.body)),
-);
-businessRoutes.patch(
-  "/:businessId/appointments/:appointmentId/arrival",
-  handle((req) => setAppointmentArrival(req.ctx, req.params.businessId, req.params.appointmentId, req.body?.arrived)),
-);
+// Pagos de las citas: marcar pagada y los comprobantes que subió el paciente.
 businessRoutes.patch(
   "/:businessId/appointments/:appointmentId/payment",
   handle((req) => paymentService.setPaid(req.ctx, req.params.businessId, req.params.appointmentId, req.body?.paid)),
@@ -574,53 +431,6 @@ businessRoutes.post(
   "/:businessId/clients/:clientId/pending-payments/pay",
   handle((req) => pendingPaymentsService.pay(req.ctx, req.params.businessId, req.params.clientId, req.body)),
 );
-// Citas que se repiten (spec 011): la lista de fechas (no cambia nada), crear la serie y «Cancelar ésta
-// y las siguientes».
-businessRoutes.post(
-  "/:businessId/appointment-series/preview",
-  handle((req) => appointmentSeriesService.preview(req.ctx, req.params.businessId, req.body)),
-);
-businessRoutes.post(
-  "/:businessId/appointment-series",
-  handle(async (req, res) => {
-    const created = await appointmentSeriesService.create(req.ctx, req.params.businessId, req.body);
-    res.status(201);
-    return created;
-  }),
-);
-businessRoutes.post(
-  "/:businessId/appointments/:appointmentId/cancel-following",
-  handle((req) => appointmentSeriesService.cancelFollowing(req.ctx, req.params.businessId, req.params.appointmentId, req.body)),
-);
-businessRoutes.post(
-  "/:businessId/appointments/:appointmentId/whatsapp-notice",
-  handle((req) =>
-    appointmentService.logWhatsAppNotice(req.ctx, req.params.businessId, req.params.appointmentId, req.body?.kind, req.body?.clientId),
-  ),
-);
-
-// Horario semanal y bloqueos
-businessRoutes.get(
-  "/:businessId/schedules",
-  handle((req) => scheduleService.list(req.ctx, req.params.businessId)),
-);
-businessRoutes.put(
-  "/:businessId/schedules",
-  handle((req) => scheduleService.saveWeek(req.ctx, req.params.businessId, req.body)),
-);
-businessRoutes.get(
-  "/:businessId/blocked-times",
-  handle((req) => blockedTimeService.list(req.ctx, req.params.businessId)),
-);
-businessRoutes.post(
-  "/:businessId/blocked-times",
-  handle((req) => blockedTimeService.create(req.ctx, req.params.businessId, req.body)),
-);
-businessRoutes.delete(
-  "/:businessId/blocked-times/:blockedTimeId",
-  handle((req) => blockedTimeService.remove(req.ctx, req.params.businessId, req.params.blockedTimeId)),
-);
-
 // Emails y auditoría
 businessRoutes.get(
   "/:businessId/notifications",
