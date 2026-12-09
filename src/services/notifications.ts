@@ -1,12 +1,12 @@
-import { config } from "../config.ts";
-import { appointmentColumns, businessColumns } from "../db/columns.ts";
-import { many, one, type Db } from "../db/pool.ts";
+import { config } from "../core/config.ts";
+import { appointmentColumns, businessColumns } from "../core/db/columns.ts";
+import { many, one, type Db } from "../core/db/pool.ts";
 import { APPOINTMENT_PAGE_DAYS, canCancelOnline, isFollowUpDate, PAYMENT_REMINDERS_PER_APPOINTMENT } from "../shared/lib/constants/business.ts";
 import { emailTemplates, type AppointmentEmailData, type EmailContent, type SeriesEmailDate } from "../shared/lib/email/templates.ts";
 import { joinNames } from "../shared/lib/format.ts";
 import { addDaysISO, getZonedNow, type ZonedNow } from "../shared/lib/time.ts";
 import type { Appointment, BankAccount, Business, EmailType } from "../shared/types/index.ts";
-import { appointmentClientIds } from "./appointment-clients.ts";
+import { appointmentClientIds } from "../core/people.ts";
 import { loyaltyProgressFor, type UnlockedReward } from "./loyalty.ts";
 import { newPatientEmailHold, publicEmailHold } from "./email-limits.ts";
 import { PASSWORD_MASK, scheduleEmailDelivery } from "./mailer.ts";

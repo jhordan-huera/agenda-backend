@@ -18,7 +18,7 @@ import {
   statusChangeNotice,
   type OnlineBooking,
 } from "../src/services/booking-alerts.ts";
-import { maskEmail, maskPhone, shortName } from "../src/services/masking.ts";
+import { maskEmail, maskPhone, shortName } from "../src/core/masking.ts";
 
 const BASE = process.env.TEST_API_URL ?? "http://localhost:4100/api";
 let failures = 0;
@@ -556,7 +556,7 @@ try {
 
   // Cambios de estado de esa cita (spec 008): con los botones y con el formulario.
   const statusNotices = () => received.filter((n) => n.message.includes("Paciente: Paciente P.") && /\nDe \S/.test(n.message));
-  r = await call("PATCH", `/businesses/${profile.business.id}/appointments/${panelAppointment.id}/status`, { status: "cancelled" });
+  r = await call("PATCH", `/businesses/${profile.business.id}/appointments/${panelAppointment.id}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
   ok(r.status === 200, "el propietario cancela la cita", r.body);
   run = await runCron();
   const cancelledNotice = statusNotices().at(-1);

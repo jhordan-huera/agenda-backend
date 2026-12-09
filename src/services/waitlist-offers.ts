@@ -1,11 +1,11 @@
-import { businessColumns } from "../db/columns.ts";
-import { many, one, type Db } from "../db/pool.ts";
+import { businessColumns } from "../core/db/columns.ts";
+import { many, one, type Db } from "../core/db/pool.ts";
 import { getAvailableSlots, offersService, scopeToProfessional } from "../shared/lib/availability.ts";
 import { dayPartOf, WAITLIST_MAX_OFFERS_PER_DAY, WAITLIST_TIMES_PER_OFFER } from "../shared/lib/constants/business.ts";
 import { emailTemplates } from "../shared/lib/email/templates.ts";
 import { addMinutesToTime, getDayOfWeek, getZonedNow } from "../shared/lib/time.ts";
 import type { Business, DayOfWeek, ISODate, WaitlistDayPart } from "../shared/types/index.ts";
-import { listSchedules } from "./business-data-service.ts";
+import { listSchedules } from "../modules/schedules/index.ts";
 import { queueEmail, waitlistBookUrl, waitlistUrl } from "./notifications.ts";
 import { addAppointmentNotice } from "./panel-notices.ts";
 import { listProfessionals } from "./professional-service.ts";

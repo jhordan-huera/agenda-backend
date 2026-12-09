@@ -1,12 +1,12 @@
-import { subscriptionColumns } from "../db/columns.ts";
-import { one, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { subscriptionColumns } from "../core/db/columns.ts";
+import { one, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { getEffectiveLimits, getPlan } from "../shared/lib/constants/plans.ts";
 import { plural } from "../shared/lib/format.ts";
 import type { PlanId, Subscription } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
-import type { AuditActor } from "./context.ts";
-import { countActiveProfessionals, countUsers } from "./plan-limits.ts";
+import { logAudit } from "../core/audit.ts";
+import type { AuditActor } from "../core/context.ts";
+import { countActiveProfessionals, countUsers } from "../core/plan-limits.ts";
 
 /** Los planes de pago renuevan cada 30 días; Free no tiene renovación. */
 export function periodEndFor(planId: PlanId): string | null {

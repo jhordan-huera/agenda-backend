@@ -1,5 +1,5 @@
 // Copia de agenda-front/src/lib/constants/appointment-status.ts: mantener ambos archivos iguales (sólo cambian las rutas de import).
-import type { AppointmentStatus } from "../../types/index.ts";
+import type { AppointmentCancelDetails, AppointmentStatus, PatientCancelReason, TeamCancelReason } from "../../types/index.ts";
 
 /*
  * Modo oscuro (spec 019): cada clase lleva su `dark:`. El fondo, el mismo color al 15 % (en el bloque de la
@@ -161,4 +161,54 @@ export function statusChangeError(from: AppointmentStatus, to: AppointmentStatus
   if (from === LOCKED_STATUS) return LOCKED_STATUS_MESSAGE;
   if (from === "confirmed") return "Una cita confirmada no vuelve a Pendiente.";
   return "Una cita no vuelve a Pendiente: para reactivarla, márcala como Confirmada.";
+}
+
+/* ------------------------------------------ El motivo de la cancelación (spec 058) -- */
+
+/**
+ * Los motivos del equipo, en el orden del diálogo. Elegir uno es obligatorio al cancelar desde el panel
+ * (decisión del dueño del producto, 2026-12-08).
+ */
+export const TEAM_CANCEL_REASONS = [
+  "patient_notified",
+  "professional_unavailable",
+  "rescheduled",
+  "other",
+] as const satisfies readonly TeamCancelReason[];
+
+/** Los motivos del paciente en «Tu cita», en el orden del diálogo. Son opcionales. */
+export const PATIENT_CANCEL_REASONS = [
+  "cannot_attend",
+  "prefers_other_date",
+  "not_needed",
+  "other",
+] as const satisfies readonly PatientCancelReason[];
+
+/** Lo que se lee de cada motivo, en el diálogo y en la ficha. */
+export const TEAM_CANCEL_REASON_LABELS: Record<TeamCancelReason, string> = {
+  patient_notified: "El paciente avisó que no puede",
+  professional_unavailable: "El profesional no puede atender",
+  rescheduled: "Se cambió a otra fecha",
+  other: "Otro",
+};
+
+export const PATIENT_CANCEL_REASON_LABELS: Record<PatientCancelReason, string> = {
+  cannot_attend: "No puedo ir a esa hora",
+  prefers_other_date: "Prefiero otra fecha",
+  not_needed: "Ya no la necesito",
+  other: "Otro",
+};
+
+/** La nota opcional de la cancelación: hasta 300 caracteres. */
+export const CANCEL_NOTE_MAX = 300;
+
+/** Lo que responde la API si el panel cancela sin motivo (un panel abierto desde antes de la spec 058). */
+export const TEAM_CANCEL_REASON_MESSAGE = "Elige el motivo de la cancelación. Si no ves dónde, actualiza la página.";
+
+/** El texto del motivo de una cita cancelada; null si no tiene (el paciente no eligió o se canceló antes). */
+export function cancelReasonLabel(details: Pick<AppointmentCancelDetails, "source" | "reason"> | null): string | null {
+  if (!details?.reason) return null;
+  return details.source === "team"
+    ? (TEAM_CANCEL_REASON_LABELS[details.reason as TeamCancelReason] ?? null)
+    : (PATIENT_CANCEL_REASON_LABELS[details.reason as PatientCancelReason] ?? null);
 }

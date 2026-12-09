@@ -1,8 +1,8 @@
-import { many, one, type Db } from "../db/pool.ts";
+import { many, one, type Db } from "../core/db/pool.ts";
 import { emailTemplates } from "../shared/lib/email/templates.ts";
 import { getFullName } from "../shared/lib/format.ts";
 import type { User } from "../shared/types/index.ts";
-import { maskEmail } from "./masking.ts";
+import { maskEmail } from "../core/masking.ts";
 import { appOrigin, queueEmail } from "./notifications.ts";
 import type { ClientConnection } from "./session-security.ts";
 

@@ -26,7 +26,7 @@ import { createConnection } from "node:net";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { resetUndeliveredInvitesSql } from "../src/services/calendar-invite-reset.ts";
-import { generateVapidKeys } from "../src/services/web-push.ts";
+import { generateVapidKeys } from "../src/core/web-push.ts";
 import { findPostgresBin } from "./postgres-bin.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;

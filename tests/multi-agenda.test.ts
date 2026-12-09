@@ -113,7 +113,7 @@ ok(mine.length > 0 && mine.every((a) => a.professionalId === valeriaAgenda.id), 
 const othersAppointment = all.find((a) => a.professionalId === ricardoAgenda.id)!;
 r = await valeria("GET", `${B}/appointments/${othersAppointment.id}`);
 ok(r.status === 404 || r.body === null, "una cita de otra agenda no existe para ella", r);
-r = await valeria("PATCH", `${B}/appointments/${othersAppointment.id}/status`, { status: "cancelled" });
+r = await valeria("PATCH", `${B}/appointments/${othersAppointment.id}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 ok(r.status === 404, "ni puede cambiarla", r.body);
 const schedules: Schedule[] = (await valeria("GET", `${B}/schedules`)).body;
 ok(schedules.length === 7 && schedules.every((s) => s.professionalId === valeriaAgenda.id), "ve sólo su horario", schedules.length);
@@ -274,7 +274,7 @@ ok(r.status === 200 && copies() === 2 && notices() === 0, "también le llega la 
 r = await elena("POST", `${B}/appointments`, { ...base, date: slotDate, startTime: "07:30", professionalId: valeriaAgenda.id });
 ok(r.status === 200 && copies() === 3 && notices() === 0, "y de lo que agenda recepción", [copies(), notices()]);
 const byReception = r.body.id;
-r = await elena("PATCH", `${B}/appointments/${byReception}/status`, { status: "cancelled" });
+r = await elena("PATCH", `${B}/appointments/${byReception}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 ok(r.status === 200 && copies() === 4, "y de la cancelación", copies());
 const ownerLogin = sql(`select email from users where id = '${ricardoAgenda.userId}'`);
 const ownerCopies = sentTo("appointment_copy", ownerLogin);
@@ -285,7 +285,7 @@ r = await elena("POST", `${B}/appointments`, { ...base, date: slotDate, startTim
 ok(r.status === 200 && copies() === 4 && notices() === 1, "si el paciente no recibe email no hay copia: le llega el aviso de cita nueva", [copies(), notices()]);
 sql(`update businesses set notification_settings = notification_settings || '{"confirmations": true}' where id = '${rs.businessId}'`);
 
-const { transaction, pool } = await import("../src/db/pool.ts");
+const { transaction, pool } = await import("../src/core/db/pool.ts");
 const { runDailyAgendaJob } = await import("../src/services/notifications.ts");
 const morning = { date: slotDate, minutes: 7 * 60 };
 const agendas = () => Number(sql("select count(*) from notifications where type = 'professional_daily_agenda' and to_email = 'valeria.avisos@example.com'"));

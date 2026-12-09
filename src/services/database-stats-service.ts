@@ -1,6 +1,6 @@
-import { config } from "../config.ts";
-import { many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { config } from "../core/config.ts";
+import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import { daysBetween, getZonedNow } from "../shared/lib/time.ts";
 import type {
@@ -18,7 +18,7 @@ import type {
   DatabaseWork,
   DatabaseWorker,
 } from "../shared/types/index.ts";
-import { authorizeSuperAdmin, requireUser, type RequestContext } from "./context.ts";
+import { authorizeSuperAdmin, requireUser, type RequestContext } from "../core/context.ts";
 
 /**
  * La pantalla «Base de datos» del super admin principal (spec 024): qué ocupa la base, qué la hace

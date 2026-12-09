@@ -1,6 +1,6 @@
-import { appointmentColumns } from "../db/columns.ts";
-import { isUuid, many, one, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { appointmentColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { APPOINTMENT_STATUS_CONFIG } from "../shared/lib/constants/appointment-status.ts";
 import { startsSoon } from "../shared/lib/constants/loyalty.ts";
 import { emailTemplates } from "../shared/lib/email/templates.ts";
@@ -8,10 +8,11 @@ import { getZonedNow } from "../shared/lib/time.ts";
 import { scanCompleteSchema, scanLinkSchema, scanNewClientSchema, scanSchema } from "../shared/lib/validations/loyalty.ts";
 import type { Appointment, ScanAppointment, ScanClient, ScanResult } from "../shared/types/index.ts";
 import { normalizePhone } from "../shared/lib/validations/fields.ts";
-import { agendaScope, assertAppointmentInScope, assertClientInScope, ownClientCondition, type AgendaScope } from "./agenda-scope.ts";
-import { logAudit } from "./audit.ts";
-import { changeAppointmentStatus, insertClient } from "./business-data-service.ts";
-import { authorize, parseInput, type Actor, type RequestContext } from "./context.ts";
+import { agendaScope, assertAppointmentInScope, assertClientInScope, ownClientCondition, type AgendaScope } from "../core/agenda-scope.ts";
+import { logAudit } from "../core/audit.ts";
+import { changeAppointmentStatus } from "../modules/appointments/index.ts";
+import { insertClient } from "../modules/clients/index.ts";
+import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
 import { assertLoyaltyAllowed } from "./loyalty.ts";
 import { patientCardUrl, queueEmail } from "./notifications.ts";
 

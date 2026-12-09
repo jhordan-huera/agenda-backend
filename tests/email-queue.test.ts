@@ -14,7 +14,7 @@ const ok = (cond: unknown, label: string, extra?: unknown) => {
 const sql = (query: string) =>
   execFileSync("psql", [process.env.TEST_DATABASE_URL!, "-qAtc", query], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const { MAX_ATTEMPTS, processEmailQueue, retryDelayMinutes } = await import("../src/services/mailer.ts");
 
 // Sólo los emails de esta prueba.

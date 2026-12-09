@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/057-analitica-por-mes` (rama de trabajo: `dev`) · **Creada**: 2026-12-07
 
-**Estado**: Implementada (2026-12-07)
+**Estado**: Publicada (2026-12-07, PR back #90 y front #75)
 
 **Repos**:
 - **agenda-backend:**

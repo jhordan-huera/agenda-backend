@@ -1,7 +1,7 @@
-import { config, isLocalDatabaseUrl } from "../config.ts";
+import { config, isLocalDatabaseUrl } from "../core/config.ts";
 import { hashPassword } from "../services/accounts.ts";
 import { bankAccountValues } from "../services/bank-accounts.ts";
-import { many, pool, transaction, type Db } from "./pool.ts";
+import { many, pool, transaction, type Db } from "../core/db/pool.ts";
 import { createSeedDatabase } from "./seed-data.ts";
 
 /**

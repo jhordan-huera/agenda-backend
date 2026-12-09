@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
-import { config } from "../config.ts";
-import { agendaEmailSql } from "../db/columns.ts";
-import { isUuid, many, type Db } from "../db/pool.ts";
+import { config } from "../core/config.ts";
+import { agendaEmailSql } from "../core/db/columns.ts";
+import { isUuid, many, type Db } from "../core/db/pool.ts";
 import { CALENDAR_INVITE_DAYS } from "../shared/lib/constants/business.ts";
 import { emailTemplates, type CalendarInviteEmailData } from "../shared/lib/email/templates.ts";
 import { joinNames } from "../shared/lib/format.ts";
 import type { AppointmentStatus } from "../shared/types/index.ts";
-import { shortName } from "./masking.ts";
+import { shortName } from "../core/masking.ts";
 import { agendaUrlOf, queueEmail } from "./notifications.ts";
 
 /**

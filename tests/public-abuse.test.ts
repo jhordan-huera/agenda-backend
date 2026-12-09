@@ -319,7 +319,7 @@ try {
     ok((await lookup(other.base, "2001:db8:aa:1:ffff:ffff:ffff:fffe")) === 429, "IPv6: otra dirección de la misma /64 cuenta como el mismo visitante");
     ok((await lookup(other.base, "2001:db8:aa:2::1")) === 200, "otra /64 no");
     ok(count("select count(*) from rate_limits where key like 'busqueda-cedula:%'") >= 3, "las cuentas están en la tabla rate_limits");
-    const { deleteExpiredRateLimits } = await import("../src/http/rate-limit-store.ts");
+    const { deleteExpiredRateLimits } = await import("../src/core/http/rate-limit-store.ts");
     sql("update rate_limits set reset_at = now() - interval '1 second' where key = 'busqueda-cedula:203.0.113.50'");
     ok((await deleteExpiredRateLimits()) >= 1 && count("select count(*) from rate_limits where key = 'busqueda-cedula:203.0.113.50'") === 0, "el cron borra las cuentas caducadas");
     ok((await lookup(BASE, "203.0.113.50")) === 200, "y al caducar, el visitante vuelve a empezar");
@@ -445,7 +445,7 @@ try {
   }
 } finally {
   for (const child of servers) child.kill("SIGTERM");
-  const { pool } = await import("../src/db/pool.ts");
+  const { pool } = await import("../src/core/db/pool.ts");
   await pool.end();
 }
 

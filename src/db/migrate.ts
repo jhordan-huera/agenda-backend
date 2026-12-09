@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import { pool } from "./pool.ts";
+import { pool } from "../core/db/pool.ts";
 
 /**
  * `npm run db:migrate`: aplica en orden los archivos db/migrations/*.sql que aún no se

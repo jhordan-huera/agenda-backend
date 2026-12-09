@@ -121,7 +121,7 @@ try {
   const caro = person("limite-caro");
   r = await book(day.service.id, day.date, day.slots[0], caro);
   const first = r.body;
-  await owner("PATCH", `${B}/appointments/${first.appointmentId}/status`, { status: "cancelled" });
+  await owner("PATCH", `${B}/appointments/${first.appointmentId}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
   r = await book(day.service.id, day.date, day.slots[1], caro);
   ok(r.status === 200, "tras cancelar, puede volver a reservar ese día", r.body);
 

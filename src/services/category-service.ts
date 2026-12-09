@@ -1,11 +1,11 @@
-import { categoryColumns } from "../db/columns.ts";
-import { many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { categoryColumns } from "../core/db/columns.ts";
+import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { slugify } from "../shared/lib/format.ts";
 import { businessCategoryInputSchema } from "../shared/lib/validations/admin.ts";
 import type { AdminBusinessCategory, BusinessCategoryInfo } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
-import { authorizeSuperAdmin, parseInput, type RequestContext } from "./context.ts";
+import { logAudit } from "../core/audit.ts";
+import { authorizeSuperAdmin, parseInput, type RequestContext } from "../core/context.ts";
 
 /**
  * Categorías de negocio (tabla business_categories). Las crea y edita el super admin; los

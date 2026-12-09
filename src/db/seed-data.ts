@@ -47,7 +47,7 @@ import type {
   TimeRange,
   User,
 } from "../shared/types/index.ts";
-import type { AuditActor } from "../services/context.ts";
+import type { AuditActor } from "../core/context.ts";
 
 /** Bancos de las cuentas de ejemplo de las agendas demo. */
 const DEMO_BANKS = [
@@ -743,6 +743,8 @@ function seedTenant(
       paidAt: null,
       clientConfirmations: [],
       series: null,
+      // Las canceladas del seed quedan sin motivo, como las de antes de la spec 058.
+      cancelDetails: null,
       createdAt,
       updatedAt: createdAt,
     };

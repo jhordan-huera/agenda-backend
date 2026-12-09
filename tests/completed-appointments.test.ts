@@ -97,7 +97,11 @@ const formOf = (a: Appointment, patch: Record<string, unknown> = {}) => ({
   ...patch,
 });
 const setStatus = (browser: Browser, id: string, status: string, extra: Record<string, unknown> = {}) =>
-  browser("PATCH", `${B}/appointments/${id}/status`, { status, ...extra });
+  browser("PATCH", `${B}/appointments/${id}/status`, {
+    status,
+    ...(status === "cancelled" ? { cancel: { reason: "patient_notified" } } : {}),
+    ...extra,
+  });
 const correct = (browser: Browser, id: string, body: unknown) => browser("POST", `${B}/appointments/${id}/correct-status`, body);
 const REASON = "Se marcó como completada por error: el paciente no vino.";
 
@@ -257,7 +261,7 @@ for (const [label, body] of invalid) {
   r = await correct(ricardo, fixed, body);
   ok(r.status === 400 && r.body.error.code === "validation" && statusOf(fixed) === "completed", `${label}: 400`, r.body);
 }
-r = await correct(ricardo, confirmed, { status: "cancelled", reason: REASON });
+r = await correct(ricardo, confirmed, { status: "cancelled", reason: REASON, cancelReason: "other" });
 ok(r.status === 409 && /Sólo se corrige una cita completada, y ésta está «Confirmada»/.test(r.body.error.message) && statusOf(confirmed) === "confirmed", "una cita que no está completada: 409", r.body);
 r = await correct(ricardo, crypto.randomUUID(), { status: "no_show", reason: REASON });
 ok(r.status === 404, "una que no existe: 404", r.body);
@@ -302,7 +306,12 @@ r = await setStatus(elena, fixed, "no_show");
 ok(r.status === 409, "fija otra vez", r.body);
 
 console.log("\nEl super admin en modo soporte corrige");
-r = await correct(admin, pair, { status: "cancelled", reason: "El paciente canceló por teléfono antes de la cita.", notify: true });
+r = await correct(admin, pair, {
+  status: "cancelled",
+  reason: "El paciente canceló por teléfono antes de la cita.",
+  notify: true,
+  cancelReason: "patient_notified",
+});
 ok(r.status === 200 && statusOf(pair) === "cancelled", "de Completada a Cancelada, con «Avisar al paciente»", r.body);
 const supportEntry = sql(
   `select actor_name || '|' || summary from audit_logs where entity_id = '${pair}' and action = 'appointment.status_corrected'`,

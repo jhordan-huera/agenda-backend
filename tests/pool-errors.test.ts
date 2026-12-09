@@ -3,7 +3,7 @@
  * con ECONNRESET una conexión en uso y `npm run dev` terminó con «Unhandled 'error' event»). Se simula
  * rompiendo el socket de un cliente que está fuera del pool.
  */
-import { pool } from "../src/db/pool.ts";
+import { pool } from "../src/core/db/pool.ts";
 import { checks } from "./helpers/harness.ts";
 
 const { ok, done } = checks();

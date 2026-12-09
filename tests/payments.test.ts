@@ -6,7 +6,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { cedulaFor } from "./helpers/cedula.mjs";
-import { fileKindOf, matchesDeclaredType } from "../src/services/file-signature.ts";
+import { fileKindOf, matchesDeclaredType } from "../src/core/file-signature.ts";
 import { getAvailableSlots, scopeToProfessional } from "../src/shared/lib/availability.ts";
 import { addDaysISO, getZonedNow } from "../src/shared/lib/time.ts";
 import type { Professional, PublicBusinessProfile } from "../src/shared/types/index.ts";
@@ -307,7 +307,7 @@ ok(
 );
 r = await book(paid.id, slots[2], "cancela1");
 const cancelToken = r.body.payment.token;
-await owner("PATCH", `${B}/appointments/${r.body.appointmentId}/status`, { status: "cancelled" });
+await owner("PATCH", `${B}/appointments/${r.body.appointmentId}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 r = await anonymous("POST", `/public/payments/${cancelToken}/receipts`, receiptInput);
 ok(r.status === 409, "cita cancelada: no se envían comprobantes", r.body);
 

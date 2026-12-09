@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
-import { incrementCounter } from "../http/rate-limit-store.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
+import { incrementCounter } from "../core/http/rate-limit-store.ts";
 import { formatRewardCode, levelOf, LOYALTY_MIN_SLOTS, PATIENT_RESET_HOURS } from "../shared/lib/constants/loyalty.ts";
 import {
   patientDeleteSchema,
@@ -12,9 +12,9 @@ import {
 } from "../shared/lib/validations/loyalty.ts";
 import type { BrandColors, LoyaltyNext, PatientAccount, PatientCard, PatientInvite, PatientResetLink, PatientReward, SocialLinks } from "../shared/types/index.ts";
 import { hashPassword, verifyPassword } from "./accounts.ts";
-import { agendaScope, assertClientInScope } from "./agenda-scope.ts";
-import { logAudit } from "./audit.ts";
-import { authorize, parseInput, type RequestContext } from "./context.ts";
+import { agendaScope, assertClientInScope } from "../core/agenda-scope.ts";
+import { logAudit } from "../core/audit.ts";
+import { authorize, parseInput, type RequestContext } from "../core/context.ts";
 import type { ClientConnection } from "./session-security.ts";
 import { appOrigin } from "./notifications.ts";
 

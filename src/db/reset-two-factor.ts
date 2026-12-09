@@ -1,5 +1,5 @@
 import { emailField } from "../shared/lib/validations/fields.ts";
-import { one, pool } from "./pool.ts";
+import { one, pool } from "../core/db/pool.ts";
 
 /**
  * `npm run db:reset-2fa -- <email>`

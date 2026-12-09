@@ -1,6 +1,6 @@
-import { config } from "../config.ts";
-import { one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { config } from "../core/config.ts";
+import { one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import {
   AGENDA_PUSH_KINDS,
   AGENDA_RECEIPT_PUSH_KINDS,
@@ -14,10 +14,10 @@ import { getFullName } from "../shared/lib/format.ts";
 import { describeUserAgent } from "../shared/lib/user-agent.ts";
 import { pushDeviceSchema, pushEndpointBodySchema, pushKindsSchema } from "../shared/lib/validations/push.ts";
 import type { AuditChange, PushConfig, PushDevice, PushKind } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
-import { parseInput, requireUser, superAdminNeedsTwoFactor, TWO_FACTOR_REQUIRED_MESSAGE, type AuditActor, type RequestContext } from "./context.ts";
+import { logAudit } from "../core/audit.ts";
+import { parseInput, requireUser, superAdminNeedsTwoFactor, TWO_FACTOR_REQUIRED_MESSAGE, type AuditActor, type RequestContext } from "../core/context.ts";
 import { isFreshDevice } from "./push-delivery.ts";
-import { isAllowedPushEndpoint, isValidPushKeys, pushServiceName, sendWebPush } from "./web-push.ts";
+import { isAllowedPushEndpoint, isValidPushKeys, pushServiceName, sendWebPush } from "../core/web-push.ts";
 
 /**
  * Los aparatos con avisos en el celular (spec 013, R3): uno por navegador, del usuario y con los tipos

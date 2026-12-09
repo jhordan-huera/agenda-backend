@@ -23,7 +23,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pg from "pg";
-import { databaseTls, isSupabaseHost, SUPABASE_ROOT_CA } from "../src/db/tls.ts";
+import { databaseTls, isSupabaseHost, SUPABASE_ROOT_CA } from "../src/core/db/tls.ts";
 import { decryptBackup, encryptBackup, MIN_PASSPHRASE_LENGTH } from "./backup-crypto.ts";
 import { env, notify } from "./notify.ts";
 
@@ -57,7 +57,7 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1", ""]);
 /**
  * pg_dump no funciona con el pooler de Supabase en modo transacción (puerto 6543): se usa el
  * modo sesión (5432) del mismo servidor y usuario. Con DATABASE_SSL=true comprueba el certificado
- * como la API (src/db/tls.ts): el de Supabase con su CA raíz (`supabaseCaFile`, un archivo) y el
+ * como la API (src/core/db/tls.ts): el de Supabase con su CA raíz (`supabaseCaFile`, un archivo) y el
  * nombre del servidor (verify-full); otro proveedor, con los certificados del sistema.
  */
 export function dumpUrl(databaseUrl: string, supabaseCaFile?: string): string {
@@ -91,7 +91,7 @@ function run(command: string, args: string[], input?: string): Promise<{ code: n
 }
 
 async function dumpDatabase(databaseUrl: string): Promise<string> {
-  // pg_dump lee la CA de un archivo: una copia temporal de la de src/db/tls.ts.
+  // pg_dump lee la CA de un archivo: una copia temporal de la de src/core/db/tls.ts.
   const caDir = await mkdtemp(join(tmpdir(), "agenda-ca-"));
   const caFile = join(caDir, "supabase-ca.crt");
   await writeFile(caFile, SUPABASE_ROOT_CA);
@@ -187,7 +187,7 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).for
 async function sendByEmail(file: Buffer, fileName: string, summary: string[]): Promise<string> {
   const to = env("BACKUP_EMAIL");
   if (!to) throw new BackupError("Falta BACKUP_EMAIL: la dirección que recibe las copias.");
-  const { config } = await import("../src/config.ts");
+  const { config } = await import("../src/core/config.ts");
   if (!config.gmail) throw new BackupError("Faltan las credenciales de Gmail (GMAIL_*): no se puede enviar la copia.");
   if (file.length > MAX_EMAIL_BYTES) {
     throw new BackupError(
