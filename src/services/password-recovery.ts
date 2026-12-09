@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
-import { userColumns } from "../db/columns.ts";
-import { many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { incrementCounter } from "../http/rate-limit-store.ts";
+import { userColumns } from "../core/db/columns.ts";
+import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { incrementCounter } from "../core/http/rate-limit-store.ts";
 import { generateTemporaryPassword, TEMPORARY_PASSWORD_MINUTES } from "../shared/lib/constants/auth.ts";
 import { emailTemplates } from "../shared/lib/email/templates.ts";
 import { forgotPasswordSchema } from "../shared/lib/validations/auth.ts";
 import type { User } from "../shared/types/index.ts";
 import { hashPassword, verifyPassword } from "./accounts.ts";
-import { parseInput } from "./context.ts";
+import { parseInput } from "../core/context.ts";
 import { PASSWORD_MASK } from "./mailer.ts";
 import { appOrigin, queueEmail } from "./notifications.ts";
 import { logSessionEvent, type ClientConnection } from "./session-security.ts";

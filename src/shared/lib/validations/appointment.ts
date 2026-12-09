@@ -1,7 +1,14 @@
 // Copia de agenda-front/src/lib/validations/appointment.ts: mantener ambos archivos iguales (sólo cambian las rutas de import).
 import { z } from "zod";
 import { SERIES_MAX, SERIES_MIN } from "../appointment-series.ts";
-import { CLOSE_ALL_MAX, CORRECTABLE_FROM_COMPLETED } from "../constants/appointment-status.ts";
+import {
+  CANCEL_NOTE_MAX,
+  CLOSE_ALL_MAX,
+  CORRECTABLE_FROM_COMPLETED,
+  PATIENT_CANCEL_REASONS,
+  TEAM_CANCEL_REASON_MESSAGE,
+  TEAM_CANCEL_REASONS,
+} from "../constants/appointment-status.ts";
 import { dateField, homeVisitSchema, optionalText, requiredMoneyField, stripControlChars, timeField } from "./fields.ts";
 
 export const appointmentStatusSchema = z.enum([
@@ -23,6 +30,41 @@ export const whatsAppNoticeSchema = z.enum([
   "unconfirmed",
   "series_cancelled",
 ]);
+
+/* ------------------------------------------- El motivo de la cancelación (spec 058) -- */
+
+/** La nota de la cancelación: sin caracteres de control, recortada y de hasta 300. Vacía o sin ella: null. */
+export const cancelNoteSchema = z
+  .string({ error: "La nota no es válida" })
+  .transform(stripControlChars)
+  .pipe(z.string().trim().max(CANCEL_NOTE_MAX, `La nota puede tener hasta ${CANCEL_NOTE_MAX} caracteres`))
+  .nullish()
+  .transform((note) => note || null);
+
+/**
+ * El motivo del equipo al cancelar desde el panel: obligatorio, de su lista, con la nota opcional. Sin él (un
+ * panel abierto desde antes de la spec 058), el mensaje pide actualizar la página.
+ */
+export const teamCancelSchema = z.object(
+  {
+    reason: z.enum(TEAM_CANCEL_REASONS, { error: TEAM_CANCEL_REASON_MESSAGE }),
+    note: cancelNoteSchema,
+  },
+  { error: TEAM_CANCEL_REASON_MESSAGE },
+);
+
+export type TeamCancelInput = z.infer<typeof teamCancelSchema>;
+
+/** El motivo del paciente al cancelar desde «Tu cita»: el motivo y la nota son opcionales. */
+export const patientCancelSchema = z.object({
+  reason: z
+    .enum(PATIENT_CANCEL_REASONS, { error: "Elige un motivo de la lista" })
+    .nullish()
+    .transform((reason) => reason ?? null),
+  note: cancelNoteSchema,
+});
+
+export type PatientCancelInput = z.infer<typeof patientCancelSchema>;
 
 export const appointmentSchema = z
   .object({
@@ -46,6 +88,11 @@ export const appointmentSchema = z
     isVirtual: z.boolean().default(false),
     /** Agenda de la cita. Vacío: la de quien la crea o, si el negocio tiene una sola, esa. */
     professionalId: z.string().default(""),
+    /**
+     * El motivo, si la cita queda «Cancelada» al crearla o al editarla (spec 058). La API lo exige cuando la
+     * cita pasa a cancelada; una que ya lo estaba conserva el suyo.
+     */
+    cancel: teamCancelSchema.optional(),
   })
   .refine(
     (data) => {
@@ -113,9 +160,13 @@ export const appointmentSeriesSchema = appointmentSeriesPreviewSchema.extend({
     .refine((dates) => new Set(dates.map((item) => item.date)).size === dates.length, "Hay una fecha repetida en la lista."),
 });
 
-/** «Cancelar ésta y las siguientes»: `notify` es la casilla «Avisar al paciente» de la ficha (spec 008). */
+/**
+ * «Cancelar ésta y las siguientes»: `notify` es la casilla «Avisar al paciente» de la ficha (spec 008) y
+ * `cancel`, el motivo, el mismo para todas las citas que se cancelan (spec 058).
+ */
 export const cancelFollowingSchema = z.object({
   notify: z.boolean({ error: "Indica si se avisa al paciente" }).default(true),
+  cancel: teamCancelSchema,
 });
 
 export type SeriesRepeatInput = z.infer<typeof seriesRepeatSchema>;
@@ -160,22 +211,29 @@ export const CORRECTION_REASON_MAX = 300;
 /**
  * «Corregir estado» de una cita completada, sólo del propietario (y del super admin en modo soporte): el
  * estado correcto, el motivo, que queda en la actividad, y `notify`, la casilla «Avisar al paciente», apagada
- * por defecto: es un arreglo interno (decisión del dueño del producto, 2026-10-16).
+ * por defecto: es un arreglo interno (decisión del dueño del producto, 2026-10-16). A «Cancelada», además
+ * `cancelReason`, el motivo de la lista del equipo; el texto de la corrección queda como su nota (spec 058).
  */
-export const appointmentCorrectionSchema = z.object({
-  status: z.enum(CORRECTABLE_FROM_COMPLETED, { error: "Elige el estado correcto: Confirmada, No asistió o Cancelada" }),
-  reason: z
-    .string({ error: "Escribe el motivo de la corrección" })
-    .transform(stripControlChars)
-    .pipe(
-      z
-        .string()
-        .trim()
-        .min(1, "Escribe el motivo de la corrección")
-        .min(CORRECTION_REASON_MIN, `El motivo debe tener al menos ${CORRECTION_REASON_MIN} caracteres`)
-        .max(CORRECTION_REASON_MAX, `El motivo puede tener hasta ${CORRECTION_REASON_MAX} caracteres`),
-    ),
-  notify: z.boolean({ error: "Indica si se avisa al paciente" }).default(false),
-});
+export const appointmentCorrectionSchema = z
+  .object({
+    status: z.enum(CORRECTABLE_FROM_COMPLETED, { error: "Elige el estado correcto: Confirmada, No asistió o Cancelada" }),
+    reason: z
+      .string({ error: "Escribe el motivo de la corrección" })
+      .transform(stripControlChars)
+      .pipe(
+        z
+          .string()
+          .trim()
+          .min(1, "Escribe el motivo de la corrección")
+          .min(CORRECTION_REASON_MIN, `El motivo debe tener al menos ${CORRECTION_REASON_MIN} caracteres`)
+          .max(CORRECTION_REASON_MAX, `El motivo puede tener hasta ${CORRECTION_REASON_MAX} caracteres`),
+      ),
+    notify: z.boolean({ error: "Indica si se avisa al paciente" }).default(false),
+    cancelReason: z.enum(TEAM_CANCEL_REASONS, { error: TEAM_CANCEL_REASON_MESSAGE }).optional(),
+  })
+  .refine((data) => data.status !== "cancelled" || data.cancelReason !== undefined, {
+    path: ["cancelReason"],
+    message: TEAM_CANCEL_REASON_MESSAGE,
+  });
 
 export type AppointmentCorrectionInput = z.infer<typeof appointmentCorrectionSchema>;

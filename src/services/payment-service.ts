@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { appointmentColumns, paymentReceiptColumns } from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { appointmentColumns, paymentReceiptColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { APPOINTMENT_PAGE_DAYS } from "../shared/lib/constants/business.ts";
 import { isPriceVisible } from "../shared/lib/format.ts";
 import { addDaysISO, getZonedNow } from "../shared/lib/time.ts";
@@ -19,14 +19,14 @@ import type {
   PaymentReceiptUpload,
   PublicPayment,
 } from "../shared/types/index.ts";
-import { agendaScope, assertAppointmentInScope } from "./agenda-scope.ts";
-import { describeAppointment, logAudit } from "./audit.ts";
+import { agendaScope, assertAppointmentInScope } from "../core/agenda-scope.ts";
+import { describeAppointment, logAudit } from "../core/audit.ts";
 import { withLegacyBankAccount } from "./bank-accounts.ts";
-import { authorize, parseInput, type RequestContext } from "./context.ts";
-import { receiptStorage, type FileStorage } from "./file-storage.ts";
-import { matchesDeclaredType, SIGNATURE_BYTES } from "./file-signature.ts";
+import { authorize, parseInput, type RequestContext } from "../core/context.ts";
+import { receiptStorage, type FileStorage } from "../core/file-storage.ts";
+import { matchesDeclaredType, SIGNATURE_BYTES } from "../core/file-signature.ts";
 import { notifyReceiptReceived } from "./notifications.ts";
-import { greetingName } from "./public-booking-service.ts";
+import { greetingName } from "../core/people.ts";
 import { notifyReceipt } from "./push-notices.ts";
 import { minutesUntilStart } from "./reminder-rules.ts";
 

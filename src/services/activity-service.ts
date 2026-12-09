@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { auditLogColumns, auditLogConnectionColumns, notificationColumns } from "../db/columns.ts";
-import { many, one, pool, type Db } from "../db/pool.ts";
+import { auditLogColumns, auditLogConnectionColumns, notificationColumns } from "../core/db/columns.ts";
+import { many, one, pool, type Db } from "../core/db/pool.ts";
 import type { AuditLog, AuditLogPage, EmailNotification } from "../shared/types/index.ts";
-import { authorize, parseInput, type RequestContext } from "./context.ts";
+import { authorize, parseInput, type RequestContext } from "../core/context.ts";
 
 const AUDIT_ENTITY_TYPES = [
   "appointment",

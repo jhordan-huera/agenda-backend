@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { config } from "../config.ts";
+import { config } from "../core/config.ts";
 
 /*
  * «Dispositivo de confianza» del inicio de sesión del equipo (revisión de seguridad 2026-11-18): al entrar bien, el
@@ -9,7 +9,6 @@ import { config } from "../config.ts";
  * cookies (la firma lleva el hash). No se guarda nada en la base: la firma usa una clave derivada de TWO_FACTOR_KEY.
  */
 
-export const DEVICE_COOKIE = "agenda360_device";
 export const DEVICE_DAYS = 180;
 
 /** La clave de la firma, separada de la del cifrado del 2FA. null: sin TWO_FACTOR_KEY no hay dispositivos de confianza. */

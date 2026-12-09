@@ -1,4 +1,4 @@
-import { config } from "../config.ts";
+import { config } from "../core/config.ts";
 import { deleteExpiredSessions } from "../services/auth-service.ts";
 import { deleteExpiredPatientSessions } from "../services/patient-accounts.ts";
 import {

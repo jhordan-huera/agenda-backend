@@ -32,7 +32,7 @@ Object.assign(process.env, {
   NTFY_TOPIC: "agenda-pruebas",
   NTFY_SERVER: ntfy.url,
 });
-const { pool, transaction } = await import("../src/db/pool.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
 const { processEmailQueue } = await import("../src/services/mailer.ts");
 const { EMAIL_PRIORITY, QUOTA_WAIT_NOTE, newPatientEmailHold } = await import("../src/services/email-limits.ts");
 const { queueEmail } = await import("../src/services/notifications.ts");

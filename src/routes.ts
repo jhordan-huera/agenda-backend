@@ -1,0 +1,26 @@
+import { Router } from "express";
+import { requireSuperAdminTwoFactor } from "./core/http/session.ts";
+import { appointmentRoutes } from "./modules/appointments/index.ts";
+import { clientRoutes } from "./modules/clients/index.ts";
+import { scheduleRoutes } from "./modules/schedules/index.ts";
+import { serviceRoutes } from "./modules/services/index.ts";
+import { businessRoutes as pendingBusinessRoutes } from "./routes/business-routes.ts";
+
+/**
+ * Los routers de la API, en un solo lugar (spec 059). app.ts los monta en sus caminos con sus middleware; los caminos
+ * y el orden no cambiaron (los vigila tests/api-routes.test.ts).
+ *
+ * /api/businesses junta las rutas de cada módulo con las de las áreas que todavía no tienen módulo
+ * (routes/business-routes.ts). Antes que todas, la verificación en dos pasos: el super admin entra a los negocios en
+ * modo soporte («Gestionar negocio») y sin ella responde `two_factor_required`.
+ */
+export const businessRoutes = Router();
+businessRoutes.use(requireSuperAdminTwoFactor);
+businessRoutes.use(pendingBusinessRoutes, clientRoutes, serviceRoutes, appointmentRoutes, scheduleRoutes);
+
+export { authRoutes } from "./routes/auth-routes.ts";
+export { imageRoutes, userRoutes } from "./routes/business-routes.ts";
+export { fileRoutes } from "./routes/file-routes.ts";
+export { patientRoutes } from "./routes/patient-routes.ts";
+export { adminRoutes, publicRoutes } from "./routes/platform-routes.ts";
+export { pushRoutes } from "./routes/push-routes.ts";

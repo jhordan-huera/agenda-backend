@@ -8,8 +8,8 @@
  * Con la base de producción desde este equipo no hace nada: desde aquí sólo se consulta en lectura. Sólo
  * imprime cifras, nunca datos de pacientes.
  */
-const { config } = await import("../src/config.ts");
-const { pool } = await import("../src/db/pool.ts");
+const { config } = await import("../src/core/config.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 
 if (config.productionDbFromHere && !process.env.GITHUB_ACTIONS) {
   console.error(

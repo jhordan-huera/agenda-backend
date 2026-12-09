@@ -1,5 +1,5 @@
 import express, { Router } from "express";
-import { AppError } from "../http/errors.ts";
+import { AppError } from "../core/http/errors.ts";
 import {
   fileStorage,
   isPublicBucket,
@@ -8,7 +8,7 @@ import {
   readLocalFile,
   verifyLocalToken,
   writeLocalFile,
-} from "../services/file-storage.ts";
+} from "../core/file-storage.ts";
 
 /**
  * Subida y descarga de archivos con el almacenamiento local (desarrollo y pruebas). El token

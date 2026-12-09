@@ -38,7 +38,7 @@ function zoneWhereItIs(hour: number): string {
 /** Un momento en hora de Ecuador (GMT-5, sin horario de verano). */
 const ecuador = (date: string, time: string) => new Date(`${date}T${time}:00-05:00`);
 
-const { pool, transaction } = await import("../src/db/pool.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
 const { runReminderJob } = await import("../src/services/notifications.ts");
 const { queueAllReminders, runScheduledTasks } = await import("../src/jobs/scheduled-tasks.ts");
 const { processEmailQueue } = await import("../src/services/mailer.ts");
@@ -171,7 +171,7 @@ await runJob(ecuador("2031-03-19", "12:00"));
 ok(reminders(morning) === 2, "le llega otro recordatorio para la fecha nueva", reminders(morning));
 await runJob(ecuador("2031-03-19", "13:00"));
 ok(reminders(morning) === 2, "uno solo", reminders(morning));
-r = await owner("PATCH", `${B}/appointments/${morning}/status`, { status: "cancelled" });
+r = await owner("PATCH", `${B}/appointments/${morning}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 ok(r.status === 200, "se cancela", r.body);
 r = await owner("PATCH", `${B}/appointments/${morning}/status`, { status: "confirmed" });
 ok(r.status === 200, "y se reactiva", r.body);

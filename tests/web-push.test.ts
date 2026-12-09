@@ -11,7 +11,7 @@ import {
   pushServiceName,
   vapidAuthorization,
   vapidKeysProblem,
-} from "../src/services/web-push.ts";
+} from "../src/core/web-push.ts";
 
 const { ok, done } = checks();
 const b64 = (value: string) => Buffer.from(value, "base64url");

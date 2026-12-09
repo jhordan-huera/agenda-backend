@@ -1,5 +1,5 @@
-import { isUuid, many, one, pool, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { isUuid, many, one, pool, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import {
   BUSINESS_NOTICE_KINDS,
@@ -13,7 +13,7 @@ import {
 import { describeNotice, type NoticeAppointment, type NoticeText } from "../shared/lib/notices.ts";
 import { noticeListQuerySchema } from "../shared/lib/validations/notices.ts";
 import type { ISODate, NoticeKind, PanelNotice, PanelNoticePage, TimeString } from "../shared/types/index.ts";
-import { authorize, authorizeSuperAdmin, parseInput, type RequestContext } from "./context.ts";
+import { authorize, authorizeSuperAdmin, parseInput, type RequestContext } from "../core/context.ts";
 
 /**
  * Centro de avisos del panel (spec 014): la campana del panel del negocio y la de /admin.

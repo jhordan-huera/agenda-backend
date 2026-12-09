@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { one, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { one, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { hasPermission } from "../shared/lib/permissions.ts";
 import { clinicalTemplateInputSchema } from "../shared/lib/validations/clinical.ts";
 import type { ClinicalField, ClinicalTemplate } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
+import { logAudit } from "../core/audit.ts";
 import { authorizeClinicalTemplates, availableTemplates } from "./clinical-service.ts";
-import { parseInput, type Actor, type RequestContext } from "./context.ts";
-import { planOf } from "./plan-limits.ts";
+import { parseInput, type Actor, type RequestContext } from "../core/context.ts";
+import { planOf } from "../core/plan-limits.ts";
 
 /**
  * Formatos de historia clínica propios de un negocio (planes de pago). Los gestiona el

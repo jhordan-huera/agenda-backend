@@ -43,7 +43,7 @@ const login = async (email: string) => {
   return { a, session };
 };
 
-const { pool, transaction } = await import("../src/db/pool.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
 const { runReminderJob } = await import("../src/services/notifications.ts");
 const { reminderCurrentSql } = await import("../src/services/reminder-rules.ts");
 

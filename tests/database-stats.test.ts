@@ -15,7 +15,7 @@ import { acceptSupportPassword } from "./helpers/business.mjs";
 
 const { ok, done } = checks();
 const service = await import("../src/services/database-stats-service.ts");
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const { addDaysISO, getZonedNow } = await import("../src/shared/lib/time.ts");
 const { cleanQueryText, describeQuery, projectGrowth, saveDailyDatabaseStats, TABLE_INFO, UNREADABLE } = service;
 

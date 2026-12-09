@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { config } from "../config.ts";
+import { config } from "../core/config.ts";
 import {
   auditLogColumns,
   businessColumns,
@@ -7,9 +7,9 @@ import {
   planRequestColumns,
   subscriptionColumns,
   userColumns,
-} from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+} from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import {
   CLIENT_REQUIRED_FIELD_OPTIONS,
@@ -70,16 +70,16 @@ import { ADMIN_AUDIT_QUERY, parseAuditFilters, queryAuditLogs } from "./activity
 import { businessAnalytics } from "./analytics-service.ts";
 import { adminBusinessBilling, billingCounts, ensureBillingSchedule, voidSuspendedCharges } from "./billing-service.ts";
 import { findTeamMember, listTeamMembers } from "./account-service.ts";
-import { logAudit } from "./audit.ts";
+import { logAudit } from "../core/audit.ts";
 import { insertBusiness, isSlugTaken } from "./business-factory.ts";
-import { authorizeSuperAdmin, parseInput, requireUser, type RequestContext } from "./context.ts";
-import { fileStorage, imageStorage, receiptStorage, removeFolder } from "./file-storage.ts";
+import { authorizeSuperAdmin, parseInput, requireUser, type RequestContext } from "../core/context.ts";
+import { fileStorage, imageStorage, receiptStorage, removeFolder } from "../core/file-storage.ts";
 import { releaseImages } from "./image-service.ts";
 import { receiptPaths, removeReceiptFiles } from "./payment-service.ts";
 import { adminReferralsOf, setReferredByOnCreate } from "./referral-service.ts";
 import { appOrigin, PASSWORD_MASK, queueEmail } from "./notifications.ts";
-import { getPlatformSettings } from "./platform-settings.ts";
-import { assertRoleAllowed, assertUserLimit, countsForPlanSql } from "./plan-limits.ts";
+import { getPlatformSettings } from "../core/platform-settings.ts";
+import { assertRoleAllowed, assertUserLimit, countsForPlanSql } from "../core/plan-limits.ts";
 import { applyPlanChange } from "./subscriptions.ts";
 
 /**

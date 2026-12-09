@@ -1,7 +1,7 @@
-import { appointmentColumns, blockedTimeColumns, businessColumns, clientColumns, serviceColumns } from "../db/columns.ts";
-import { config } from "../config.ts";
-import { many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { appointmentColumns, blockedTimeColumns, businessColumns, clientColumns, serviceColumns } from "../core/db/columns.ts";
+import { config } from "../core/config.ts";
+import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { isSlotAvailable, offersService, scopeToProfessional } from "../shared/lib/availability.ts";
 import { DEFAULT_MAX_CLIENT_BOOKINGS_PER_DAY, getTimezoneInfo } from "../shared/lib/constants/business.ts";
 import { isPriceVisible } from "../shared/lib/format.ts";
@@ -24,15 +24,16 @@ import type {
   PublicService,
   Service,
 } from "../shared/types/index.ts";
-import { saveExtraClients } from "./appointment-clients.ts";
-import { describeAppointment, logAudit } from "./audit.ts";
+import { saveExtraClients } from "../modules/appointments/index.ts";
+import { describeAppointment, logAudit } from "../core/audit.ts";
 import { withLegacyBankAccount } from "./bank-accounts.ts";
 import { syncCalendarInvites } from "./calendar-invites.ts";
-import { lockBusiness, parseInput } from "./context.ts";
-import { listSchedules, peopleFor } from "./business-data-service.ts";
-import { receiptStorage } from "./file-storage.ts";
+import { lockBusiness, parseInput } from "../core/context.ts";
+import { listSchedules } from "../modules/schedules/index.ts";
+import { peopleFor } from "../modules/services/index.ts";
+import { receiptStorage } from "../core/file-storage.ts";
 import { notifyAppointmentChange } from "./notifications.ts";
-import { assertAppointmentLimit, assertClientLimit, planOf } from "./plan-limits.ts";
+import { assertAppointmentLimit, assertClientLimit, planOf } from "../core/plan-limits.ts";
 import { notifyOnlineBooking } from "./push-notices.ts";
 import { findProfessional, listProfessionals } from "./professional-service.ts";
 
@@ -458,12 +459,6 @@ function toPublicService(
 
 function toPublicBlockedTime({ reason: _reason, createdAt: _created, ...block }: BlockedTime): PublicBlockedTime {
   return block;
-}
-
-/** "María López Vera" → "María L." (para saludar sin exponer el nombre completo). */
-export function greetingName(name: string): string {
-  const [first = "", second = ""] = name.trim().split(/\s+/);
-  return second ? `${first} ${second[0].toUpperCase()}.` : first;
 }
 
 /** Al cliente final no se le habla de "planes": se le pide contactar al negocio. */

@@ -291,7 +291,7 @@ ok(counted.body.overdue === 0 && counted.body.today === 0, "Valeria queda al dí
 console.log("\nUna cita cerrada a la vez por dos personas");
 const [together, single] = await Promise.all([
   ricardo("POST", `${B}/appointments/close-all`, { status: "completed", ids: [a1, a3] }),
-  elena("PATCH", `${B}/appointments/${a3}/status`, { status: "cancelled", notify: false, onlyIfOpen: true }),
+  elena("PATCH", `${B}/appointments/${a3}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false, onlyIfOpen: true }),
 ]);
 const closedByElena = single.status === 200;
 ok(
@@ -406,8 +406,8 @@ console.log(`  · hoy: ${today} en ${zone} y ${kiriToday} en ${KIRI}`);
 // El mes anterior, en la zona del negocio y a una hora fija (sin depender del día en que corre la prueba): el
 // último día de un mes, a las 19:00 UTC, en Kiritimati ya es el día 1 del siguiente (09:00) y en Guayaquil
 // sigue siendo ese día (14:00).
-const { countToClose } = await import("../src/services/appointments-to-close.ts");
-const { pool } = await import("../src/db/pool.ts");
+const { countToClose } = await import("../src/modules/appointments/appointments-to-close.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const lastDay = sql("select to_char(date_trunc('month', current_date + 400) + interval '1 month - 1 day', 'YYYY-MM-DD')");
 const firstDay = addDaysISO(lastDay, 1);
 const at = `${lastDay}T19:00:00Z`;

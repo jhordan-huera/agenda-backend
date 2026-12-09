@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { ipKeyGenerator } from "express-rate-limit";
-import { one, pool, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
-import { incrementCounter } from "../http/rate-limit-store.ts";
+import { one, pool, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
+import { incrementCounter } from "../core/http/rate-limit-store.ts";
 import { getFullName } from "../shared/lib/format.ts";
 import type { User } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
-import type { AuditActor } from "./context.ts";
+import { logAudit } from "../core/audit.ts";
+import type { AuditActor } from "../core/context.ts";
 
 /**
  * Seguridad de los inicios de sesión, compartida por la contraseña y la verificación en dos

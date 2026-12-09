@@ -71,7 +71,11 @@ const newEmails = (appointmentId: string) => {
   return fresh;
 };
 const setStatus = (id: string, status: string, notify?: boolean) =>
-  call("PATCH", `${B}/appointments/${id}/status`, notify === undefined ? { status } : { status, notify });
+  call("PATCH", `${B}/appointments/${id}/status`, {
+    status,
+    ...(notify === undefined ? {} : { notify }),
+    ...(status === "cancelled" ? { cancel: { reason: "patient_notified" } } : {}),
+  });
 const settings = (patch: Record<string, unknown>) =>
   sql(`update businesses set notification_settings = notification_settings || '${JSON.stringify(patch)}'::jsonb where id = '${businessId}'`);
 settings({ confirmations: true, cancellations: true, followUps: true });
@@ -81,7 +85,12 @@ const ana = patient("Ana Estado");
 const cita = appointment(ana.id, "pending");
 /** «Corregir estado» de una cita completada (spec 020), con «Avisar al paciente» marcada. */
 const correct = (id: string, status: string) =>
-  call("POST", `${B}/appointments/${id}/correct-status`, { status, reason: "Se marcó como completada por error.", notify: true });
+  call("POST", `${B}/appointments/${id}/correct-status`, {
+    status,
+    reason: "Se marcó como completada por error.",
+    notify: true,
+    ...(status === "cancelled" ? { cancelReason: "other" } : {}),
+  });
 const step = async (status: string, type: string | null, label: string, change = () => setStatus(cita, status)) => {
   const r = await change();
   const emails = newEmails(cita);
@@ -198,7 +207,7 @@ ok(
   "el paciente cancela desde «Tu cita»: la cancelación de siempre, con su copia",
   emails,
 );
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const { findStatusChanges, statusChangeNotice } = await import("../src/services/booking-alerts.ts");
 const change = (await findStatusChanges(pool, null, new Date().toISOString(), 500)).changes.find((c) => c.clients[0]?.name === "Paco Enlace");
 const notice = change && statusChangeNotice(change);

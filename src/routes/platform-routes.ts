@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { config } from "../config.ts";
-import { requireCaptcha } from "../http/captcha.ts";
-import { handle, limitRequests } from "../http/handlers.ts";
-import { requireSuperAdminTwoFactor } from "../http/session.ts";
+import { config } from "../core/config.ts";
+import { requireCaptcha } from "../core/http/captcha.ts";
+import { handle, limitRequests } from "../core/http/handlers.ts";
+import { requireSuperAdminTwoFactor } from "../core/http/session.ts";
 import { adminCalendarService } from "../services/admin-calendar-service.ts";
 import { adminService, platformService } from "../services/admin-service.ts";
 import { analyticsService } from "../services/analytics-service.ts";
@@ -165,7 +165,7 @@ publicRoutes.post(
 publicRoutes.post(
   "/appointments/:token/cancel",
   appointmentActionLimit,
-  handle((req) => appointmentPageService.cancel(req.params.token)),
+  handle((req) => appointmentPageService.cancel(req.params.token, req.body)),
 );
 
 // Lista de espera (spec 047): anotarse desde la página de reservas (con CAPTCHA y su propio límite) y el

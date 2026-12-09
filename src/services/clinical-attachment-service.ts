@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { clinicalAttachmentColumns } from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { clinicalAttachmentColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { CLINICAL_ATTACHMENT_MAX_BYTES, clinicalAttachmentInputSchema } from "../shared/lib/validations/clinical.ts";
 import type { ClinicalAttachment, ClinicalAttachmentUpload } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
+import { logAudit } from "../core/audit.ts";
 import { authorizeClinical, findPatient } from "./clinical-service.ts";
-import { parseInput, type RequestContext } from "./context.ts";
-import { fileStorage, type FileStorage } from "./file-storage.ts";
-import { matchesDeclaredType, SIGNATURE_BYTES } from "./file-signature.ts";
-import { planOf } from "./plan-limits.ts";
+import { parseInput, type RequestContext } from "../core/context.ts";
+import { fileStorage, type FileStorage } from "../core/file-storage.ts";
+import { matchesDeclaredType, SIGNATURE_BYTES } from "../core/file-signature.ts";
+import { planOf } from "../core/plan-limits.ts";
 
 /**
  * Archivos de la historia clínica (planes Pro y Business). El navegador sube el archivo directo al

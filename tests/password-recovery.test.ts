@@ -3,7 +3,7 @@
 // 1 hora, la sesión que sólo puede crear la contraseña nueva, la contraseña del soporte como temporal, el cambio en
 // Perfil para cualquier cuenta, el super admin con su verificación en dos pasos, los topes y la actividad.
 import { randomBytes } from "node:crypto";
-import { pool } from "../src/db/pool.ts";
+import { pool } from "../src/core/db/pool.ts";
 import { findAccountChanges } from "../src/services/account-alerts.ts";
 import { codeAt, timeStep } from "../src/services/totp.ts";
 import { TEMPORARY_PASSWORD_ALPHABET, TEMPORARY_PASSWORD_LENGTH } from "../src/shared/lib/constants/auth.ts";

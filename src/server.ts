@@ -1,10 +1,10 @@
 import { createServer } from "node:http";
 import { app } from "./app.ts";
-import { config } from "./config.ts";
-import { pool } from "./db/pool.ts";
+import { config } from "./core/config.ts";
+import { pool } from "./core/db/pool.ts";
 import { startReminderJob } from "./jobs/reminders.ts";
 import { startEmailWorker } from "./services/mailer.ts";
-import { fileStorage } from "./services/file-storage.ts";
+import { fileStorage } from "./core/file-storage.ts";
 
 /** Comprueba la base de datos al arrancar y avisa de lo que falta, sin detener el servidor. */
 async function checkDatabase(): Promise<void> {

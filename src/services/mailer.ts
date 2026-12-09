@@ -1,7 +1,7 @@
 import { waitUntil } from "@vercel/functions";
-import { config } from "../config.ts";
+import { config } from "../core/config.ts";
 import { SURVEY_QUEUE_DISCARD_HOURS, WAITLIST_OFFER_DISCARD_HOURS } from "../shared/lib/constants/business.ts";
-import { many, one, pool } from "../db/pool.ts";
+import { many, one, pool } from "../core/db/pool.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import { escapeHtml } from "../shared/lib/email/layout.ts";
 import { getZonedNow, type ZonedNow } from "../shared/lib/time.ts";

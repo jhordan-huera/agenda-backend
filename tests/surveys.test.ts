@@ -17,7 +17,7 @@ const { ok, done } = checks();
 const { queueSurveyRequests } = await import("../src/jobs/scheduled-tasks.ts");
 const { processEmailQueue } = await import("../src/services/mailer.ts");
 const { monthStats } = await import("../src/services/monthly-report.ts");
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 
 let ipSeq = 0;
 const nextIp = () => `198.20.0.${(ipSeq++ % 250) + 1}`;

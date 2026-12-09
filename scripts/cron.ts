@@ -483,8 +483,8 @@ async function main(): Promise<void> {
   if (!env("DATABASE_URL")) return fail("Falta DATABASE_URL (secreto del repositorio en GitHub).");
 
   // Se cargan aquí y no arriba: validan la configuración al importarse (las pruebas sólo usan buildNotice).
-  const { config } = await import("../src/config.ts");
-  const { pool } = await import("../src/db/pool.ts");
+  const { config } = await import("../src/core/config.ts");
+  const { pool } = await import("../src/core/db/pool.ts");
   const { disableImmediateDelivery, scrubEmails } = await import("../src/services/mailer.ts");
   const { disableImmediatePushDelivery } = await import("../src/services/push-delivery.ts");
   const { runScheduledTasks } = await import("../src/jobs/scheduled-tasks.ts");

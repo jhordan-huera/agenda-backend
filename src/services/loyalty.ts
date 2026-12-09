@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import {
   BENEFIT_KINDS,
   describeBenefit,
@@ -27,10 +27,10 @@ import type {
   LoyaltyRewardStatus,
   LoyaltySummary,
 } from "../shared/types/index.ts";
-import { agendaScope, assertClientInScope } from "./agenda-scope.ts";
-import { appointmentClientIds } from "./appointment-clients.ts";
-import { logAudit } from "./audit.ts";
-import { authorize, parseInput, type Actor, type RequestContext } from "./context.ts";
+import { agendaScope, assertClientInScope } from "../core/agenda-scope.ts";
+import { appointmentClientIds } from "../core/people.ts";
+import { logAudit } from "../core/audit.ts";
+import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
 
 /*
  * Tarjeta de fidelización (spec 052). Cada cita que pasa a Atendida suma un sello a cada paciente de la cita (con la

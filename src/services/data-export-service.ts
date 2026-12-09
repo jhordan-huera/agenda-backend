@@ -1,9 +1,12 @@
-import { clinicalAttachmentColumns, clinicalProfileColumns } from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { clinicalAttachmentColumns, clinicalProfileColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
+import { cancelReasonLabel } from "../shared/lib/constants/appointment-status.ts";
 import { DATA_EXPORT_BLOCKED_MESSAGE } from "../shared/lib/constants/business.ts";
 import { formatCount, joinNames } from "../shared/lib/format.ts";
 import type {
+  AppointmentCancelDetails,
+  CancelSource,
   ClinicalAttachment,
   ClinicalProfile,
   DataExportAppointment,
@@ -16,11 +19,11 @@ import type {
   DataExportPage,
   DataExportSummary,
 } from "../shared/types/index.ts";
-import { agendaScope, ownClientCondition } from "./agenda-scope.ts";
-import { logAudit } from "./audit.ts";
+import { agendaScope, ownClientCondition } from "../core/agenda-scope.ts";
+import { logAudit } from "../core/audit.ts";
 import { requireStorage } from "./clinical-attachment-service.ts";
 import { loadNotes, loadTemplateVersions } from "./clinical-service.ts";
-import { authorize, type Actor, type RequestContext } from "./context.ts";
+import { authorize, type Actor, type RequestContext } from "../core/context.ts";
 
 /**
  * Descargar los datos del negocio (spec 028). El ZIP se arma en el navegador con estas partes: la API no
@@ -229,12 +232,17 @@ export const dataExportService = {
     return pageOf(rows, CLIENTS_PAGE);
   },
 
-  /** citas.xlsx, de 1000 en 1000, con los nombres de sus pacientes, del servicio y de la agenda. */
+  /**
+   * citas.xlsx, de 1000 en 1000, con los nombres de sus pacientes, del servicio y de la agenda, y el motivo y
+   * la nota de las canceladas (spec 058).
+   */
   async appointments(ctx: RequestContext, businessId: string, rawCursor?: string): Promise<DataExportPage<DataExportAppointment>> {
     const cursor = parseCursor(rawCursor);
     const access = await authorizeExport(pool, ctx, businessId);
     const scope = appointmentScope(access);
-    const rows = await many<DataExportAppointment>(
+    const rows = await many<
+      Omit<DataExportAppointment, "cancelReason"> & { cancelSource: CancelSource | null; cancelReasonCode: string | null }
+    >(
       pool,
       `select a.id, a.date, a.start_time as "startTime", a.end_time as "endTime", a.status,
               array[c.name] || coalesce((select array_agg(xc.name order by ac.created_at, ac.client_id)
@@ -243,7 +251,8 @@ export const dataExportService = {
               coalesce(s.name, '') as service, coalesce(p.display_name, '') as professional,
               case when a.home_visit is not null then 'home' when a.is_virtual then 'virtual' else 'business' end as modality,
               coalesce(a.home_visit->>'address', '') as "homeAddress",
-              a.price, a.paid_at is not null as paid, a.notes
+              a.price, a.paid_at is not null as paid, a.notes,
+              a.cancel_source as "cancelSource", a.cancel_reason as "cancelReasonCode", coalesce(a.cancel_note, '') as "cancelNote"
          from appointments a
          join clients c on c.id = a.client_id
          left join services s on s.id = a.service_id
@@ -253,7 +262,15 @@ export const dataExportService = {
         limit ${APPOINTMENTS_PAGE + 1}`,
       [...scope.values, cursor],
     );
-    return pageOf(rows, APPOINTMENTS_PAGE);
+    return pageOf(
+      rows.map(({ cancelSource, cancelReasonCode, ...row }) => ({
+        ...row,
+        cancelReason: cancelSource
+          ? (cancelReasonLabel({ source: cancelSource, reason: cancelReasonCode as AppointmentCancelDetails["reason"] }) ?? "")
+          : "",
+      })),
+      APPOINTMENTS_PAGE,
+    );
   },
 
   /** encuestas.xlsx (spec 048), de 1000 en 1000: las respondidas, con el paciente, la agenda y el servicio. */

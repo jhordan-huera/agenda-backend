@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
-import { userColumns } from "../db/columns.ts";
-import { one, type Db } from "../db/pool.ts";
+import { userColumns } from "../core/db/columns.ts";
+import { one, type Db } from "../core/db/pool.ts";
 import type { User } from "../shared/types/index.ts";
 
 /** Costo de bcrypt: 12 desde el 2026-11-15 (antes 10). Unos 200 ms por inicio de sesión. */

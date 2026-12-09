@@ -4,7 +4,7 @@
 // eventos clínicos; sigue gestionando los formatos, activando la historia y los pacientes; y el
 // propietario y un miembro autorizado siguen igual. Repaso del resto de caminos del super admin
 // (/admin): admin-service sólo crea y borra, analytics-service cuenta evoluciones, database-stats-service
-// mide tamaños y business-data-service sólo mira si existe una historia; ninguno lee su contenido.
+// mide tamaños y el módulo de pacientes sólo mira si existe una historia; ninguno lee su contenido.
 import { BASE, checks, count, login, sql } from "./helpers/harness.ts";
 import { CLINICAL_SUPPORT_BLOCKED_MESSAGE } from "../src/shared/lib/constants/business.ts";
 import type { AuditLog, Client, ClinicalTemplate } from "../src/shared/types/index.ts";

@@ -6,7 +6,7 @@
  * Guárdalas en un lugar seguro, como TWO_FACTOR_KEY: si se pierden o se cambian, cada aparato tiene que
  * volver a activar los avisos. La pública no es secreta (la recibe el navegador); la privada, sí.
  */
-import { generateVapidKeys } from "../src/services/web-push.ts";
+import { generateVapidKeys } from "../src/core/web-push.ts";
 
 const { publicKey, privateKey } = generateVapidKeys();
 console.info(`VAPID_PUBLIC_KEY=${publicKey}`);

@@ -5,7 +5,7 @@
 // ntfy y el Inicio del super admin. Todo con datos inventados.
 import { agent, checks, count, fakeNtfy, login, runCron, sql } from "./helpers/harness.ts";
 import { clientImportNotice, findClientImports, findPanelClients } from "../src/services/booking-alerts.ts";
-import { pool } from "../src/db/pool.ts";
+import { pool } from "../src/core/db/pool.ts";
 import { missingRequiredFields } from "../src/shared/lib/validations/client.ts";
 import {
   classifyImportRows,
