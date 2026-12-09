@@ -2,7 +2,8 @@ import { daysBetween, timeToMinutes, type ZonedNow } from "../shared/lib/time.ts
 
 /**
  * Cuándo sale un recordatorio de cita. Lo usan el trabajo que los pone en cola (runReminderJob, en
- * notifications.ts) y el envío (mailer.ts), que los vuelve a comprobar antes de mandarlos.
+ * notifications.ts), el envío (mailer.ts), que los vuelve a comprobar antes de mandarlos, y los recordatorios por
+ * WhatsApp (src/modules/whatsapp, spec 060).
  */
 
 /** Horas de silencio (en la zona del negocio): ningún recordatorio sale entre las 21:00 y las 7:00. */
@@ -20,6 +21,22 @@ export function minutesUntilQuietEnds(now: ZonedNow): number {
 /** Minutos desde `now` hasta el inicio de la cita (0 o menos: ya empezó). */
 export const minutesUntilStart = (date: string, startTime: string, now: ZonedNow) =>
   daysBetween(now.date, date) * 1440 + timeToMinutes(startTime) - now.minutes;
+
+/**
+ * ¿Le toca su recordatorio a la cita? Aún no empieza y está dentro de las horas de antelación del negocio
+ * (`windowMinutes`), salvo que el negocio envíe confirmaciones y la fecha y hora se hayan fijado ya dentro de esa
+ * ventana: el paciente acaba de recibir la confirmación. Lo usan el email (runReminderJob) y el WhatsApp (spec 060).
+ */
+export function reminderIsDue(input: {
+  minutesUntil: number;
+  /** Minutos desde que se fijó la fecha y hora (scheduled_at). */
+  minutesSinceScheduled: number;
+  windowMinutes: number;
+  confirmations: boolean;
+}): boolean {
+  if (input.minutesUntil <= 0 || input.minutesUntil > input.windowMinutes) return false;
+  return !(input.confirmations && input.minutesUntil + input.minutesSinceScheduled <= input.windowMinutes);
+}
 
 /**
  * Clave del recordatorio (columna dedupe_key, única): la cita, su fecha y hora y cuándo se fijaron

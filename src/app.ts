@@ -18,6 +18,7 @@ import {
   publicRoutes,
   pushRoutes,
   userRoutes,
+  whatsappWebhookRoutes,
 } from "./routes.ts";
 import { flushAlerts } from "./core/alerts.ts";
 import { flushErrorReports } from "./core/error-reports.ts";
@@ -45,13 +46,18 @@ app.disable("x-powered-by");
  * En Lambda la Function URL es pública (sin autenticación de AWS): sólo se atiende lo que llega por
  * el proxy del frontend (middleware.ts), que firma cada petición con PROXY_SECRET (ver client-ip.ts). Así nadie se salta
  * la web (ni sus cabeceras de seguridad) llamando a la API directamente. Quedan abiertos
- * /api/health (comprobación tras publicar) y la raíz (comprobación de arranque del adaptador).
+ * /api/health (comprobación tras publicar), la raíz (comprobación de arranque del adaptador) y la entrada de los
+ * mensajes de WhatsApp (spec 060): la llama Evolution, no el navegador, y entra sólo con su propia clave
+ * (`x-webhook-secret`, ver src/modules/whatsapp/routes.ts).
  */
 const PROXY_FREE_PATHS = new Set(["/", "/api/health"]);
+const WHATSAPP_WEBHOOK_PATH = "/api/whatsapp/webhook";
 if (config.onLambda) {
   if (config.proxySecret) {
     app.use((req, res, next) => {
-      if ((req.method === "GET" && PROXY_FREE_PATHS.has(req.path)) || fromFrontendProxy(req)) {
+      const open =
+        (req.method === "GET" && PROXY_FREE_PATHS.has(req.path)) || (req.method === "POST" && req.path === WHATSAPP_WEBHOOK_PATH);
+      if (open || fromFrontendProxy(req)) {
         return next();
       }
       res.status(403).json({ error: { code: "forbidden", message: "Acceso no permitido: entra desde la web de Agenda360." } });
@@ -140,6 +146,9 @@ api.get("/health", async (_req, res) => {
 // Antes de la cabecera anti-CSRF y la sesión. Archivos con el almacenamiento local (desarrollo):
 // el token firmado de la URL es la autorización.
 api.use("/files", fileRoutes);
+// Los mensajes que llegan al número de WhatsApp (spec 060): los manda Evolution, sin la cabecera anti-CSRF ni
+// sesión; entran sólo con su clave (x-webhook-secret).
+api.use("/whatsapp", whatsappWebhookRoutes);
 
 api.use(requireAjaxHeader);
 // Antes de la sesión: las respuestas públicas (algunas las guarda la CDN un rato) nunca llevan la

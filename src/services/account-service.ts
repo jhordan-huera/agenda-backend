@@ -243,8 +243,8 @@ export const businessService = {
   async update(ctx: RequestContext, businessId: string, input: unknown): Promise<Business> {
     // Los datos obligatorios del paciente, las citas con varios pacientes y «Pedir el comprobante de pago»
     // (spec 039) no se cambian aquí (ni el negocio ni el super admin en modo soporte): sólo desde /admin
-    // (PUT /admin/businesses/:id/client-required-fields, /multi-client-appointments y /payment-reminders).
-    // Se ignoran.
+    // (PUT /admin/businesses/:id/client-required-fields, /multi-client-appointments, /payment-reminders y
+    // /whatsapp-reminders, spec 060). Se ignoran.
     const {
       bookingSettings,
       notificationSettings,
@@ -254,6 +254,7 @@ export const businessService = {
       clientRequiredFields: _clientRequiredFields,
       multiClientAppointments: _multiClientAppointments,
       loyaltyAllowed: _loyaltyAllowed,
+      whatsappReminders: _whatsappReminders,
       paymentReminders: _paymentReminders,
       socialLinks,
       ...profile

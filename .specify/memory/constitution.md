@@ -368,6 +368,13 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   super admin anota «Recomendado por». Con mensualidad (spec 029), el descuento se resta solo del
   siguiente cobro y queda aplicado al pagarse; sin mensualidad, el super admin lo marca a mano. Todo
   queda en la actividad (2026-10-18, 2026-10-20).
+- Recordatorios de cita por WhatsApp (spec 060, decisión del dueño del 2026-12-09): salen de un número
+  aparte de Agenda360, con Evolution API, sólo en los negocios que habilita el super admin y sólo a los
+  pacientes que lo aceptan (la casilla de la reserva online o la marca del equipo en la ficha, cuando el
+  paciente lo pide). Siguen las reglas de tiempo del email, que sale igual; el texto no dice el servicio,
+  el precio, las notas ni nada clínico. «BAJA» quita el consentimiento en todos los negocios; el número no
+  lee los mensajes y responde una vez al día con el contacto del negocio. Es la única excepción a no
+  enviar WhatsApp automáticos: los demás avisos siguen con el mensaje ya escrito que envía el equipo.
 
 ### IV. Se comprueba en local, nunca en producción
 
@@ -401,6 +408,10 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   por ntfy y healthchecks.io.
 - No se añaden servicios externos ni de pago sin aprobación; si se añade uno, se permite en la CSP
   de `vercel.json` del front.
+- Los recordatorios por WhatsApp (spec 060) usan Evolution API en una máquina Always Free de Oracle Cloud,
+  con su PostgreSQL, Redis y Caddy en Docker (`infra/whatsapp/` del backend). Los envía el cron de
+  GitHub Actions, espaciados y con un tope diario. Son los únicos servicios aprobados para WhatsApp: ni la
+  API oficial de Meta ni otro proveedor de pago.
 - Se prefiere lo que ya existe en el proyecto antes que una dependencia nueva.
 
 ### VII. Diseño coherente, accesible y para el celular
@@ -519,4 +530,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.57.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-09
+**Versión**: 1.58.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-09

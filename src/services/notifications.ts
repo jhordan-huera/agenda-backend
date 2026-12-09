@@ -11,7 +11,7 @@ import { loyaltyProgressFor, type UnlockedReward } from "./loyalty.ts";
 import { newPatientEmailHold, publicEmailHold } from "./email-limits.ts";
 import { PASSWORD_MASK, scheduleEmailDelivery } from "./mailer.ts";
 import { isPaymentReminderDue, isPaymentReminderTime, type PaymentReminderCandidate } from "./payment-reminder-rules.ts";
-import { isQuietTime, minutesUntilStart, reminderCopyKey, reminderKeyFor, reminderKeySql } from "./reminder-rules.ts";
+import { isQuietTime, minutesUntilStart, reminderCopyKey, reminderIsDue, reminderKeyFor, reminderKeySql } from "./reminder-rules.ts";
 
 export { PASSWORD_MASK };
 
@@ -808,10 +808,8 @@ export async function runReminderJob(db: Db, businessId: string, at: Date = new 
   let sent = 0;
   for (const { reminderKey, scheduledAt, ...appointment } of candidates) {
     const minutesUntil = minutesUntilStart(appointment.date, appointment.startTime, now);
-    if (minutesUntil <= 0 || minutesUntil > windowMinutes) continue;
-    // Faltaban menos de `reminderHoursBefore` horas cuando se fijó la fecha y hora.
     const minutesSinceScheduled = (at.getTime() - Date.parse(scheduledAt)) / 60_000;
-    if (settings.confirmations && minutesUntil + minutesSinceScheduled <= windowMinutes) continue;
+    if (!reminderIsDue({ minutesUntil, minutesSinceScheduled, windowMinutes, confirmations: settings.confirmations })) continue;
 
     const context = await loadAppointmentContext(db, appointment);
     if (!context) continue;
