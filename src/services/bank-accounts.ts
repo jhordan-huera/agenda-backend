@@ -1,6 +1,6 @@
 import { professionalSchema, type ProfessionalInput } from "../shared/lib/validations/professional.ts";
 import type { BankAccount } from "../shared/types/index.ts";
-import { parseInput } from "./context.ts";
+import { parseInput } from "../core/context.ts";
 
 /**
  * Datos bancarios de las agendas: hasta 3 cuentas (`professionals.bank_accounts`, migración 030), la

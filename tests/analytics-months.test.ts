@@ -13,7 +13,7 @@ import type { AnalyticsMonths, AnalyticsSnapshot, BusinessAnalytics } from "../s
 
 const { ok, done } = checks();
 const analytics = await import("../src/services/analytics-service.ts");
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const { getZonedNow, minutesToTime } = await import("../src/shared/lib/time.ts");
 const { buildSnapshot, keepPurged, monthSnapshot, monthsSeries, periodRange, refreshAnalytics, refreshMonths, saveMonthSnapshot } = analytics;
 

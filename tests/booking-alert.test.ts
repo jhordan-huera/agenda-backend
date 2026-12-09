@@ -18,7 +18,7 @@ import {
   statusChangeNotice,
   type OnlineBooking,
 } from "../src/services/booking-alerts.ts";
-import { maskEmail, maskPhone, shortName } from "../src/services/masking.ts";
+import { maskEmail, maskPhone, shortName } from "../src/core/masking.ts";
 
 const BASE = process.env.TEST_API_URL ?? "http://localhost:4100/api";
 let failures = 0;

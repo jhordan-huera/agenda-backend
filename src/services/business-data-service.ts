@@ -1,6 +1,6 @@
-import { appointmentColumns, blockedTimeColumns, clientColumns, scheduleColumns, serviceColumns } from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { appointmentColumns, blockedTimeColumns, clientColumns, scheduleColumns, serviceColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { offersService } from "../shared/lib/availability.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import {
@@ -48,7 +48,7 @@ import type {
   WhatsAppNoticeKind,
 } from "../shared/types/index.ts";
 import { clientNamesOf, resolveExtraClients, saveExtraClients } from "./appointment-clients.ts";
-import { describeAppointment, logAudit } from "./audit.ts";
+import { describeAppointment, logAudit } from "../core/audit.ts";
 import {
   APPOINTMENT_FIELDS,
   CLIENT_FIELDS,
@@ -56,7 +56,7 @@ import {
   diffChanges,
   scheduleChanges,
   type AppointmentForAudit,
-} from "./audit-changes.ts";
+} from "../core/audit-changes.ts";
 import {
   agendaScope,
   assertAppointmentInScope,
@@ -65,15 +65,15 @@ import {
   pendingClientCondition,
   releaseClientAccess,
   type AgendaScope,
-} from "./agenda-scope.ts";
+} from "../core/agenda-scope.ts";
 import { WITHOUT_NOTICE } from "./booking-alerts.ts";
 import { syncCalendarInvites } from "./calendar-invites.ts";
-import { authorize, parseInput, type Actor, type RequestContext } from "./context.ts";
+import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
 import { mergeLoyalty, onAppointmentStatus } from "./loyalty.ts";
 import { isRescheduled, notifyAppointmentChange, notifyLoyaltyRewards } from "./notifications.ts";
 import { receiptPaths, removeReceiptFiles } from "./payment-service.ts";
 import { pendingPaymentSql } from "./pending-payments.ts";
-import { assertAppointmentLimit, assertClientLimit } from "./plan-limits.ts";
+import { assertAppointmentLimit, assertClientLimit } from "../core/plan-limits.ts";
 import { notifyNewAppointment, notifyPatientCancel } from "./push-notices.ts";
 import { findProfessional, listProfessionals } from "./professional-service.ts";
 

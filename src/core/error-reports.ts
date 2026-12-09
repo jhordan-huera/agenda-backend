@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join, relative } from "node:path";
 import { waitUntil } from "@vercel/functions";
 import type { Request } from "express";
-import { config } from "../config.ts";
+import { config } from "./config.ts";
 
 /**
  * Avisos de errores a Sentry (spec 044), sin librería: así no se alarga el arranque en frío (principio VI).

@@ -1,7 +1,7 @@
-import { appointmentColumns, blockedTimeColumns, businessColumns, clientColumns, serviceColumns } from "../db/columns.ts";
-import { config } from "../config.ts";
-import { many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { appointmentColumns, blockedTimeColumns, businessColumns, clientColumns, serviceColumns } from "../core/db/columns.ts";
+import { config } from "../core/config.ts";
+import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { isSlotAvailable, offersService, scopeToProfessional } from "../shared/lib/availability.ts";
 import { DEFAULT_MAX_CLIENT_BOOKINGS_PER_DAY, getTimezoneInfo } from "../shared/lib/constants/business.ts";
 import { isPriceVisible } from "../shared/lib/format.ts";
@@ -25,14 +25,14 @@ import type {
   Service,
 } from "../shared/types/index.ts";
 import { saveExtraClients } from "./appointment-clients.ts";
-import { describeAppointment, logAudit } from "./audit.ts";
+import { describeAppointment, logAudit } from "../core/audit.ts";
 import { withLegacyBankAccount } from "./bank-accounts.ts";
 import { syncCalendarInvites } from "./calendar-invites.ts";
-import { lockBusiness, parseInput } from "./context.ts";
+import { lockBusiness, parseInput } from "../core/context.ts";
 import { listSchedules, peopleFor } from "./business-data-service.ts";
-import { receiptStorage } from "./file-storage.ts";
+import { receiptStorage } from "../core/file-storage.ts";
 import { notifyAppointmentChange } from "./notifications.ts";
-import { assertAppointmentLimit, assertClientLimit, planOf } from "./plan-limits.ts";
+import { assertAppointmentLimit, assertClientLimit, planOf } from "../core/plan-limits.ts";
 import { notifyOnlineBooking } from "./push-notices.ts";
 import { findProfessional, listProfessionals } from "./professional-service.ts";
 

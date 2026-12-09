@@ -1,6 +1,6 @@
-import { clinicalAttachmentColumns, clinicalNoteColumns, clinicalProfileColumns, extraClientIdsSql } from "../db/columns.ts";
-import { isUuid, many, one, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { clinicalAttachmentColumns, clinicalNoteColumns, clinicalProfileColumns, extraClientIdsSql } from "../core/db/columns.ts";
+import { isUuid, many, one, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import { CLINICAL_SUPPORT_BLOCKED_MESSAGE } from "../shared/lib/constants/business.ts";
 import { formatNumericDate } from "../shared/lib/format.ts";
@@ -24,11 +24,11 @@ import type {
   ClinicalTemplate,
   ClinicalTemplateVersion,
 } from "../shared/types/index.ts";
-import { agendaScope, assertClientInScope } from "./agenda-scope.ts";
-import { logAudit } from "./audit.ts";
-import { fileStorage } from "./file-storage.ts";
-import { planOf } from "./plan-limits.ts";
-import { authorize, parseInput, type Actor, type RequestContext } from "./context.ts";
+import { agendaScope, assertClientInScope } from "../core/agenda-scope.ts";
+import { logAudit } from "../core/audit.ts";
+import { fileStorage } from "../core/file-storage.ts";
+import { planOf } from "../core/plan-limits.ts";
+import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
 
 /**
  * Historia clínica (datos de salud: datos sensibles).

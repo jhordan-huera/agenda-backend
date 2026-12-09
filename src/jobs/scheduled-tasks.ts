@@ -1,5 +1,5 @@
-import { many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { deleteExpiredRateLimits } from "../http/rate-limit-store.ts";
+import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { deleteExpiredRateLimits } from "../core/http/rate-limit-store.ts";
 import { accountChangeNotice, findAccountChanges } from "../services/account-alerts.ts";
 import { refreshAnalytics, type AnalyticsRefresh } from "../services/analytics-service.ts";
 import { deleteExpiredSessions } from "../services/auth-service.ts";
@@ -39,7 +39,7 @@ import { saveDailyDatabaseStats, type DatabaseStatsRefresh } from "../services/d
 import { deleteUnusedImageUploads } from "../services/image-service.ts";
 import { deleteStalePendingReceipts, purgeOldReceipts } from "../services/payment-service.ts";
 import { processEmailQueue, scrubEmails, type EmailQueueReport } from "../services/mailer.ts";
-import { maskEmail, shortName } from "../services/masking.ts";
+import { maskEmail, shortName } from "../core/masking.ts";
 import { runMonthlyReportJob } from "../services/monthly-report.ts";
 import { runDailyAgendaJob, runPaymentReminderJob, runReminderJob } from "../services/notifications.ts";
 import { runControlReminderJob } from "../services/control-reminders.ts";

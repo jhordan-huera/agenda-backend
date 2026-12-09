@@ -1,4 +1,4 @@
-import type { RequestContext } from "../services/context.ts";
+import type { RequestContext } from "../core/context.ts";
 
 declare global {
   namespace Express {

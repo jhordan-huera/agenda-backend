@@ -1,14 +1,14 @@
 import { Router, type Request } from "express";
-import { requireCaptcha } from "../http/captcha.ts";
-import { clientIp } from "../http/client-ip.ts";
-import { handle, limitRequests } from "../http/handlers.ts";
-import { clearSessionCookie, requirePasswordChanged, setDeviceCookie, setSessionCookie } from "../http/session.ts";
+import { requireCaptcha } from "../core/http/captcha.ts";
+import { clientIp } from "../core/http/client-ip.ts";
+import { handle, limitRequests } from "../core/http/handlers.ts";
+import { clearSessionCookie, requirePasswordChanged, setDeviceCookie, setSessionCookie } from "../core/http/session.ts";
 import { authService } from "../services/auth-service.ts";
 import { passwordRecoveryService } from "../services/password-recovery.ts";
 import { DEVICE_COOKIE } from "../services/trusted-device.ts";
 import { twoFactorService } from "../services/two-factor.ts";
 
-/** /api/auth: sesión con cookie httpOnly (ver src/http/session.ts). */
+/** /api/auth: sesión con cookie httpOnly (ver src/core/http/session.ts). */
 export const authRoutes = Router();
 
 /** IP y navegador del visitante: quedan en la auditoría de las sesiones. */

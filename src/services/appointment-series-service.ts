@@ -1,6 +1,6 @@
-import { appointmentColumns, blockedTimeColumns } from "../db/columns.ts";
-import { many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { appointmentColumns, blockedTimeColumns } from "../core/db/columns.ts";
+import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { cancelReasonLabel, PANEL_PENDING_MESSAGE } from "../shared/lib/constants/appointment-status.ts";
 import {
   applyPlanLimit,
@@ -38,8 +38,8 @@ import type {
   TimeString,
 } from "../shared/types/index.ts";
 import { appointmentClientIds, clientNamesOf, resolveExtraClients, saveExtraClients } from "./appointment-clients.ts";
-import { agendaScope, assertAppointmentInScope, assertClientInScope } from "./agenda-scope.ts";
-import { logAudit } from "./audit.ts";
+import { agendaScope, assertAppointmentInScope, assertClientInScope } from "../core/agenda-scope.ts";
+import { logAudit } from "../core/audit.ts";
 import { WITHOUT_NOTICE } from "./booking-alerts.ts";
 import {
   assertOffersService,
@@ -52,9 +52,9 @@ import {
   saveAppointment,
 } from "./business-data-service.ts";
 import { syncCalendarInvites } from "./calendar-invites.ts";
-import { authorize, parseInput, type Actor, type RequestContext } from "./context.ts";
+import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
 import { notifySeriesCancelled, notifySeriesCreated } from "./notifications.ts";
-import { planOf } from "./plan-limits.ts";
+import { planOf } from "../core/plan-limits.ts";
 import { notifyNewSeries } from "./push-notices.ts";
 
 /**

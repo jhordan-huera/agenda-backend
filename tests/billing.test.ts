@@ -28,7 +28,7 @@ import type {
 } from "../src/shared/types/index.ts";
 
 const { ok, done } = checks();
-const { pool, transaction } = await import("../src/db/pool.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
 const billing = await import("../src/services/billing-service.ts");
 const tasks = await import("../src/jobs/scheduled-tasks.ts");
 const ORIGIN = new URL(BASE).origin;

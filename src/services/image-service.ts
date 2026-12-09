@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { many, one, pool, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { many, one, pool, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { imageUploadSchema } from "../shared/lib/validations/images.ts";
 import type { ImageUpload } from "../shared/types/index.ts";
-import { authorize, parseInput, requireUser, type RequestContext } from "./context.ts";
-import { imageStorage } from "./file-storage.ts";
+import { authorize, parseInput, requireUser, type RequestContext } from "../core/context.ts";
+import { imageStorage } from "../core/file-storage.ts";
 
 /**
  * Logos y fotos de perfil en el bucket público de imágenes: el navegador sube la imagen (ya

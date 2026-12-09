@@ -1,7 +1,7 @@
 import type { z } from "zod";
-import { config } from "../config.ts";
-import { isUuid, one, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { config } from "./config.ts";
+import { isUuid, one, type Db } from "./db/pool.ts";
+import { AppError } from "./http/errors.ts";
 import { getFullName } from "../shared/lib/format.ts";
 import { hasPermission, type Permission } from "../shared/lib/permissions.ts";
 import type { BusinessRole, BusinessStatus, ThemeMode, User } from "../shared/types/index.ts";

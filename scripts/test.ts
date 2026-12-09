@@ -17,7 +17,7 @@ import { createServer as createHttpServer, type ServerResponse } from "node:http
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { generateVapidKeys } from "../src/services/web-push.ts";
+import { generateVapidKeys } from "../src/core/web-push.ts";
 import { findPostgresBin } from "./postgres-bin.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;

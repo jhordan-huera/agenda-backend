@@ -449,7 +449,7 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
     un solo aviso por ntfy en la siguiente pasada del cron.
   - Los importados cuentan para el tope del plan y en el total, pero no como «pacientes nuevos del mes»
     en el Inicio del super admin (`/admin/stats`, decisión del dueño del producto).
-- **Almacenamiento** (`src/services/file-storage.ts`): tres buckets de Supabase Storage que se crean
+- **Almacenamiento** (`src/core/file-storage.ts`): tres buckets de Supabase Storage que se crean
   solos con su tamaño máximo y sus tipos de archivo: `historias-clinicas` (privado, o el de
   `STORAGE_BUCKET`), `comprobantes` (privado) e `imagenes` (público: logos y fotos). Las imágenes se
   suben con `POST /images` (`target`: avatar, logo o professional; 2 MB) y se guarda su dirección
@@ -653,7 +653,7 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
   el código de 6 dígitos (cada uno sirve una vez) o un código de recuperación (10, guardados como
   hash). 5 códigos incorrectos anulan el paso; cuentan para el bloqueo de la cuenta. Desactivarla
   pide la contraseña y un código (`src/services/two-factor.ts`, `src/services/totp.ts`). El secreto
-  se guarda **cifrado** (AES-256-GCM con `TWO_FACTOR_KEY`, `src/services/secret-box.ts`); los de antes,
+  se guarda **cifrado** (AES-256-GCM con `TWO_FACTOR_KEY`, `src/core/secret-box.ts`); los de antes,
   en claro, se cifran con el siguiente código correcto. Activarla o desactivarla, y que un super
   admin cambie su contraseña, **avisa**: un email al momento a la cuenta y al super admin principal
   (`account_security_changed`) y un aviso por ntfy en la siguiente pasada del cron
@@ -664,7 +664,7 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
   se envía o se descarta.
 - **CAPTCHA** (Cloudflare Turnstile) en las reservas de la página pública y en el registro
   (`/auth/register`, que envía la bienvenida a la dirección escrita), con `TURNSTILE_SITE_KEY` y
-  `TURNSTILE_SECRET_KEY` (`src/http/captcha.ts`). Sin ellas no se pide: en producción alojada se
+  `TURNSTILE_SECRET_KEY` (`src/core/http/captcha.ts`). Sin ellas no se pide: en producción alojada se
   registra un error al arrancar y `/api/health` responde `captcha: false`. Con ellas, todo lo que no
   sea una respuesta válida de Cloudflare se rechaza (si Cloudflare falla o no responde, 503 "inténtalo
   de nuevo"), y el token debe venir de un dominio del frontend (`hostname` de `FRONTEND_URL`,
@@ -688,17 +688,17 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
 - **CSRF:** las peticiones que modifican datos exigen la cabecera `X-Requested-With`; CORS sólo
   admite `FRONTEND_URL`.
 - **Límite de intentos** por IP en login, registro, reservas públicas, pagos, «Tu cita» e imágenes. Las cuentas
-  se guardan en PostgreSQL (tabla `rate_limits`, `src/http/rate-limit-store.ts`): todas las
+  se guardan en PostgreSQL (tabla `rate_limits`, `src/core/http/rate-limit-store.ts`): todas las
   instancias de Vercel o Lambda comparten el mismo límite (antes cada una contaba en su memoria). Las
   IPv6 cuentan por subred /64. El cron borra las cuentas caducadas. En Vercel la IP del visitante
   llega desde el proxy del frontend en `x-agendo-client-ip`, firmada con `PROXY_SECRET` y la hora
   (`x-agendo-client-ts`, `x-agendo-client-sig`: HMAC-SHA256 de `<ip>.<segundos>`, válida 2 minutos;
-  `src/http/secrets.ts` y `client-ip.ts`): nadie puede falsear su IP, y una firma vista no sirve
+  `src/core/http/secrets.ts` y `client-ip.ts`): nadie puede falsear su IP, y una firma vista no sirve
   después. El secreto fijo en una cabecera que se usaba antes (`x-agendo-proxy-secret`) ya no vale
   (fase 2 de la spec 009).
 - **Function URL de Lambda cerrada:** en Lambda la API responde 403 a todo lo que no traiga la firma
   del proxy (comparada en tiempo constante), salvo `GET /api/health`: sólo se entra por el frontend.
-- **En la nube no arranca desprotegida** (spec 009, `src/config.ts`): en Vercel o Lambda, si faltan
+- **En la nube no arranca desprotegida** (spec 009, `src/core/config.ts`): en Vercel o Lambda, si faltan
   las claves de Turnstile, `PROXY_SECRET` o `TWO_FACTOR_KEY`, si `DATABASE_SSL` no es `true` (con una
   base remota) o si `DATABASE_URL` lleva `sslmode`, el proceso termina con «Configuración insegura
   para la nube: …» (lo que falta, sin valores) y no atiende. Allí la cookie va siempre `Secure`.
@@ -716,7 +716,7 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
 - `helmet` para las cabeceras HTTP.
 - **Conexión a la base comprobada (TLS):** con `DATABASE_SSL=true` la conexión va cifrada y sólo
   se acepta un certificado firmado por la CA raíz de Supabase (*Supabase Root 2021 CA*, válida
-  hasta abril de 2031) y con el nombre del servidor (`src/db/tls.ts`); `pg_dump`, con
+  hasta abril de 2031) y con el nombre del servidor (`src/core/db/tls.ts`); `pg_dump`, con
   `sslmode=verify-full`. Sin esto, alguien en medio de la red podría hacerse pasar por la base y
   quedarse con la contraseña y los datos. Con otro proveedor se usan los certificados del sistema;
   las bases locales (`DATABASE_SSL=false`) no cambian. La CA va como texto en `tls.ts` (Vercel sólo
@@ -727,13 +727,13 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
   curl -fsSL https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt | openssl x509 -noout -subject -issuer -enddate -fingerprint -sha256
   ```
 - **Respuestas privadas sin caché:** las de `/api` llevan `Cache-Control: no-store`
-  (`src/http/no-store.ts`, montado en `src/server.ts`: en local y en Lambda); las rutas públicas que
+  (`src/core/http/no-store.ts`, montado en `src/server.ts`: en local y en Lambda); las rutas públicas que
   ponen su propia caché (perfil público, categorías, imágenes locales) la conservan.
 - **Registros sin datos personales:** un error inesperado se registra sólo con su nombre, código,
-  tabla, restricción, mensaje y pila (`errorForLog` en `src/http/errors.ts`), nunca entero: los de
+  tabla, restricción, mensaje y pila (`errorForLog` en `src/core/http/errors.ts`), nunca entero: los de
   PostgreSQL traen en `detail` la fila con los datos del paciente. Los avisos de ntfy del cron
   (resumen de correos y uno por cada reserva desde la página) llevan a los pacientes a medias
-  ("Juan P.", "ju***@gmail.com", "***5555", ver `src/services/masking.ts`), y el registro
+  ("Juan P.", "ju***@gmail.com", "***5555", ver `src/core/masking.ts`), y el registro
   público de Actions sólo el título y cifras.
 - **API local sólo en este equipo** (`127.0.0.1`) y almacenamiento local encerrado en su carpeta
   (ver "Almacenamiento"): nadie de la misma Wi-Fi puede pedir `/api/files/public/…/..%2F..%2F.env`.
@@ -890,7 +890,7 @@ desde la spec 021, el de la mañana). Los emails no cambian: el aviso se suma.
   plataforma, los del super admin), con el navegador («Chrome en Mac»). La puesta al día silenciosa al abrir el panel y la pausa al cerrar
   sesión no.
 - **Cómo funciona:**
-  - `src/services/web-push.ts`: el estándar con `node:crypto`, **sin librería** — cifrado
+  - `src/core/web-push.ts`: el estándar con `node:crypto`, **sin librería** — cifrado
     `aes128gcm` (RFC 8291, comprobado byte a byte con el ejemplo de la RFC en
     `tests/web-push.test.ts`), firma VAPID (JWT ES256, RFC 8292) y el `POST` al servicio de avisos
     (RFC 8030). Sólo envía a los servicios de los navegadores (`fcm.googleapis.com` y
@@ -1202,8 +1202,8 @@ Sin aprobaciones de otra persona y sin exigir GitGuardian.
 ## Avisos de errores (Sentry, spec 044)
 
 - **Qué se avisa:** los errores inesperados (500) y la base sin responder (503), desde `errorHandler`
-  (`src/http/errors.ts`). Los errores previstos (`AppError`) no.
-- **Sin librería** (`src/services/error-reports.ts`): el aviso se arma campo por campo y se envía como un sobre
+  (`src/core/http/errors.ts`). Los errores previstos (`AppError`) no.
+- **Sin librería** (`src/core/error-reports.ts`): el aviso se arma campo por campo y se envía como un sobre
   de Sentry con `fetch`. Así no se alarga el arranque en frío.
 - **Qué lleva:**
   - el tipo de error y el mensaje limpio (en los de la base, sólo el código, la restricción y la tabla);
@@ -1513,7 +1513,7 @@ queda una semana como respaldo; después se borra (paso 5). Las variables nuevas
 
 ## Pendiente
 
-- `Cache-Control: no-store` también en Vercel: montar `noStore` (`src/http/no-store.ts`) en
+- `Cache-Control: no-store` también en Vercel: montar `noStore` (`src/core/http/no-store.ts`) en
   `src/app.ts` con `app.use("/api", noStore)` antes de `app.use("/api", api)`. Hoy lo pone
   `src/server.ts` (local y Lambda), que Vercel no usa.
 - Pagos (Stripe): el cambio de plan aún no cobra.

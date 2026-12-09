@@ -1,14 +1,14 @@
 import type { CookieOptions, RequestHandler, Response } from "express";
 import { config } from "../config.ts";
-import { findSessionByToken, type IssuedSession } from "../services/auth-service.ts";
+import { findSessionByToken, type IssuedSession } from "../../services/auth-service.ts";
 import {
   PASSWORD_CHANGE_REQUIRED_MESSAGE,
   requireUser,
   superAdminNeedsTwoFactor,
   TWO_FACTOR_REQUIRED_CODE,
   TWO_FACTOR_REQUIRED_MESSAGE,
-} from "../services/context.ts";
-import { DEVICE_COOKIE } from "../services/trusted-device.ts";
+} from "../context.ts";
+import { DEVICE_COOKIE } from "../../services/trusted-device.ts";
 import { AppError } from "./errors.ts";
 
 const COOKIE_NAME = "agendo_session";

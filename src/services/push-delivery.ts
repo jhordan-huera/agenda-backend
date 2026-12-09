@@ -1,8 +1,8 @@
 import { waitUntil } from "@vercel/functions";
-import { config } from "../config.ts";
-import { many, one, pool, type Db } from "../db/pool.ts";
+import { config } from "../core/config.ts";
+import { many, one, pool, type Db } from "../core/db/pool.ts";
 import type { PushKind } from "../shared/types/index.ts";
-import { isAllowedPushEndpoint, pushServiceName, sendWebPush, type PushResult, type VapidKeys } from "./web-push.ts";
+import { isAllowedPushEndpoint, pushServiceName, sendWebPush, type PushResult, type VapidKeys } from "../core/web-push.ts";
 
 /**
  * La cola de los avisos en el celular (spec 013, R6), como la de los emails (notifications +

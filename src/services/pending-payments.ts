@@ -1,11 +1,11 @@
 import { z } from "zod";
-import { appointmentColumns } from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction } from "../db/pool.ts";
+import { appointmentColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction } from "../core/db/pool.ts";
 import { PENDING_PAYMENTS_SINCE } from "../shared/lib/constants/business.ts";
 import type { Appointment, PendingPaymentsSummary } from "../shared/types/index.ts";
-import { agendaScope } from "./agenda-scope.ts";
-import { describeAppointment, logAudit } from "./audit.ts";
-import { authorize, parseInput, type RequestContext } from "./context.ts";
+import { agendaScope } from "../core/agenda-scope.ts";
+import { describeAppointment, logAudit } from "../core/audit.ts";
+import { authorize, parseInput, type RequestContext } from "../core/context.ts";
 
 /**
  * «Por cobrar» (spec 046): una sesión Completada, con precio, sin la marca de pagada y atendida desde

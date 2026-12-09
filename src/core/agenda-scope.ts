@@ -1,5 +1,5 @@
-import { one, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { one, type Db } from "./db/pool.ts";
+import { AppError } from "./http/errors.ts";
 import type { ProfessionalScope } from "../shared/types/index.ts";
 import type { Actor } from "./context.ts";
 

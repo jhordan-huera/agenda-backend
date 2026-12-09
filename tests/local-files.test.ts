@@ -51,7 +51,7 @@ for (const [label, path] of [
 }
 
 console.log("Rutas de archivo locales");
-const { localFilePath, readLocalFile } = await import("../src/services/file-storage.ts");
+const { localFilePath, readLocalFile } = await import("../src/core/file-storage.ts");
 const throws = (fn: () => unknown) => {
   try {
     fn();

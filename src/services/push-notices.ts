@@ -1,4 +1,4 @@
-import { many, one, pool, type Db } from "../db/pool.ts";
+import { many, one, pool, type Db } from "../core/db/pool.ts";
 import {
   EVENING_SUMMARY_HOUR,
   MORNING_SUMMARY_GRACE_HOURS,
@@ -7,7 +7,7 @@ import {
 } from "../shared/lib/constants/push.ts";
 import { describeNotice, type NoticeAppointment, type NoticeDataByKind, type NoticeText, type RemindersBatch } from "../shared/lib/notices.ts";
 import type { Appointment, AppointmentStatus, Business, ISODate, NoticeKind, TimeString } from "../shared/types/index.ts";
-import { shortName } from "./masking.ts";
+import { shortName } from "../core/masking.ts";
 import { addAppointmentNotice, addPlatformNotice, noticePatientsSql } from "./panel-notices.ts";
 import {
   cleanupPush,

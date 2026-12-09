@@ -11,7 +11,7 @@ import type { AdminBusinessDetail, AnalyticsSnapshot, BusinessAnalytics, Categor
 
 const { ok, done } = checks();
 const analytics = await import("../src/services/analytics-service.ts");
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const { addDaysISO, getZonedNow, minutesToTime } = await import("../src/shared/lib/time.ts");
 const { buildCategories, buildSnapshot, cleanupSnapshots, compareWithType, healthGroupOf, median, refreshAnalytics, scoreHealth, upsellReasons } =
   analytics;

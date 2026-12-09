@@ -1,7 +1,7 @@
-import type { Db } from "../db/pool.ts";
+import type { Db } from "./db/pool.ts";
 import { formatNumericDate, joinNames } from "../shared/lib/format.ts";
 import type { Appointment, AuditChange, AuditEntityType } from "../shared/types/index.ts";
-import { appointmentClientIds, clientNamesOf } from "./appointment-clients.ts";
+import { appointmentClientIds, clientNamesOf } from "../services/appointment-clients.ts";
 import type { AuditActor } from "./context.ts";
 
 /** Auditoría: quién hizo qué y cuándo. Se escribe en la misma transacción que el cambio. */

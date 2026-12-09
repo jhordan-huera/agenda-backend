@@ -1,13 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
-import { config } from "../config.ts";
-import { one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { config } from "../core/config.ts";
+import { one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { twoFactorConfirmSchema, twoFactorDisableSchema, twoFactorEnableSchema } from "../shared/lib/validations/auth.ts";
 import type { RecoveryCodes, TwoFactorSetup, TwoFactorStatus } from "../shared/types/index.ts";
 import { verifyPassword } from "./accounts.ts";
-import { parseInput, requireUser, type RequestContext } from "./context.ts";
+import { parseInput, requireUser, type RequestContext } from "../core/context.ts";
 import { queueAccountSecurityEmail } from "./account-alerts.ts";
-import { isSealed, openSecret, sealSecret } from "./secret-box.ts";
+import { isSealed, openSecret, sealSecret } from "../core/secret-box.ts";
 import { logSessionEvent, recordFailedSessionCheck, startSessionCheck, type ClientConnection } from "./session-security.ts";
 import { findTotpStep, generateRecoveryCodes, generateSecret, hashRecoveryCode, normalizeTotpCode, otpauthUrl } from "./totp.ts";
 

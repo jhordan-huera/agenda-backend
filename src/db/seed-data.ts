@@ -47,7 +47,7 @@ import type {
   TimeRange,
   User,
 } from "../shared/types/index.ts";
-import type { AuditActor } from "../services/context.ts";
+import type { AuditActor } from "../core/context.ts";
 
 /** Bancos de las cuentas de ejemplo de las agendas demo. */
 const DEMO_BANKS = [

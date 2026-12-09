@@ -1,4 +1,4 @@
-import { many, one, transaction } from "../db/pool.ts";
+import { many, one, transaction } from "../core/db/pool.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import { clientRequiredFieldsOf } from "../shared/lib/constants/business.ts";
 import {
@@ -9,9 +9,9 @@ import {
   type ImportExistingClient,
 } from "../shared/lib/validations/client-import.ts";
 import type { ClientImportResult, ClientRequiredFields } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
-import { authorize, parseInput, type RequestContext } from "./context.ts";
-import { remainingClientSlots } from "./plan-limits.ts";
+import { logAudit } from "../core/audit.ts";
+import { authorize, parseInput, type RequestContext } from "../core/context.ts";
+import { remainingClientSlots } from "../core/plan-limits.ts";
 
 /**
  * Importar pacientes desde un Excel o un CSV (spec 012). El archivo se lee en el navegador: aquí sólo

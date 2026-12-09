@@ -1,8 +1,8 @@
-import { config } from "../config.ts";
-import { one, pool, type Db } from "../db/pool.ts";
-import { incrementCounter } from "../http/rate-limit-store.ts";
+import { config } from "../core/config.ts";
+import { one, pool, type Db } from "../core/db/pool.ts";
+import { incrementCounter } from "../core/http/rate-limit-store.ts";
 import type { EmailType } from "../shared/types/index.ts";
-import { sendAlert, type Alert } from "./alerts.ts";
+import { sendAlert, type Alert } from "../core/alerts.ts";
 
 /**
  * El cupo de Gmail y los topes de emails.

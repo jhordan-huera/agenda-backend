@@ -18,7 +18,7 @@ try {
     cpSync(join(ROOT, entry), join(work, entry), { recursive: true });
   }
   chmodSync(join(work, "run.sh"), 0o755);
-  // La versión publicada (el commit), para los avisos de errores (spec 044): la lee src/config.ts.
+  // La versión publicada (el commit), para los avisos de errores (spec 044): la lee src/core/config.ts.
   if (process.env.GITHUB_SHA) writeFileSync(join(work, "release.txt"), process.env.GITHUB_SHA);
   console.info("Instalando las dependencias de producción…");
   execFileSync("npm", ["ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: work, stdio: "inherit" });

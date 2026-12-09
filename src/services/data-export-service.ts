@@ -1,6 +1,6 @@
-import { clinicalAttachmentColumns, clinicalProfileColumns } from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { clinicalAttachmentColumns, clinicalProfileColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { cancelReasonLabel } from "../shared/lib/constants/appointment-status.ts";
 import { DATA_EXPORT_BLOCKED_MESSAGE } from "../shared/lib/constants/business.ts";
 import { formatCount, joinNames } from "../shared/lib/format.ts";
@@ -19,11 +19,11 @@ import type {
   DataExportPage,
   DataExportSummary,
 } from "../shared/types/index.ts";
-import { agendaScope, ownClientCondition } from "./agenda-scope.ts";
-import { logAudit } from "./audit.ts";
+import { agendaScope, ownClientCondition } from "../core/agenda-scope.ts";
+import { logAudit } from "../core/audit.ts";
 import { requireStorage } from "./clinical-attachment-service.ts";
 import { loadNotes, loadTemplateVersions } from "./clinical-service.ts";
-import { authorize, type Actor, type RequestContext } from "./context.ts";
+import { authorize, type Actor, type RequestContext } from "../core/context.ts";
 
 /**
  * Descargar los datos del negocio (spec 028). El ZIP se arma en el navegador con estas partes: la API no

@@ -1,6 +1,6 @@
-import { config } from "../config.ts";
-import { appointmentColumns, businessColumns } from "../db/columns.ts";
-import { many, one, type Db } from "../db/pool.ts";
+import { config } from "../core/config.ts";
+import { appointmentColumns, businessColumns } from "../core/db/columns.ts";
+import { many, one, type Db } from "../core/db/pool.ts";
 import { APPOINTMENT_PAGE_DAYS, canCancelOnline, isFollowUpDate, PAYMENT_REMINDERS_PER_APPOINTMENT } from "../shared/lib/constants/business.ts";
 import { emailTemplates, type AppointmentEmailData, type EmailContent, type SeriesEmailDate } from "../shared/lib/email/templates.ts";
 import { joinNames } from "../shared/lib/format.ts";

@@ -10,7 +10,7 @@ import { addDaysISO, getZonedNow, minutesToTime } from "../src/shared/lib/time.t
 import type { PublicAppointment, PublicAppointmentResult } from "../src/shared/types/index.ts";
 
 const { ok, done } = checks();
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const { findStatusChanges, statusChangeNotice } = await import("../src/services/booking-alerts.ts");
 
 const owner = await login("jhordan@demo.com");

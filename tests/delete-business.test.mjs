@@ -111,7 +111,7 @@ r = await ricardo("POST", `${B}/appointment-series`, {
 ok(r.status === 201 && r.body.created.length === 2 && count(`select count(*) from appointment_series where business_id = '${id}'`) === 1, "y una serie de citas", r.body);
 
 console.log("Subidas que nunca se completaron (las borra el cron)");
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const { deleteStalePendingAttachments } = await import("../src/services/clinical-attachment-service.ts");
 const { deleteStalePendingReceipts } = await import("../src/services/payment-service.ts");
 /** Un archivo en el almacenamiento local, como si el navegador lo hubiera subido. */

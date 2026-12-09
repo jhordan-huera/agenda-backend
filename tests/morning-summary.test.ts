@@ -17,7 +17,7 @@ import type { PanelNotice, PanelNoticePage } from "../src/shared/types/index.ts"
 
 const { ok, done } = checks();
 const push = await fakePushService();
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const delivery = await import("../src/services/push-delivery.ts");
 const notices = await import("../src/services/push-notices.ts");
 // Lo que esta prueba pone en cola desde aquí (el cron simulado) lo envía ella misma con processPushQueue.
