@@ -373,14 +373,14 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
 
 - Toda prueba se hace en local: `npm run dev:local` (API + PostgreSQL propio con datos demo) y el
   front con `npm run dev`. Nunca en Vercel ni contra la base de producción.
-- Backend: `npm test` (PostgreSQL desechable) y `npm run typecheck` deben pasar. Vercel compila con
+- Backend: `npm test` (PostgreSQL desechable), `npm run typecheck` y `npm run check:modules` deben pasar. Vercel compila con
   `@vercel/express` y los errores de tipos son fatales: si se tocan tipos de librerías, se
   comprueba con ese builder en local.
 - Front: `npm run build` y `npm run lint` deben pasar.
 - Cambios de interfaz: se revisan en un navegador real, también a 390 px de ancho (iPhone, motor de
   Safari), sin desplazamiento horizontal.
 - Además, GitHub Actions (spec 045, flujo «Pruebas») corre en cada PR a `dev` o `main` y en cada subida
-  a `dev`: en el backend, `typecheck` y `npm test`; en el front, `build`, `lint` y todas las `check:*`.
+  a `dev`: en el backend, `typecheck`, `check:modules` y `npm test`; en el front, `build`, `lint` y todas las `check:*`.
   Sin secretos ni la base de producción; también en los PR de Dependabot, que el dueño del producto
   sigue fusionando él. `main` exige que «Comprobar» pase (regla de GitHub). Las pruebas no dependen del
   día ni de la hora del equipo (2026-11-12).
@@ -431,6 +431,24 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   son los que ya significan algo, como los de la salud. Un pastel tiene como mucho 5 partes y «Otros». Cada gráfica
   tiene su frase para los lectores de pantalla, su ayuda con las cifras exactas y «Ver como tabla»; alto fijo, sin
   animación y, al cambiar de periodo, la anterior queda hasta que llega la nueva.
+
+### VIII. Módulos con límites
+
+- El código va por áreas del negocio, para que tocar una no tumbe las demás (spec 059, 2026-12-09). En el backend,
+  la base común (`src/core`) y un módulo por área (`src/modules/<módulo>`); en el front, un módulo por área en
+  `src/features/<módulo>`. El mapa de cada repo está en `docs/arquitectura.md`.
+- La base común no usa ningún módulo.
+- Cada módulo ofrece a los demás sólo lo que exporta su `index.ts` (su puerta pública), que empieza con un
+  comentario: qué hace, qué ofrece y de qué depende. Exporta con nombre, sin `export *`. Lo demás es interno; las
+  pruebas sí pueden usarlo.
+- Los módulos no se necesitan entre sí en círculo. Un ciclo se corta moviendo la pieza que lo causa; si no se puede,
+  se justifica en `docs/arquitectura.md`.
+- Ningún archivo de código pasa de 800 líneas: se parte por tema (las excepciones, en el mapa).
+- El código nuevo va en el módulo de su área; si el área no tiene, se crea uno.
+- Lo comprueba `npm run check:modules` en cada PR: en modo informe mientras dura la reorganización y obligatorio al
+  terminarla.
+- Una reorganización no cambia lo que hace la app (rutas, respuestas, base de datos, pantallas ni textos) y no va
+  mezclada con funciones nuevas.
 
 ## Restricciones técnicas y de seguridad
 
@@ -501,4 +519,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.56.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-09
+**Versión**: 1.57.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-09

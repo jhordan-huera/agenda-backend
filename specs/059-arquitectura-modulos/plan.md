@@ -34,6 +34,7 @@
   | `runPaymentReminderJob` | `notifications.ts` | módulo de pagos | Los emails no deben depender de pagos: pagos usa los emails. |
   | `loyalty-scan.ts` | junto a `loyalty.ts` | módulo propio, `scan` | «Escanear» cambia el estado de la cita y crea pacientes; las citas suman sellos. En un solo módulo, citas y fidelización se necesitarían entre sí. |
   | `findOwned` | `business-data-service.ts` | `core/db/find-owned.ts` | Es el aislamiento por negocio; lo usan pacientes, servicios, citas y horarios. |
+  | `resolveAppointmentProfessional` | `business-data-service.ts` | `professional-service.ts` (las agendas) | Qué agenda toma una cita o un horario creado desde el panel. Lo usan citas y horarios, y citas usa `listSchedules`: en citas, los dos módulos se necesitarían entre sí. *(Se vio al implementar la fase 1.)* |
 
   `bank-accounts.ts` pasa a las agendas (es `professionals.bank_accounts`) e `image-service.ts` al módulo de
   archivos, por la misma razón: hoy obligan a pagos, la reserva y las agendas a depender de la cuenta.

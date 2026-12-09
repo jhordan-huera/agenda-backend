@@ -52,11 +52,11 @@ archivo va en otro commit. Ninguno mezcla funciones nuevas (RF-021).
 
 ### Los módulos de la fase 1
 
-- [ ] T011 [US1] back/src/modules/appointments/booking-notice.ts (o dentro del módulo): `WITHOUT_NOTICE` sale de `services/booking-alerts.ts`, que lo importa de `src/modules/appointments/index.ts`.
-- [ ] T012 [US1] back/src/modules/clients/: `client-service.ts` (`clientService`, `insertClient`, desde `business-data-service.ts`), `client-import-service.ts` (con `git mv`), `routes.ts` (las rutas `/:businessId/clients…` de `business-routes.ts`, en el mismo orden) e `index.ts` con su comentario de cabecera.
-- [ ] T013 [P] [US1] back/src/modules/services/: `service-catalog.ts` (`serviceService`, `peopleFor`), `routes.ts` (`/:businessId/services…`) e `index.ts`.
-- [ ] T014 [P] [US1] back/src/modules/schedules/: `schedule-service.ts` (`listSchedules`, `scheduleService`, `blockedTimeService`), `routes.ts` (`/:businessId/schedules…` y `/:businessId/blocked-times…`) e `index.ts`.
-- [ ] T015 [US1] back/src/modules/appointments/:
+- [X] T011 [US1] back/src/modules/appointments/booking-notice.ts (o dentro del módulo): `WITHOUT_NOTICE` sale de `services/booking-alerts.ts`, que lo importa de `src/modules/appointments/index.ts`. *(Quedó en `appointment-status.ts`, junto a los cambios de estado que lo escriben.)*
+- [X] T012 [US1] back/src/modules/clients/: `client-service.ts` (`clientService`, `insertClient`, desde `business-data-service.ts`), `client-import-service.ts` (con `git mv`), `routes.ts` (las rutas `/:businessId/clients…` de `business-routes.ts`, en el mismo orden) e `index.ts` con su comentario de cabecera.
+- [X] T013 [P] [US1] back/src/modules/services/: `service-catalog.ts` (`serviceService`, `peopleFor`), `routes.ts` (`/:businessId/services…`) e `index.ts`.
+- [X] T014 [P] [US1] back/src/modules/schedules/: `schedule-service.ts` (`listSchedules`, `scheduleService`, `blockedTimeService`), `routes.ts` (`/:businessId/schedules…` y `/:businessId/blocked-times…`) e `index.ts`. *(También `PUT /:businessId/professionals/:professionalId/schedule`, que guarda el horario de una agenda con `scheduleService`.)*
+- [X] T015 [US1] back/src/modules/appointments/:
   - `appointment-fields.ts`: `resolveAppointmentProfessional`, `assertOffersService`, `buildAppointmentFields`, `homeVisitJson`, `saveAppointment`, `cancelDetailsFor` y lo que sólo ellas usan;
   - `appointment-status.ts`: `assertStatusChange`, `changeAppointmentStatus`, `PATIENT_LINK_ACTOR`, `cancelFromPatientLink`, `setAppointmentArrival`;
   - `appointment-service.ts`: `appointmentService` y `AppointmentFilters`;
@@ -65,14 +65,16 @@ archivo va en otro commit. Ninguno mezcla funciones nuevas (RF-021).
   - `index.ts` con su comentario.
 
   `business-data-service.ts` desaparece. Ningún archivo del módulo pasa de 800 líneas.
-- [ ] T016 [US1] back/src/routes.ts (nuevo, con su comentario): arma `businessRoutes` (`requireSuperAdminTwoFactor` primero, después lo que queda en `routes/business-routes.ts` y los routers de los cuatro módulos, en el orden de hoy), y reexporta `userRoutes`, `imageRoutes`, `publicRoutes`, `adminRoutes`. `src/app.ts` los importa de aquí y monta lo mismo que hoy.
-- [ ] T017 [US1] Los demás archivos de `src/services`, `src/routes`, `src/jobs`, `scripts` y `tests` usan los cuatro módulos sólo por su `index.ts`.
-- [ ] T018 [US2] Comprobar: `check:modules` da 0 en las reglas 1 a 4 para `core` y los cuatro módulos; lo que queda en `src/services` y `src/routes` sale como pendiente.
+
+  *(Cambió al implementar: `resolveAppointmentProfessional` pasó a `services/professional-service.ts`, las agendas, y no a `appointment-fields.ts`. Lo usan también los horarios, y las citas usan `listSchedules`: en citas, horarios y citas se necesitarían entre sí. Primero un commit que sólo mueve con `git mv` (el archivo grande pasa a `appointment-service.ts`, para conservar su historia) y después el que lo reparte.)*
+- [X] T016 [US1] back/src/routes.ts (nuevo, con su comentario): arma `businessRoutes` (`requireSuperAdminTwoFactor` primero, después lo que queda en `routes/business-routes.ts` y los routers de los cuatro módulos, en el orden de hoy), y reexporta `userRoutes`, `imageRoutes`, `publicRoutes`, `adminRoutes`. `src/app.ts` los importa de aquí y monta lo mismo que hoy. *(Reexporta todos los routers, también los de archivos, el acceso, el paciente y los avisos del celular, para que `app.ts` los tome de un solo lugar. Las rutas de cada módulo van juntas detrás de las que siguen en `business-routes.ts`; la prueba de la lista de rutas confirma que ninguna tapa a otra.)*
+- [X] T017 [US1] Los demás archivos de `src/services`, `src/routes`, `src/jobs`, `scripts` y `tests` usan los cuatro módulos sólo por su `index.ts`.
+- [X] T018 [US2] Comprobar: `check:modules` da 0 en las reglas 1 a 4 para `core` y los cuatro módulos; lo que queda en `src/services` y `src/routes` sale como pendiente.
 
 ### El mapa y la constitución
 
-- [ ] T019 [P] [US4] back/docs/arquitectura.md: las capas, la tabla de módulos (los de la fase 1 hechos y los de la fase 2 como pendientes, con sus archivos de hoy), las reglas, cómo agregar un módulo, cómo correr `check:modules` y las excepciones (`src/db/seed-data.ts`).
-- [ ] T020 [P] [US4] back/.specify/memory/constitution.md y front/.specify/memory/constitution.md (iguales), versión 1.57.0: el principio «VIII. Módulos con límites»; el IV suma `check:modules`; el V aclara que los tipos van por área (en la fase 3).
+- [X] T019 [P] [US4] back/docs/arquitectura.md: las capas, la tabla de módulos (los de la fase 1 hechos y los de la fase 2 como pendientes, con sus archivos de hoy), las reglas, cómo agregar un módulo, cómo correr `check:modules` y las excepciones (`src/db/seed-data.ts`).
+- [X] T020 [P] [US4] back/.specify/memory/constitution.md y front/.specify/memory/constitution.md (iguales), versión 1.57.0: el principio «VIII. Módulos con límites»; el IV suma `check:modules`; el V aclara que los tipos van por área (en la fase 3). *(El V se cambia en la fase 3, cuando los tipos se repartan: hoy diría algo que aún no es así.)*
 
 ### Comprobación de la fase 1
 
