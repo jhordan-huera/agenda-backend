@@ -99,6 +99,59 @@ const sentryPort = await freePort();
 await new Promise<void>((resolve) => fakeSentry.listen(sentryPort, "127.0.0.1", resolve));
 fakeSentry.unref();
 
+/**
+ * Un Evolution API falso (spec 060), para los recordatorios por WhatsApp: responde el estado, el número y los envíos
+ * con la clave de prueba, y guarda cada mensaje. Las pruebas lo leen con GET /recibidos, lo vacían con DELETE
+ * /recibidos, con POST /modo («normal», «cerrado», «caido» o «sin-envio»: conectado, pero los envíos fallan) cambian el
+ * estado de la conexión y con POST /sin-whatsapp (un número) hacen que ese número no tenga WhatsApp.
+ */
+const evolutionKey = randomBytes(24).toString("hex");
+const evolutionInstance = "agenda360-pruebas";
+const evolutionInbox: { apikey: string; number: string; text: string }[] = [];
+const withoutWhatsApp = new Set<string>();
+let evolutionMode = "normal";
+const fakeEvolution = createHttpServer((req, res) => {
+  let body = "";
+  req.on("data", (chunk) => (body += String(chunk)));
+  req.on("end", () => {
+    const url = req.url ?? "";
+    const json = (status: number, value: unknown) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(value));
+    if (url === "/recibidos") {
+      if (req.method === "DELETE") evolutionInbox.length = 0;
+      return req.method === "DELETE" ? res.writeHead(204).end() : json(200, evolutionInbox);
+    }
+    if (url === "/modo" && req.method === "POST") {
+      evolutionMode = body.trim();
+      return res.writeHead(204).end();
+    }
+    if (url === "/sin-whatsapp" && req.method === "POST") {
+      withoutWhatsApp.add(body.trim());
+      return res.writeHead(204).end();
+    }
+    if (evolutionMode === "caido") return json(502, { error: "Bad Gateway" });
+    if (req.headers.apikey !== evolutionKey) return json(401, { status: 401, error: "Unauthorized" });
+    if (req.method === "GET" && url === `/instance/connectionState/${evolutionInstance}`) {
+      return json(200, { instance: { instanceName: evolutionInstance, state: evolutionMode === "cerrado" ? "close" : "open" } });
+    }
+    if (req.method === "GET" && url === `/instance/fetchInstances?instanceName=${evolutionInstance}`) {
+      return json(200, [{ name: evolutionInstance, ownerJid: "593990000000@s.whatsapp.net", connectionStatus: "open" }]);
+    }
+    if (req.method === "POST" && url === `/message/sendText/${evolutionInstance}`) {
+      if (evolutionMode === "sin-envio") return json(500, { status: 500, error: "Internal Server Error" });
+      const message = JSON.parse(body) as { number: string; text: string };
+      if (withoutWhatsApp.has(message.number)) {
+        return json(400, { status: 400, error: "Bad Request", response: { message: [{ jid: `${message.number}@s.whatsapp.net`, exists: false, number: message.number }] } });
+      }
+      evolutionInbox.push({ apikey: String(req.headers.apikey), number: message.number, text: message.text });
+      return json(201, { key: { id: randomBytes(8).toString("hex"), fromMe: true } });
+    }
+    json(404, { status: 404, error: "Not Found" });
+  });
+});
+const evolutionPort = await freePort();
+await new Promise<void>((resolve) => fakeEvolution.listen(evolutionPort, "127.0.0.1", resolve));
+fakeEvolution.unref();
+
 const apiPort = await freePort();
 // Avisos en el celular (spec 013): un par de claves VAPID sólo para estas pruebas.
 const vapid = generateVapidKeys();
@@ -126,6 +179,14 @@ const env: NodeJS.ProcessEnv = {
   TEST_SENTRY_URL: `http://127.0.0.1:${sentryPort}`,
   // La versión que llevan los avisos (en Vercel, el commit publicado).
   VERCEL_GIT_COMMIT_SHA: "commit-de-prueba",
+  // Recordatorios por WhatsApp (spec 060): al Evolution falso de arriba.
+  EVOLUTION_API_URL: `http://127.0.0.1:${evolutionPort}`,
+  EVOLUTION_API_KEY: evolutionKey,
+  EVOLUTION_INSTANCE: evolutionInstance,
+  WHATSAPP_WEBHOOK_SECRET: randomBytes(24).toString("hex"),
+  TEST_EVOLUTION_URL: `http://127.0.0.1:${evolutionPort}`,
+  // Para rehacer a propósito la foto de las rutas (tests/api-routes.test.ts).
+  UPDATE_ROUTES: process.env.UPDATE_ROUTES,
 };
 
 let api: ChildProcess | null = null;

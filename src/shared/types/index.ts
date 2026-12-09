@@ -214,6 +214,11 @@ export interface Business {
    */
   loyaltyAllowed: boolean;
   /**
+   * Recordatorios de cita por WhatsApp (spec 060): sólo en los negocios que habilita el super admin; el negocio no
+   * lo cambia. Salen, además del email, a los pacientes que aceptaron. Un backend anterior no lo manda: apagado.
+   */
+  whatsappReminders?: boolean;
+  /**
    * «Pedir el comprobante de pago» (spec 039): recordatorios diarios por email al paciente para que suba
    * el comprobante de su cita. Lo activa el super admin para cada negocio; el negocio no lo cambia. Un
    * backend anterior no lo manda: el panel lo trata como apagado.
@@ -437,7 +442,22 @@ export interface Client {
   claimedClientId: string | null;
   /** De dónde salió: el panel, la página de reservas o una importación desde un archivo (spec 012). */
   source: ClientSource;
+  /**
+   * Acepta los recordatorios de cita por WhatsApp (spec 060). Lo de fábrica es «no». Un backend anterior no lo
+   * manda: no acepta.
+   */
+  whatsappReminders?: boolean;
+  /** Desde cuándo acepta o desde cuándo no (la última vez que cambió); null si nunca cambió. */
+  whatsappRemindersAt?: ISODateTime | null;
+  /** Cómo cambió la última vez; null si nunca cambió. */
+  whatsappRemindersSource?: WhatsAppConsentSource | null;
 }
+
+/**
+ * Cómo cambió el consentimiento de WhatsApp de una ficha (spec 060): la casilla de la reserva online, el equipo
+ * desde el panel o el paciente al responder «BAJA» al número de Agenda360.
+ */
+export type WhatsAppConsentSource = "booking" | "team" | "reply";
 
 /**
  * Origen de un paciente. "import": lo creó una importación desde un Excel o un CSV (spec 012); no
@@ -1220,6 +1240,8 @@ export interface DataExportClient {
   isActive: boolean;
   /** «Por verificar» (spec 009): una reserva online con la cédula de otro paciente, aún sin unir. */
   pendingVerification: boolean;
+  /** Acepta los recordatorios por WhatsApp (spec 060). */
+  whatsappReminders: boolean;
   createdAt: ISODateTime;
 }
 
@@ -2030,6 +2052,7 @@ export type PublicBusiness = Omit<
   | "clientRequiredFields"
   | "multiClientAppointments"
   | "paymentReminders"
+  | "whatsappReminders"
   | "createdAt"
 >;
 /**
@@ -2060,6 +2083,11 @@ export interface PublicBusinessProfile {
   busySlots: BusySlot[];
   /** Site Key de Cloudflare Turnstile: buscar por cédula y reservar exigen el CAPTCHA. null: no se pide. */
   captchaSiteKey: string | null;
+  /**
+   * Recordatorios por WhatsApp (spec 060): el número de Agenda360 desde el que llegan («+593…»), para la casilla
+   * de la reserva. null (o ausente, con un backend anterior): el negocio no está habilitado o aún no hay número.
+   */
+  whatsapp?: { from: string } | null;
 }
 
 /**
@@ -2824,4 +2852,51 @@ export interface PatientResetLink {
   url: string;
   phone: string;
   expiresAt: ISODateTime;
+}
+
+/* ------------------------------------------- Recordatorios por WhatsApp (spec 060) -- */
+
+/**
+ * El número de Agenda360: «connected» (puede enviar), «disconnected» (el servidor no responde o WhatsApp cerró la
+ * sesión) o «unconfigured» (faltan las claves del servidor). Lo comprueba el cron en cada pasada.
+ */
+export type WhatsAppState = "unconfigured" | "connected" | "disconnected";
+
+/** El estado del número para el panel del super admin. */
+export interface WhatsAppStatus {
+  state: WhatsAppState;
+  /** El número conectado («+593…»); "" si aún no se conoce. */
+  number: string;
+  /** La última vez que el cron lo comprobó; null si nunca. */
+  checkedAt: ISODateTime | null;
+  /** El último recordatorio enviado; null si ninguno. */
+  lastSentAt: ISODateTime | null;
+  /** Recordatorios enviados hoy (día de Ecuador) y el tope diario. */
+  sentToday: number;
+  dailyLimit: number;
+  /** Negocios habilitados por el super admin. */
+  enabledBusinesses: number;
+}
+
+/** Lo que ve el propietario en sus ajustes de avisos. */
+export interface WhatsAppSummary {
+  /** El super admin habilitó el negocio. */
+  enabled: boolean;
+  state: WhatsAppState;
+  /** Pacientes activos que aceptaron. */
+  consenting: number;
+}
+
+/** Un WhatsApp de la lista del negocio (junto a los emails enviados). */
+export interface WhatsAppMessage {
+  id: string;
+  createdAt: ISODateTime;
+  sentAt: ISODateTime | null;
+  /** El paciente; null en una respuesta a quien no es paciente del negocio. */
+  clientName: string | null;
+  /** Un recordatorio, la confirmación de una baja o la respuesta automática. */
+  kind: "reminder" | "opt_out" | "auto_reply";
+  status: "pending" | "sent" | "failed" | "skipped";
+  /** Por qué no salió; null si salió o sigue en cola. */
+  reason: "no_whatsapp" | "expired" | "cancelled" | "rescheduled" | "consent_removed" | "disabled" | null;
 }

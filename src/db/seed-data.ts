@@ -552,6 +552,8 @@ function seedTenant(
     multiClientAppointments: false,
     // Tampoco: apagada por defecto (migración 060); la habilita el super admin.
     loyaltyAllowed: false,
+    // Tampoco: apagados por defecto (migración 064); los habilita el super admin.
+    whatsappReminders: false,
     // Tampoco: apagado por defecto (migración 055); lo activa el super admin.
     paymentReminders: { enabled: false, days: "before_three" },
     createdAt,

@@ -228,6 +228,8 @@ async function walk<T>(who: typeof ricardo, path: string) {
 const SIX_MB = 6 * 1024 * 1024;
 const distinct = (items: { id: string }[]) => new Set(items.map((item) => item.id)).size === items.length;
 
+// Acepta los recordatorios por WhatsApp (spec 060).
+sql(`update clients set whatsapp_reminders = true where id = '${andresOnly}'`);
 const clients = await walk<DataExportClient>(ricardo, `${E}/clients`);
 ok(
   clients.pages.length === 2 && clients.pages[0].items === 500 && clients.pages.every((p) => p.noStore && p.bytes < SIX_MB),
@@ -243,6 +245,12 @@ const exclusive = clients.items.find((c) => c.id === andresOnly);
 ok(
   exclusive && exclusive.email.endsWith("@correo.ec") && !exclusive.email.includes("*") && /^\d{10}$/.test(exclusive.documentId) && exclusive.phone === "0991234567",
   "con el email, la cédula y el teléfono completos (son del negocio)",
+  exclusive,
+);
+ok(
+  exclusive?.whatsappReminders === true && clients.items.every((c) => typeof c.whatsappReminders === "boolean") &&
+    clients.items.filter((c) => c.whatsappReminders).length === 1,
+  "con la marca de los recordatorios por WhatsApp",
   exclusive,
 );
 ok(clients.items.find((c) => c.id === claimed)?.pendingVerification === true && clients.items.filter((c) => c.pendingVerification).length >= 1, "el paciente «Por verificar» va marcado", clients.items.find((c) => c.id === claimed));
