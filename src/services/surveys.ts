@@ -14,7 +14,7 @@ import { surveyAnswerSchema } from "../shared/lib/validations/survey.ts";
 import type { Business, ISODate, PublicSurvey, SurveyResponse, SurveySummary } from "../shared/types/index.ts";
 import { agendaScope } from "../core/agenda-scope.ts";
 import { logAudit } from "../core/audit.ts";
-import { PATIENT_LINK_ACTOR } from "../modules/appointments/appointment-service.ts";
+import { PATIENT_LINK_ACTOR } from "../modules/appointments/index.ts";
 import { authorize, parseInput, type RequestContext } from "../core/context.ts";
 import { queueEmail, surveyUrl } from "./notifications.ts";
 import { addAppointmentNotice } from "./panel-notices.ts";

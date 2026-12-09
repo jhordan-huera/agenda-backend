@@ -8,12 +8,17 @@ import { errorHandler, notFoundHandler } from "./core/http/errors.ts";
 import { fromFrontendProxy } from "./core/http/client-ip.ts";
 import { loadSession, requireAjaxHeader, requireSignedIn } from "./core/http/session.ts";
 import { noStore } from "./core/http/no-store.ts";
-import { authRoutes } from "./routes/auth-routes.ts";
-import { businessRoutes, imageRoutes, userRoutes } from "./routes/business-routes.ts";
-import { fileRoutes } from "./routes/file-routes.ts";
-import { patientRoutes } from "./routes/patient-routes.ts";
-import { adminRoutes, publicRoutes } from "./routes/platform-routes.ts";
-import { pushRoutes } from "./routes/push-routes.ts";
+import {
+  adminRoutes,
+  authRoutes,
+  businessRoutes,
+  fileRoutes,
+  imageRoutes,
+  patientRoutes,
+  publicRoutes,
+  pushRoutes,
+  userRoutes,
+} from "./routes.ts";
 import { flushAlerts } from "./core/alerts.ts";
 import { flushErrorReports } from "./core/error-reports.ts";
 import { flushEmailDelivery } from "./services/mailer.ts";
@@ -64,7 +69,7 @@ app.use(cors({ origin: config.frontendUrls, credentials: true }));
 // Las imágenes van al almacenamiento, pero las antiguas (data URL) aún llegan sin cambios dentro del
 // JSON al guardar el perfil o el negocio, hasta pasarlas con src/db/move-images-to-storage.ts (npm run db:move-images).
 // Importar pacientes (spec 012) lee su cuerpo en la ruta, de hasta 4 MB y después de comprobar la
-// sesión (ver business-routes.ts): ninguna otra ruta necesita más de 2 MB. Las que atienden sin sesión (las
+// sesión (ver src/modules/clients/routes.ts): ninguna otra ruta necesita más de 2 MB. Las que atienden sin sesión (las
 // públicas, el acceso y los avisos del celular) reciben datos pequeños: 100 kB (2026-11-15).
 const jsonBody = express.json({ limit: "2mb" });
 const smallJsonBody = express.json({ limit: "100kb" });

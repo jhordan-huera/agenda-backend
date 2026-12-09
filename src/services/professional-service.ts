@@ -11,6 +11,7 @@ import { diffChanges, PROFESSIONAL_FIELDS, type ProfessionalForAudit } from "../
 import { accountsToSave, bankAccountValues, parseProfessionalInput } from "./bank-accounts.ts";
 import { syncCalendarInvites, upcomingInviteIds } from "./calendar-invites.ts";
 import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
+import type { AgendaScope } from "../core/agenda-scope.ts";
 import { assertStoredImage, imageFolder, releaseImages } from "./image-service.ts";
 import { assertMultipleAgendas, assertProfessionalLimit } from "../core/plan-limits.ts";
 
@@ -39,6 +40,39 @@ export async function findProfessional(db: Db, businessId: string, professionalI
     : null;
   if (!professional) throw new AppError("not_found", "Profesional no encontrado.");
   return professional;
+}
+
+/**
+ * Agenda de una cita creada desde el panel. El rol Profesional sólo agenda en la suya. Si no se eligió:
+ * la de quien la crea o, si el negocio tiene una sola activa, esa. También la usan los horarios: por eso está con
+ * las agendas y no en el módulo de citas (spec 059).
+ */
+export async function resolveAppointmentProfessional(
+  db: Db,
+  businessId: string,
+  actor: Actor,
+  scope: AgendaScope,
+  requested: string,
+): Promise<string> {
+  if (scope.professionalId) {
+    if (requested && requested !== scope.professionalId) {
+      throw new AppError("forbidden", "Sólo puedes agendar citas en tu propia agenda.");
+    }
+    return scope.professionalId;
+  }
+  if (requested) {
+    const professional = await findProfessional(db, businessId, requested);
+    if (!professional.isActive) {
+      throw new AppError("validation", `${professional.displayName} está inactivo: elige otro profesional.`);
+    }
+    return professional.id;
+  }
+  const active = await listProfessionals(db, businessId, { activeOnly: true });
+  const own = active.find((professional) => professional.userId === actor.userId);
+  if (own) return own.id;
+  if (active.length === 1) return active[0].id;
+  if (active.length === 0) throw new AppError("not_found", "El negocio no tiene profesionales activos.");
+  throw new AppError("validation", "Elige el profesional de la cita.");
 }
 
 /** El usuario debe ser del equipo y no tener ya otra agenda en el negocio. */

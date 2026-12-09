@@ -1130,7 +1130,7 @@ quedar por cerrar.
   `src/shared/lib/constants/appointment-status.ts` (se copia del front con `sync:shared`). Desde
   «Completada», nada; a «Pendiente», sólo desde «Pendiente»; lo demás, sí. La usan la API, el front y la
   beta, con los mismos mensajes.
-- **Dónde se cumple** (`business-data-service.ts`): `changeAppointmentStatus` (la ficha, «Por cerrar» una
+- **Dónde se cumple** (`src/modules/appointments`): `changeAppointmentStatus` (la ficha, «Por cerrar» una
   por una y «Marcar todas») y `PUT …/appointments/:id` responden 409 con el mensaje de la regla. En una
   completada, «Editar» sólo acepta otras notas: otro paciente, otros pacientes de la sesión, otro
   servicio, otra fecha, hora o duración, otro precio, otro lugar u otro profesional, 409 («Esta cita está
