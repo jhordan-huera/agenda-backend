@@ -14,7 +14,7 @@
 import pg from "pg";
 import { cedulaFor } from "./helpers/cedula.mjs";
 import { agent, checks, count, fakeNtfy, login, runCron, sleep, sql, startApi } from "./helpers/harness.ts";
-import { pool } from "../src/db/pool.ts";
+import { pool } from "../src/core/db/pool.ts";
 import { resetUndeliveredInvitesSql } from "../src/services/calendar-invite-reset.ts";
 import { buildInviteIcs, escapeIcsText, foldIcsLine, readdressInvite } from "../src/services/calendar-invites.ts";
 import { MAX_ATTEMPTS, processEmailQueue, type OutgoingEmail } from "../src/services/mailer.ts";

@@ -5,9 +5,9 @@ import {
   subscriptionColumns,
   teamMemberColumns,
   userColumns,
-} from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+} from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { getPlan } from "../shared/lib/constants/plans.ts";
 import { emailTemplates } from "../shared/lib/email/templates.ts";
 import { getFullName } from "../shared/lib/format.ts";
@@ -37,14 +37,14 @@ import type {
   TeamMember,
   User,
 } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
-import { businessChanges, type BusinessForAudit } from "./audit-changes.ts";
+import { logAudit } from "../core/audit.ts";
+import { businessChanges, type BusinessForAudit } from "../core/audit-changes.ts";
 import { isCurrentPassword } from "./auth-service.ts";
 import { assertStoredImage, imageFolder, releaseImages } from "./image-service.ts";
 import { insertBusiness, isSlugTaken, uniqueSlug } from "./business-factory.ts";
 import { requireAssignableCategory } from "./category-service.ts";
-import { authorize, parseInput, requireUser, type RequestContext } from "./context.ts";
-import { assertRoleAllowed, countUsers, getPlanUsage } from "./plan-limits.ts";
+import { authorize, parseInput, requireUser, type RequestContext } from "../core/context.ts";
+import { assertRoleAllowed, countUsers, getPlanUsage } from "../core/plan-limits.ts";
 import { appOrigin, queueEmail } from "./notifications.ts";
 import { notifyNewBusiness, notifyPlanRequest } from "./push-notices.ts";
 import { logSessionEvent, recordFailedSessionCheck, startSessionCheck, type ClientConnection } from "./session-security.ts";

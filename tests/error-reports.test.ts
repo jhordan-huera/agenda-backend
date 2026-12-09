@@ -181,8 +181,8 @@ ok((await waitFor(1)).length === 1, "el aviso salió igual");
 // (con el mismo Sentry de prueba).
 console.log("\nEl manejador de errores, directamente");
 await clearInbox();
-const { errorHandler, AppError } = await import("../src/http/errors.ts");
-const { flushErrorReports } = await import("../src/services/error-reports.ts");
+const { errorHandler, AppError } = await import("../src/core/http/errors.ts");
+const { flushErrorReports } = await import("../src/core/error-reports.ts");
 type FakeRes = { code: number; body: unknown; status(code: number): FakeRes; json(body: unknown): FakeRes };
 function handle(error: unknown, req: Record<string, unknown>): FakeRes {
   const res: FakeRes = {
@@ -249,7 +249,7 @@ for (const e of events) ok(leaks(e.raw).length === 0 && !e.raw.includes("psicova
 
 console.log("\nSólo con un DSN, y en local sólo a un Sentry de este equipo");
 const sentryOf = (dsn: string) => {
-  const out = spawnSync(process.execPath, ["--input-type=module", "-e", "const { config } = await import('./src/config.ts'); console.log(JSON.stringify(config.sentry));"], {
+  const out = spawnSync(process.execPath, ["--input-type=module", "-e", "const { config } = await import('./src/core/config.ts'); console.log(JSON.stringify(config.sentry));"], {
     env: { ...process.env, SENTRY_DSN: dsn },
     encoding: "utf8",
   });

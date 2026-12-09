@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { many, one, pool, type Db } from "../db/pool.ts";
+import { many, one, pool, type Db } from "../core/db/pool.ts";
 import { DEFAULT_CURRENCY, DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import { NOTICE_DAYS } from "../shared/lib/constants/notices.ts";
 import { getEffectiveLimits, getPlan } from "../shared/lib/constants/plans.ts";
@@ -27,8 +27,8 @@ import type {
   PlatformTotals,
   VersusType,
 } from "../shared/types/index.ts";
-import { authorizeSuperAdmin, parseInput, type RequestContext } from "./context.ts";
-import { countsForPlanSql } from "./plan-limits.ts";
+import { authorizeSuperAdmin, parseInput, type RequestContext } from "../core/context.ts";
+import { countsForPlanSql } from "../core/plan-limits.ts";
 
 /**
  * Analítica del super admin (spec 016). El cron de GitHub prepara cada mañana una «foto» con las cifras

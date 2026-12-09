@@ -285,7 +285,7 @@ r = await elena("POST", `${B}/appointments`, { ...base, date: slotDate, startTim
 ok(r.status === 200 && copies() === 4 && notices() === 1, "si el paciente no recibe email no hay copia: le llega el aviso de cita nueva", [copies(), notices()]);
 sql(`update businesses set notification_settings = notification_settings || '{"confirmations": true}' where id = '${rs.businessId}'`);
 
-const { transaction, pool } = await import("../src/db/pool.ts");
+const { transaction, pool } = await import("../src/core/db/pool.ts");
 const { runDailyAgendaJob } = await import("../src/services/notifications.ts");
 const morning = { date: slotDate, minutes: 7 * 60 };
 const agendas = () => Number(sql("select count(*) from notifications where type = 'professional_daily_agenda' and to_email = 'valeria.avisos@example.com'"));

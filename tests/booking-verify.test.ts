@@ -8,7 +8,7 @@ import { addDaysISO, getZonedNow } from "../src/shared/lib/time.ts";
 import type { PublicBusinessProfile } from "../src/shared/types/index.ts";
 
 const { ok, done } = checks();
-const { pool, transaction } = await import("../src/db/pool.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
 const { findOnlineBookings, onlineBookingNotice } = await import("../src/services/booking-alerts.ts");
 const { runReminderJob } = await import("../src/services/notifications.ts");
 

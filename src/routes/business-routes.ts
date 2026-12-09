@@ -1,7 +1,7 @@
 import express, { Router, type RequestHandler } from "express";
-import { clientIp } from "../http/client-ip.ts";
-import { handle, limitRequests, queryParam } from "../http/handlers.ts";
-import { requireSuperAdminTwoFactor } from "../http/session.ts";
+import { clientIp } from "../core/http/client-ip.ts";
+import { handle, limitRequests, queryParam } from "../core/http/handlers.ts";
+import { requireSuperAdminTwoFactor } from "../core/http/session.ts";
 import { businessService, subscriptionService, teamService, userService } from "../services/account-service.ts";
 import { auditLogService, notificationService } from "../services/activity-service.ts";
 import { billingService } from "../services/billing-service.ts";
@@ -11,7 +11,7 @@ import { clinicalAttachmentService } from "../services/clinical-attachment-servi
 import { clinicalService } from "../services/clinical-service.ts";
 import { clinicalTemplateService } from "../services/clinical-template-service.ts";
 import { clientImportService } from "../services/client-import-service.ts";
-import { requireUser } from "../services/context.ts";
+import { requireUser } from "../core/context.ts";
 import { controlReminderService } from "../services/control-reminders.ts";
 import { loyaltyScanService } from "../services/loyalty-scan.ts";
 import { loyaltyService } from "../services/loyalty.ts";
@@ -151,7 +151,7 @@ businessRoutes.get(
 
 // La mensualidad del propietario (spec 029): sólo el propietario (`billing.manage`); el super admin en modo
 // soporte la ve, pero no sube el comprobante. Leerla crea el cobro del mes si ya llegó su día de pago (así la
-// pantalla de pago no espera al cron). Sin caché, como toda la API (http/no-store.ts).
+// pantalla de pago no espera al cron). Sin caché, como toda la API (core/http/no-store.ts).
 const billingReceiptLimit = limitRequests({
   name: "comprobantes-mensualidad",
   windowMinutes: 15,

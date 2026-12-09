@@ -1,18 +1,18 @@
-import { PROFESSIONAL_ORDER, professionalColumns, scheduleColumns } from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { PROFESSIONAL_ORDER, professionalColumns, scheduleColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { BANK_ACCOUNT_TYPE_LABELS, DEFAULT_WEEKLY_SCHEDULE } from "../shared/lib/constants/business.ts";
 import { getFullName } from "../shared/lib/format.ts";
 import { hasPermission } from "../shared/lib/permissions.ts";
 import { calendarInvitesSchema, type ProfessionalInput } from "../shared/lib/validations/professional.ts";
 import type { BankAccount, Professional, Schedule } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
-import { diffChanges, PROFESSIONAL_FIELDS, type ProfessionalForAudit } from "./audit-changes.ts";
+import { logAudit } from "../core/audit.ts";
+import { diffChanges, PROFESSIONAL_FIELDS, type ProfessionalForAudit } from "../core/audit-changes.ts";
 import { accountsToSave, bankAccountValues, parseProfessionalInput } from "./bank-accounts.ts";
 import { syncCalendarInvites, upcomingInviteIds } from "./calendar-invites.ts";
-import { authorize, parseInput, type Actor, type RequestContext } from "./context.ts";
+import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
 import { assertStoredImage, imageFolder, releaseImages } from "./image-service.ts";
-import { assertMultipleAgendas, assertProfessionalLimit } from "./plan-limits.ts";
+import { assertMultipleAgendas, assertProfessionalLimit } from "../core/plan-limits.ts";
 
 /**
  * Profesionales del negocio: cada uno es una agenda con su horario, sus bloqueos y los servicios que

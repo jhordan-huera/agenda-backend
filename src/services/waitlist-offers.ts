@@ -1,5 +1,5 @@
-import { businessColumns } from "../db/columns.ts";
-import { many, one, type Db } from "../db/pool.ts";
+import { businessColumns } from "../core/db/columns.ts";
+import { many, one, type Db } from "../core/db/pool.ts";
 import { getAvailableSlots, offersService, scopeToProfessional } from "../shared/lib/availability.ts";
 import { dayPartOf, WAITLIST_MAX_OFFERS_PER_DAY, WAITLIST_TIMES_PER_OFFER } from "../shared/lib/constants/business.ts";
 import { emailTemplates } from "../shared/lib/email/templates.ts";

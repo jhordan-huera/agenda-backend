@@ -1,4 +1,4 @@
-import { one, type Db } from "../db/pool.ts";
+import { one, type Db } from "./db/pool.ts";
 import type { BankAccount, PlanPrices, PlatformSettings } from "../shared/types/index.ts";
 
 /** Configuración global (una sola fila en platform_settings). */

@@ -18,7 +18,7 @@ import type {
 } from "../src/shared/types/index.ts";
 
 const { ok, done } = checks();
-const { pool, transaction } = await import("../src/db/pool.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
 const { runReminderJob } = await import("../src/services/notifications.ts");
 
 console.log("Fechas (funciones compartidas)");

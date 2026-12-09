@@ -1,5 +1,5 @@
 import { waitUntil } from "@vercel/functions";
-import { config } from "../config.ts";
+import { config } from "./config.ts";
 
 /**
  * Avisos al celular por ntfy desde la API (los del cron los envía scripts/notify.ts, que no va en

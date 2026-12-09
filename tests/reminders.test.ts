@@ -38,7 +38,7 @@ function zoneWhereItIs(hour: number): string {
 /** Un momento en hora de Ecuador (GMT-5, sin horario de verano). */
 const ecuador = (date: string, time: string) => new Date(`${date}T${time}:00-05:00`);
 
-const { pool, transaction } = await import("../src/db/pool.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
 const { runReminderJob } = await import("../src/services/notifications.ts");
 const { queueAllReminders, runScheduledTasks } = await import("../src/jobs/scheduled-tasks.ts");
 const { processEmailQueue } = await import("../src/services/mailer.ts");

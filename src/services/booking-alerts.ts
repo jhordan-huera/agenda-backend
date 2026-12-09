@@ -1,11 +1,11 @@
-import { many, type Db } from "../db/pool.ts";
+import { many, type Db } from "../core/db/pool.ts";
 import { SERIES_FREQUENCY_LABELS } from "../shared/lib/appointment-series.ts";
 import { formatUsdAmount } from "../shared/lib/constants/business.ts";
 import { formatDate, formatPrice, formatShortDate, plural } from "../shared/lib/format.ts";
 import { ROLE_LABELS } from "../shared/lib/permissions.ts";
 import type { Appointment, AppointmentSeriesFrequency, BusinessRole, EmailType } from "../shared/types/index.ts";
 import { scrubEmails } from "./mailer.ts";
-import { maskEmail, maskPhone, shortName } from "./masking.ts";
+import { maskEmail, maskPhone, shortName } from "../core/masking.ts";
 
 /** Al final del resumen de un cambio de estado hecho sin avisar al paciente (spec 008): lo escribe el servicio de citas y lo lee el aviso de ntfy. */
 export const WITHOUT_NOTICE = " (sin avisar al paciente)";

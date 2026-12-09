@@ -15,7 +15,7 @@ import type { Appointment, PublicBusinessProfile } from "../src/shared/types/ind
 
 const { ok, done } = checks();
 const push = await fakePushService();
-const { pool, transaction } = await import("../src/db/pool.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
 const delivery = await import("../src/services/push-delivery.ts");
 const notices = await import("../src/services/push-notices.ts");
 // Lo que esta prueba pone en cola desde aquí (el cron simulado) lo envía ella misma con processPushQueue.

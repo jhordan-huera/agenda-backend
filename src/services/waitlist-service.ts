@@ -1,6 +1,6 @@
-import { businessColumns } from "../db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { businessColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { offersService } from "../shared/lib/availability.ts";
 import {
   describeDayParts,
@@ -25,10 +25,10 @@ import type {
   WaitlistDayPart,
   WaitlistEntry,
 } from "../shared/types/index.ts";
-import { agendaScope } from "./agenda-scope.ts";
-import { logAudit } from "./audit.ts";
+import { agendaScope } from "../core/agenda-scope.ts";
+import { logAudit } from "../core/audit.ts";
 import { PATIENT_LINK_ACTOR } from "./business-data-service.ts";
-import { authorize, lockBusiness, parseInput, type RequestContext } from "./context.ts";
+import { authorize, lockBusiness, parseInput, type RequestContext } from "../core/context.ts";
 import { queueEmail, waitlistUrl } from "./notifications.ts";
 import { addAppointmentNotice } from "./panel-notices.ts";
 import { listProfessionals } from "./professional-service.ts";

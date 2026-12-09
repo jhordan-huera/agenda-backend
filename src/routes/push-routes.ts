@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { handle, limitRequests } from "../http/handlers.ts";
-import { requirePasswordChanged, requireSuperAdminTwoFactor } from "../http/session.ts";
+import { handle, limitRequests } from "../core/http/handlers.ts";
+import { requirePasswordChanged, requireSuperAdminTwoFactor } from "../core/http/session.ts";
 import { pushDeviceService } from "../services/push-device-service.ts";
 
 /**

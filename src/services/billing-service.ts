@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { isUuid, many, one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { APP_NAME, DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import {
   BILLING_OVERDUE_DAYS,
@@ -40,14 +40,14 @@ import type {
   PlanId,
   PlanPrices,
 } from "../shared/types/index.ts";
-import { logAudit } from "./audit.ts";
-import { authorize, authorizeSuperAdmin, parseInput, type Actor, type AuditActor, type RequestContext } from "./context.ts";
-import { receiptStorage, type FileStorage } from "./file-storage.ts";
+import { logAudit } from "../core/audit.ts";
+import { authorize, authorizeSuperAdmin, parseInput, type Actor, type AuditActor, type RequestContext } from "../core/context.ts";
+import { receiptStorage, type FileStorage } from "../core/file-storage.ts";
 import { appOrigin, queueEmail } from "./notifications.ts";
-import { countActiveProfessionals } from "./plan-limits.ts";
-import { getPlanPrices, getPlatformBankAccounts, getPlatformSettings } from "./platform-settings.ts";
+import { countActiveProfessionals } from "../core/plan-limits.ts";
+import { getPlanPrices, getPlatformBankAccounts, getPlatformSettings } from "../core/platform-settings.ts";
 import { notifyBillingReceipt } from "./push-notices.ts";
-import { matchesDeclaredType, SIGNATURE_BYTES } from "./file-signature.ts";
+import { matchesDeclaredType, SIGNATURE_BYTES } from "../core/file-signature.ts";
 import { applyRewards, availableRewardIds } from "./referral-service.ts";
 
 /**

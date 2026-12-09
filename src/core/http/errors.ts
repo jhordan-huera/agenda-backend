@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
-import { reportError } from "../services/error-reports.ts";
+import { reportError } from "../error-reports.ts";
 
 export type AppErrorCode =
   | "not_found"

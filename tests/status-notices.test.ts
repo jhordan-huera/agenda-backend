@@ -207,7 +207,7 @@ ok(
   "el paciente cancela desde «Tu cita»: la cancelación de siempre, con su copia",
   emails,
 );
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const { findStatusChanges, statusChangeNotice } = await import("../src/services/booking-alerts.ts");
 const change = (await findStatusChanges(pool, null, new Date().toISOString(), 500)).changes.find((c) => c.clients[0]?.name === "Paco Enlace");
 const notice = change && statusChangeNotice(change);

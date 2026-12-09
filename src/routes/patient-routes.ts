@@ -1,9 +1,9 @@
 import { Router, type CookieOptions, type Request, type Response } from "express";
-import { config } from "../config.ts";
-import { requireCaptcha } from "../http/captcha.ts";
-import { clientIp } from "../http/client-ip.ts";
-import { AppError } from "../http/errors.ts";
-import { handle, limitRequests } from "../http/handlers.ts";
+import { config } from "../core/config.ts";
+import { requireCaptcha } from "../core/http/captcha.ts";
+import { clientIp } from "../core/http/client-ip.ts";
+import { AppError } from "../core/http/errors.ts";
+import { handle, limitRequests } from "../core/http/handlers.ts";
 import {
   createPatientSession,
   endPatientSession,

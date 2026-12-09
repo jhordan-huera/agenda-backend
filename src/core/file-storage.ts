@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { config } from "../config.ts";
+import { config } from "./config.ts";
 import { IMAGE_MAX_BYTES, IMAGE_TYPES } from "../shared/lib/validations/images.ts";
 import { RECEIPT_MAX_BYTES, RECEIPT_TYPES } from "../shared/lib/validations/payment.ts";
 import { CLINICAL_ATTACHMENT_MAX_BYTES, CLINICAL_ATTACHMENT_TYPES } from "../shared/lib/validations/clinical.ts";

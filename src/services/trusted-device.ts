@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { config } from "../config.ts";
+import { config } from "../core/config.ts";
 
 /*
  * «Dispositivo de confianza» del inicio de sesión del equipo (revisión de seguridad 2026-11-18): al entrar bien, el

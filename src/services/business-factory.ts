@@ -1,5 +1,5 @@
-import { businessColumns } from "../db/columns.ts";
-import { one, type Db } from "../db/pool.ts";
+import { businessColumns } from "../core/db/columns.ts";
+import { one, type Db } from "../core/db/pool.ts";
 import { DEFAULT_CURRENCY } from "../shared/lib/constants/app.ts";
 import { DEFAULT_BOOKING_SETTINGS, DEFAULT_NOTIFICATION_SETTINGS } from "../shared/lib/constants/business.ts";
 import { getFullName, slugify } from "../shared/lib/format.ts";

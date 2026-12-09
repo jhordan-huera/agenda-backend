@@ -1,12 +1,12 @@
-import { appointmentColumns } from "../db/columns.ts";
-import { one, pool, transaction, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { appointmentColumns } from "../core/db/columns.ts";
+import { one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import { APPOINTMENT_PAGE_DAYS, canCancelOnline } from "../shared/lib/constants/business.ts";
 import { addDaysISO, getZonedNow } from "../shared/lib/time.ts";
 import { patientCancelSchema } from "../shared/lib/validations/appointment.ts";
 import type { Appointment, Business, PublicAppointment, PublicAppointmentResult } from "../shared/types/index.ts";
-import { describeAppointment, logAudit } from "./audit.ts";
-import { parseInput } from "./context.ts";
+import { describeAppointment, logAudit } from "../core/audit.ts";
+import { parseInput } from "../core/context.ts";
 import { PATIENT_LINK_ACTOR, cancelFromPatientLink } from "./business-data-service.ts";
 import { notifyPatientConfirmed } from "./push-notices.ts";
 import { minutesUntilStart } from "./reminder-rules.ts";

@@ -1,8 +1,8 @@
-import { appointmentColumns } from "../db/columns.ts";
-import { isUuid, many, one, type Db } from "../db/pool.ts";
-import { AppError } from "../http/errors.ts";
+import { appointmentColumns } from "../core/db/columns.ts";
+import { isUuid, many, one, type Db } from "../core/db/pool.ts";
+import { AppError } from "../core/http/errors.ts";
 import type { Appointment } from "../shared/types/index.ts";
-import { assertClientInScope, type AgendaScope } from "./agenda-scope.ts";
+import { assertClientInScope, type AgendaScope } from "../core/agenda-scope.ts";
 
 /**
  * Citas con varios pacientes (spec 004, p. ej. sesiones de pareja): además del principal

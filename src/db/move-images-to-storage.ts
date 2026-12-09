@@ -8,8 +8,8 @@
  * Usa la DATABASE_URL de .env y, para Supabase Storage, SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY.
  */
 import { createHash } from "node:crypto";
-import { pool } from "./pool.ts";
-import { imageStorage, writeLocalFile } from "../services/file-storage.ts";
+import { pool } from "../core/db/pool.ts";
+import { imageStorage, writeLocalFile } from "../core/file-storage.ts";
 
 /** Tabla, columna y carpeta del bucket. */
 const COLUMNS = [

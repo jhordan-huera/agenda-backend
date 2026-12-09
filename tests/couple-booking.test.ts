@@ -48,7 +48,7 @@ const login = async (email: string) => {
   return { a, session };
 };
 
-const { pool } = await import("../src/db/pool.ts");
+const { pool } = await import("../src/core/db/pool.ts");
 const { findOnlineBookings } = await import("../src/services/booking-alerts.ts");
 
 const { a: ricardo, session: rs } = await login("ricardo@demo.com"); // propietario de la Clínica Dental Sonrisa

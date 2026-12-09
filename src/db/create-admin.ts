@@ -1,6 +1,6 @@
 import { hashPassword } from "../services/accounts.ts";
 import { emailField } from "../shared/lib/validations/fields.ts";
-import { one, pool } from "./pool.ts";
+import { one, pool } from "../core/db/pool.ts";
 
 /**
  * `npm run db:create-admin -- <email> [--nombre Ana] [--apellido Pérez]`

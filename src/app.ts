@@ -2,20 +2,20 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { Router, type RequestHandler, type Response } from "express";
 import * as helmetModule from "helmet";
-import { config } from "./config.ts";
-import { pool } from "./db/pool.ts";
-import { errorHandler, notFoundHandler } from "./http/errors.ts";
-import { fromFrontendProxy } from "./http/client-ip.ts";
-import { loadSession, requireAjaxHeader, requireSignedIn } from "./http/session.ts";
-import { noStore } from "./http/no-store.ts";
+import { config } from "./core/config.ts";
+import { pool } from "./core/db/pool.ts";
+import { errorHandler, notFoundHandler } from "./core/http/errors.ts";
+import { fromFrontendProxy } from "./core/http/client-ip.ts";
+import { loadSession, requireAjaxHeader, requireSignedIn } from "./core/http/session.ts";
+import { noStore } from "./core/http/no-store.ts";
 import { authRoutes } from "./routes/auth-routes.ts";
 import { businessRoutes, imageRoutes, userRoutes } from "./routes/business-routes.ts";
 import { fileRoutes } from "./routes/file-routes.ts";
 import { patientRoutes } from "./routes/patient-routes.ts";
 import { adminRoutes, publicRoutes } from "./routes/platform-routes.ts";
 import { pushRoutes } from "./routes/push-routes.ts";
-import { flushAlerts } from "./services/alerts.ts";
-import { flushErrorReports } from "./services/error-reports.ts";
+import { flushAlerts } from "./core/alerts.ts";
+import { flushErrorReports } from "./core/error-reports.ts";
 import { flushEmailDelivery } from "./services/mailer.ts";
 import { flushPushDelivery } from "./services/push-delivery.ts";
 
@@ -158,7 +158,7 @@ api.use("/businesses", requireSignedIn, businessRoutes);
 api.use("/admin", requireSignedIn, adminRoutes);
 api.use("/push", pushRoutes);
 
-// Las respuestas de /api, sin caché salvo las rutas que ponen la suya (ver http/no-store.ts).
+// Las respuestas de /api, sin caché salvo las rutas que ponen la suya (ver core/http/no-store.ts).
 app.use("/api", noStore);
 app.use("/api", api);
 

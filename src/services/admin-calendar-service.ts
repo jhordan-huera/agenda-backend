@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { many, pool } from "../db/pool.ts";
+import { many, pool } from "../core/db/pool.ts";
 import { daysBetween } from "../shared/lib/time.ts";
 import type { AdminCalendar, AdminCalendarBusiness, AdminCalendarDay, AdminCalendarDayTotals, AdminCalendarHourTotals } from "../shared/types/index.ts";
-import { authorizeSuperAdmin, parseInput, type RequestContext } from "./context.ts";
+import { authorizeSuperAdmin, parseInput, type RequestContext } from "../core/context.ts";
 
 /**
  * El calendario de la plataforma (spec 035): cuántas citas hay cada día y cada hora, en qué negocios, en

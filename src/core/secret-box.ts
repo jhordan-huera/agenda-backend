@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { config } from "../config.ts";
-import { AppError } from "../http/errors.ts";
+import { config } from "./config.ts";
+import { AppError } from "./http/errors.ts";
 
 /**
  * El secreto de la verificación en dos pasos, cifrado en la base (spec 009): con una copia de la base

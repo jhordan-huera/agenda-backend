@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
-import { vapidKeysProblem } from "./services/web-push.ts";
+import { vapidKeysProblem } from "./web-push.ts";
 
 /**
  * Variables de entorno validadas al arrancar: si falta algo, el proceso termina con
@@ -174,7 +174,8 @@ function sentryTarget(dsn: string | undefined): SentryTarget | null {
  */
 function releaseVersion(): string | null {
   if (process.env.VERCEL_GIT_COMMIT_SHA) return process.env.VERCEL_GIT_COMMIT_SHA;
-  const file = join(import.meta.dirname, "..", "release.txt");
+  // Este archivo está en src/core: release.txt, en la raíz del paquete.
+  const file = join(import.meta.dirname, "..", "..", "release.txt");
   if (!onLambda || !existsSync(file)) return null;
   return readFileSync(file, "utf8").trim() || null;
 }
@@ -298,11 +299,11 @@ export const config = {
   /** Emails al paciente que provoca el público en 24 h: reservas online y registros (ver email-limits.ts). */
   publicEmailsPerDay: env.PUBLIC_EMAILS_PER_DAY,
   /**
-   * Clave del cifrado del secreto de la verificación en dos pasos (ver services/secret-box.ts). null:
+   * Clave del cifrado del secreto de la verificación en dos pasos (ver core/secret-box.ts). null:
    * la base no es local y falta TWO_FACTOR_KEY (en la nube la API ni arranca).
    */
   twoFactorKey: env.TWO_FACTOR_KEY ?? (!hosted && !productionDbFromHere ? DEVELOPMENT_TWO_FACTOR_KEY : null),
-  /** Claves de los avisos en el celular (null: sin avisos; ver services/web-push.ts). */
+  /** Claves de los avisos en el celular (null: sin avisos; ver core/web-push.ts). */
   webPush,
   /** Por qué no hay avisos en el celular ("falta VAPID_PRIVATE_KEY"), sin valores; null si hay. Lo registran la API y el cron. */
   webPushProblem: vapidProblem,

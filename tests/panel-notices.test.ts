@@ -14,7 +14,7 @@ import type { PanelNotice, PanelNoticePage, PublicBusinessProfile } from "../src
 
 const { ok, done } = checks();
 const push = await fakePushService();
-const { pool, transaction } = await import("../src/db/pool.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
 const delivery = await import("../src/services/push-delivery.ts");
 const notices = await import("../src/services/push-notices.ts");
 const panel = await import("../src/services/panel-notices.ts");
