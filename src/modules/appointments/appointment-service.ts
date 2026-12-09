@@ -1,9 +1,9 @@
-import { appointmentColumns, blockedTimeColumns, clientColumns, scheduleColumns, serviceColumns } from "../core/db/columns.ts";
-import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
-import { findOwned } from "../core/db/find-owned.ts";
-import { AppError } from "../core/http/errors.ts";
-import { offersService } from "../shared/lib/availability.ts";
-import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
+import { appointmentColumns, blockedTimeColumns, clientColumns, scheduleColumns, serviceColumns } from "../../core/db/columns.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../../core/db/pool.ts";
+import { findOwned } from "../../core/db/find-owned.ts";
+import { AppError } from "../../core/http/errors.ts";
+import { offersService } from "../../shared/lib/availability.ts";
+import { DEFAULT_TIMEZONE } from "../../shared/lib/constants/app.ts";
 import {
   APPOINTMENT_STATUS_CONFIG,
   BLOCKING_STATUSES,
@@ -16,10 +16,10 @@ import {
   OPEN_STATUSES,
   PANEL_PENDING_MESSAGE,
   statusChangeError,
-} from "../shared/lib/constants/appointment-status.ts";
-import { clientRequiredFieldsOf, PENDING_PAYMENTS_SINCE } from "../shared/lib/constants/business.ts";
-import { formatNumericDate, formatTimeRange, joinNames } from "../shared/lib/format.ts";
-import { addMinutesToTime, getZonedNow, minutesToTime } from "../shared/lib/time.ts";
+} from "../../shared/lib/constants/appointment-status.ts";
+import { clientRequiredFieldsOf, PENDING_PAYMENTS_SINCE } from "../../shared/lib/constants/business.ts";
+import { formatNumericDate, formatTimeRange, joinNames } from "../../shared/lib/format.ts";
+import { addMinutesToTime, getZonedNow, minutesToTime } from "../../shared/lib/time.ts";
 import {
   appointmentCorrectionSchema,
   appointmentSchema,
@@ -27,11 +27,11 @@ import {
   teamCancelSchema,
   whatsAppNoticeSchema,
   type PatientCancelInput,
-} from "../shared/lib/validations/appointment.ts";
-import { clientSchemaFor, confirmClaimSchema } from "../shared/lib/validations/client.ts";
-import { dateField } from "../shared/lib/validations/fields.ts";
-import { blockedTimeSchema, weeklyScheduleSchema } from "../shared/lib/validations/schedule.ts";
-import { serviceSchema } from "../shared/lib/validations/service.ts";
+} from "../../shared/lib/validations/appointment.ts";
+import { clientSchemaFor, confirmClaimSchema } from "../../shared/lib/validations/client.ts";
+import { dateField } from "../../shared/lib/validations/fields.ts";
+import { blockedTimeSchema, weeklyScheduleSchema } from "../../shared/lib/validations/schedule.ts";
+import { serviceSchema } from "../../shared/lib/validations/service.ts";
 import { z } from "zod";
 import type {
   Appointment,
@@ -47,10 +47,10 @@ import type {
   Schedule,
   Service,
   WhatsAppNoticeKind,
-} from "../shared/types/index.ts";
+} from "../../shared/types/index.ts";
 import { resolveExtraClients, saveExtraClients } from "./appointment-clients.ts";
-import { clientNamesOf } from "../core/people.ts";
-import { describeAppointment, logAudit } from "../core/audit.ts";
+import { clientNamesOf } from "../../core/people.ts";
+import { describeAppointment, logAudit } from "../../core/audit.ts";
 import {
   APPOINTMENT_FIELDS,
   CLIENT_FIELDS,
@@ -58,7 +58,7 @@ import {
   diffChanges,
   scheduleChanges,
   type AppointmentForAudit,
-} from "../core/audit-changes.ts";
+} from "../../core/audit-changes.ts";
 import {
   agendaScope,
   assertAppointmentInScope,
@@ -67,17 +67,17 @@ import {
   pendingClientCondition,
   releaseClientAccess,
   type AgendaScope,
-} from "../core/agenda-scope.ts";
-import { WITHOUT_NOTICE } from "./booking-alerts.ts";
-import { syncCalendarInvites } from "./calendar-invites.ts";
-import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
-import { mergeLoyalty, onAppointmentStatus } from "./loyalty.ts";
-import { isRescheduled, notifyAppointmentChange, notifyLoyaltyRewards } from "./notifications.ts";
-import { receiptPaths, removeReceiptFiles } from "./payment-service.ts";
-import { pendingPaymentSql } from "./pending-payments.ts";
-import { assertAppointmentLimit, assertClientLimit } from "../core/plan-limits.ts";
-import { notifyNewAppointment, notifyPatientCancel } from "./push-notices.ts";
-import { findProfessional, listProfessionals } from "./professional-service.ts";
+} from "../../core/agenda-scope.ts";
+import { WITHOUT_NOTICE } from "../../services/booking-alerts.ts";
+import { syncCalendarInvites } from "../../services/calendar-invites.ts";
+import { authorize, parseInput, type Actor, type RequestContext } from "../../core/context.ts";
+import { mergeLoyalty, onAppointmentStatus } from "../../services/loyalty.ts";
+import { isRescheduled, notifyAppointmentChange, notifyLoyaltyRewards } from "../../services/notifications.ts";
+import { receiptPaths, removeReceiptFiles } from "../../services/payment-service.ts";
+import { pendingPaymentSql } from "../../services/pending-payments.ts";
+import { assertAppointmentLimit, assertClientLimit } from "../../core/plan-limits.ts";
+import { notifyNewAppointment, notifyPatientCancel } from "../../services/push-notices.ts";
+import { findProfessional, listProfessionals } from "../../services/professional-service.ts";
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "es");
 

@@ -1,17 +1,17 @@
-import { appointmentColumns } from "../core/db/columns.ts";
-import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
-import { OPEN_STATUSES, TO_CLOSE_PAGE_SIZE } from "../shared/lib/constants/appointment-status.ts";
-import { closeAllSchema, toCloseQuerySchema } from "../shared/lib/validations/appointment.ts";
+import { appointmentColumns } from "../../core/db/columns.ts";
+import { many, one, pool, transaction, type Db } from "../../core/db/pool.ts";
+import { OPEN_STATUSES, TO_CLOSE_PAGE_SIZE } from "../../shared/lib/constants/appointment-status.ts";
+import { closeAllSchema, toCloseQuerySchema } from "../../shared/lib/validations/appointment.ts";
 import type {
   Appointment,
   AppointmentToClose,
   AppointmentsToClose,
   AppointmentsToCloseCount,
   CloseAllResult,
-} from "../shared/types/index.ts";
-import { agendaScope } from "../core/agenda-scope.ts";
-import { changeAppointmentStatus } from "./business-data-service.ts";
-import { authorize, parseInput, type RequestContext } from "../core/context.ts";
+} from "../../shared/types/index.ts";
+import { agendaScope } from "../../core/agenda-scope.ts";
+import { changeAppointmentStatus } from "./appointment-service.ts";
+import { authorize, parseInput, type RequestContext } from "../../core/context.ts";
 
 /**
  * Citas por cerrar (spec 018): las que ya terminaron, en la hora del negocio, y siguen Pendiente o

@@ -24,12 +24,12 @@ import type {
   PublicService,
   Service,
 } from "../shared/types/index.ts";
-import { saveExtraClients } from "./appointment-clients.ts";
+import { saveExtraClients } from "../modules/appointments/appointment-clients.ts";
 import { describeAppointment, logAudit } from "../core/audit.ts";
 import { withLegacyBankAccount } from "./bank-accounts.ts";
 import { syncCalendarInvites } from "./calendar-invites.ts";
 import { lockBusiness, parseInput } from "../core/context.ts";
-import { listSchedules, peopleFor } from "./business-data-service.ts";
+import { listSchedules, peopleFor } from "../modules/appointments/appointment-service.ts";
 import { receiptStorage } from "../core/file-storage.ts";
 import { notifyAppointmentChange } from "./notifications.ts";
 import { assertAppointmentLimit, assertClientLimit, planOf } from "../core/plan-limits.ts";
