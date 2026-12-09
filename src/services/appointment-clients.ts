@@ -1,5 +1,5 @@
 import { appointmentColumns } from "../core/db/columns.ts";
-import { isUuid, many, one, type Db } from "../core/db/pool.ts";
+import { isUuid, one, type Db } from "../core/db/pool.ts";
 import { AppError } from "../core/http/errors.ts";
 import type { Appointment } from "../shared/types/index.ts";
 import { assertClientInScope, type AgendaScope } from "../core/agenda-scope.ts";
@@ -10,12 +10,6 @@ import { assertClientInScope, type AgendaScope } from "../core/agenda-scope.ts";
  * super admin habilitó (businesses.multi_client_appointments); al apagarlo, las citas que ya los tienen
  * los conservan y sólo se pueden quitar.
  */
-
-/** Todos los pacientes de la cita: el principal primero y luego los demás, en orden. */
-export const appointmentClientIds = (appointment: Pick<Appointment, "clientId"> & { extraClientIds?: string[] }): string[] => [
-  appointment.clientId,
-  ...(appointment.extraClientIds ?? []),
-];
 
 interface ResolveExtraClients {
   businessId: string;
@@ -86,12 +80,4 @@ export async function saveExtraClients(db: Db, appointment: Appointment, next: s
   }
   if (removed.length === 0 && next.every((id) => current.includes(id))) return appointment;
   return (await one<Appointment>(db, `select ${appointmentColumns()} from appointments where id = $1`, [appointment.id]))!;
-}
-
-/** Los nombres de unos pacientes en el orden pedido ("cliente" si alguno ya no existe). */
-export async function clientNamesOf(db: Db, ids: string[]): Promise<string[]> {
-  if (ids.length === 0) return [];
-  const rows = await many<{ id: string; name: string }>(db, "select id, name from clients where id = any($1::uuid[])", [ids]);
-  const byId = new Map(rows.map((row) => [row.id, row.name]));
-  return ids.map((id) => byId.get(id) ?? "cliente");
 }

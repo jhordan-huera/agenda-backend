@@ -38,17 +38,17 @@ archivo va en otro commit. Ninguno mezcla funciones nuevas (RF-021).
 
 ### La base común (`src/core`)
 
-- [ ] T006 [US1] Mover con `git mv`, ajustando todos los imports (src, tests, scripts):
+- [X] T006 [US1] Mover con `git mv`, ajustando todos los imports (src, tests, scripts):
   - `src/config.ts` → `src/core/config.ts`;
   - `src/db/{pool,tls,columns}.ts` → `src/core/db/`;
   - `src/http/{errors,handlers,client-ip,captcha,no-store,rate-limit-store,secrets,session}.ts` → `src/core/http/`;
   - `src/services/{context,audit,audit-changes,agenda-scope,plan-limits,masking,error-reports,alerts,secret-box,file-storage,file-signature,platform-settings,web-push}.ts` → `src/core/`.
 
   `src/db` queda con las migraciones y los scripts de `npm run db:*`. Los comentarios que nombran rutas viejas se actualizan.
-- [ ] T007 [US1] back/src/core/people.ts (nuevo, con su comentario): `appointmentClientIds` y `clientNamesOf` (desde `services/appointment-clients.ts`) y `greetingName` (desde `services/public-booking-service.ts`). Quien los usaba los importa de aquí.
-- [ ] T008 [US1] back/src/core/session-store.ts (nuevo, con su comentario): los plazos de la sesión (`REMEMBER_DAYS`, `REMEMBER_MAX_DAYS`, `SUPER_ADMIN_REMEMBER_DAYS`, `IDLE_HOURS`, `MAX_SESSION_HOURS`, `RENEW_EVERY_MINUTES`), `createSession`, `findSessionByToken`, `deleteExpiredSessions` y sus tipos (`IssuedSession`, `FoundSession`), desde `services/auth-service.ts`; `DEVICE_COOKIE` desde `services/trusted-device.ts`. `core/http/session.ts` deja de importar de `services/`.
-- [ ] T009 [US1] back/src/core/db/find-owned.ts (nuevo): `findOwned`, desde `services/business-data-service.ts`.
-- [ ] T010 [US1] Comprobar: `check:modules` no da nada de la regla 2 (la base no usa nada de fuera); typecheck, `npm test` y la lista de rutas en verde.
+- [X] T007 [US1] back/src/core/people.ts (nuevo, con su comentario): `appointmentClientIds` y `clientNamesOf` (desde `services/appointment-clients.ts`) y `greetingName` (desde `services/public-booking-service.ts`). Quien los usaba los importa de aquí.
+- [X] T008 [US1] back/src/core/session-store.ts (nuevo, con su comentario): los plazos de la sesión (`REMEMBER_DAYS`, `REMEMBER_MAX_DAYS`, `SUPER_ADMIN_REMEMBER_DAYS`, `IDLE_HOURS`, `MAX_SESSION_HOURS`, `RENEW_EVERY_MINUTES`), `createSession`, `findSessionByToken` y sus tipos (`IssuedSession`, `FoundSession`), desde `services/auth-service.ts`; `DEVICE_COOKIE` desde `services/trusted-device.ts` (pasa a `core/http/session.ts`, junto a la cookie de la sesión). `core/http/session.ts` deja de importar de `services/`. *(Cambió al implementar: `deleteExpiredSessions` se queda en el inicio de sesión, porque también borra los códigos de acceso y las contraseñas temporales.)*
+- [X] T009 [US1] back/src/core/db/find-owned.ts (nuevo): `findOwned`, desde `services/business-data-service.ts`.
+- [X] T010 [US1] Comprobar: `check:modules` no da nada de la regla 2 (la base no usa nada de fuera); typecheck, `npm test` y la lista de rutas en verde.
 
 ### Los módulos de la fase 1
 

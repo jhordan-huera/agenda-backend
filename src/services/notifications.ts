@@ -6,7 +6,7 @@ import { emailTemplates, type AppointmentEmailData, type EmailContent, type Seri
 import { joinNames } from "../shared/lib/format.ts";
 import { addDaysISO, getZonedNow, type ZonedNow } from "../shared/lib/time.ts";
 import type { Appointment, BankAccount, Business, EmailType } from "../shared/types/index.ts";
-import { appointmentClientIds } from "./appointment-clients.ts";
+import { appointmentClientIds } from "../core/people.ts";
 import { loyaltyProgressFor, type UnlockedReward } from "./loyalty.ts";
 import { newPatientEmailHold, publicEmailHold } from "./email-limits.ts";
 import { PASSWORD_MASK, scheduleEmailDelivery } from "./mailer.ts";

@@ -1,5 +1,6 @@
 import { appointmentColumns, blockedTimeColumns, clientColumns, scheduleColumns, serviceColumns } from "../core/db/columns.ts";
 import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
+import { findOwned } from "../core/db/find-owned.ts";
 import { AppError } from "../core/http/errors.ts";
 import { offersService } from "../shared/lib/availability.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
@@ -47,7 +48,8 @@ import type {
   Service,
   WhatsAppNoticeKind,
 } from "../shared/types/index.ts";
-import { clientNamesOf, resolveExtraClients, saveExtraClients } from "./appointment-clients.ts";
+import { resolveExtraClients, saveExtraClients } from "./appointment-clients.ts";
+import { clientNamesOf } from "../core/people.ts";
 import { describeAppointment, logAudit } from "../core/audit.ts";
 import {
   APPOINTMENT_FIELDS,
@@ -78,15 +80,6 @@ import { notifyNewAppointment, notifyPatientCancel } from "./push-notices.ts";
 import { findProfessional, listProfessionals } from "./professional-service.ts";
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "es");
-
-/** Busca un registro garantizando que pertenece al negocio (aislamiento multi-tenant). */
-export async function findOwned<T>(db: Db, table: string, columns: string, businessId: string, id: string, notFound: string) {
-  const row = isUuid(id)
-    ? await one<T>(db, `select ${columns} from ${table} where id = $1 and business_id = $2`, [id, businessId])
-    : null;
-  if (!row) throw new AppError("not_found", notFound);
-  return row;
-}
 
 /* ---------------------------------- Clientes --------------------------------- */
 

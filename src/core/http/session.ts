@@ -1,6 +1,5 @@
 import type { CookieOptions, RequestHandler, Response } from "express";
 import { config } from "../config.ts";
-import { findSessionByToken, type IssuedSession } from "../../services/auth-service.ts";
 import {
   PASSWORD_CHANGE_REQUIRED_MESSAGE,
   requireUser,
@@ -8,10 +7,12 @@ import {
   TWO_FACTOR_REQUIRED_CODE,
   TWO_FACTOR_REQUIRED_MESSAGE,
 } from "../context.ts";
-import { DEVICE_COOKIE } from "../../services/trusted-device.ts";
+import { findSessionByToken, type IssuedSession } from "../session-store.ts";
 import { AppError } from "./errors.ts";
 
 const COOKIE_NAME = "agendo_session";
+/** La cookie del dispositivo de confianza (services/trusted-device.ts): la firma y la comprueba el inicio de sesión. */
+export const DEVICE_COOKIE = "agenda360_device";
 
 function cookieOptions(): CookieOptions {
   return {
