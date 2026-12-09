@@ -52,7 +52,7 @@
     los módulos y sólo dependen de la base de datos.
 - **Los puntos de entrada no se mueven.** Vercel busca `src/app.ts`; Lambda y `dev:local` arrancan `src/server.ts`;
   el cron de GitHub corre `scripts/cron.ts`, que usa `src/jobs/`; `npm run db:*` usa `src/db/*.ts`; las migraciones
-  siguen en `src/db/migrations`. Estos archivos y `scripts/` pueden usar cualquier módulo, siempre por su `index.ts`.
+  siguen en `db/migrations`. Estos archivos y `scripts/` pueden usar cualquier módulo, siempre por su `index.ts`.
 - **Las pruebas quedan fuera de los módulos** (`tests/`) y pueden usar lo interno: es el RF-010. Sólo cambia de
   dónde importan: hoy 42 pruebas y 6 scripts importan de `src/services`, `src/db`, `src/http`, `src/jobs` o
   `src/config.ts`.
@@ -276,7 +276,7 @@ El reporte (`reporte.md`) es uno para la spec, con una sección por fase.
   - Vercel compila con `@vercel/express` y los errores de tipos son fatales: `npm run typecheck` en cada paso, y
     `src/app.ts` sigue en su lugar;
   - el paquete de Lambda lleva `src/` entera, sin cambios;
-  - las migraciones siguen en `src/db/migrations`.
+  - las migraciones siguen en `db/migrations`.
 - **Flujo:** spec, plan, tareas, implementación y reporte. Un PR por fase, sólo cuando el dueño lo pide, y sin
   firma de herramientas de IA.
 
