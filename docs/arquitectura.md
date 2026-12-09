@@ -17,7 +17,7 @@ Lo que sigue en `src/services` y `src/routes` pasa a su módulo en la fase 2 (ve
 | Puntos de entrada | `src/app.ts` (Vercel), `src/server.ts` (Lambda y `dev:local`), `src/routes.ts` (los routers), `src/jobs` (el cron), `src/db/*.ts` (`npm run db:*`) y `scripts/`. | Cualquier módulo, siempre por su `index.ts`. |
 | `tests/` | Las pruebas. | Cualquier archivo, también lo interno de un módulo. |
 
-`src/db/migrations` sigue donde estaba: las migraciones no son código de un módulo.
+Las migraciones siguen en `db/migrations`, fuera de `src`: no son código de un módulo.
 
 ## Los módulos
 
