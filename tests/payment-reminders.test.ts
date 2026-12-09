@@ -408,7 +408,7 @@ ok((await run(day(5, 2))) === 4, "el martes, las cuatro del viernes");
 ok((await uploadReceipt(a12)) === 200, "Karla sube el comprobante");
 r = await ricardo("PATCH", `${B}/appointments/${a13}/payment`, { paid: true });
 ok(r.status === 200 && r.body.paidAt, "el negocio marca pagada la de Luis", r.body);
-r = await ricardo("PATCH", `${B}/appointments/${a14}/status`, { status: "cancelled", notify: false });
+r = await ricardo("PATCH", `${B}/appointments/${a14}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 ok(r.status === 200 && r.body.status === "cancelled", "y cancela la de Marta", r.body);
 sql(`update appointments set status = 'no_show' where id = '${a15}'`);
 ok((await run(day(5, 3))) === 0 && (await run(day(5, 4))) === 0, "el miércoles y el jueves, ninguna (la de Nicolás quedó en «No asistió»)");

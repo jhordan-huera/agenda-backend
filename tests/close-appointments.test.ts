@@ -291,7 +291,7 @@ ok(counted.body.overdue === 0 && counted.body.today === 0, "Valeria queda al dí
 console.log("\nUna cita cerrada a la vez por dos personas");
 const [together, single] = await Promise.all([
   ricardo("POST", `${B}/appointments/close-all`, { status: "completed", ids: [a1, a3] }),
-  elena("PATCH", `${B}/appointments/${a3}/status`, { status: "cancelled", notify: false, onlyIfOpen: true }),
+  elena("PATCH", `${B}/appointments/${a3}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false, onlyIfOpen: true }),
 ]);
 const closedByElena = single.status === 200;
 ok(

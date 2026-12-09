@@ -319,7 +319,7 @@ const token = sql(`select payment_token from appointments where id = '${first.id
 const visitor = agent({ ip: nextIp() });
 r = await visitor("POST", `/public/appointments/${token}/confirm`);
 ok(r.status === 200 && invitesOf(first.id).length === 2, "«Confirmo que voy» del paciente, tampoco", r.body);
-r = await elena("PATCH", `${B}/appointments/${first.id}/status`, { status: "cancelled", notify: false });
+r = await elena("PATCH", `${B}/appointments/${first.id}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 list = invitesOf(first.id);
 ics = list[2]?.calendar ?? "";
 ok(
@@ -613,7 +613,7 @@ r = await elena("POST", `${B}/appointments`, input({ date: day(7), startTime: "0
 const renamed: Appointment = r.body;
 // El email de su usuario cambia sin pasar por Profesionales, y la cita se cancela antes de la siguiente pasada del cron.
 sql(`update users set email = 'ricardo.nuevo@correo.ec' where email = 'ricardo@demo.com'`);
-r = await elena("PATCH", `${B}/appointments/${renamed.id}/status`, { status: "cancelled", notify: false });
+r = await elena("PATCH", `${B}/appointments/${renamed.id}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 sql(`update users set email = 'ricardo@demo.com' where email = 'ricardo.nuevo@correo.ec'`);
 list = invitesOf(renamed.id);
 ok(
@@ -656,7 +656,7 @@ const retried: Appointment = r.body;
 const firstTry = invitesOf(retried.id)[0];
 // Gmail falló en el primer intento: el reintento queda para dentro de 5 minutos. Mientras, se cancela.
 sql(`update notifications set attempts = 1, last_error = 'Timeout simulado', next_attempt_at = now() + interval '5 minutes' where id = '${firstTry.id}'`);
-r = await elena("PATCH", `${B}/appointments/${retried.id}/status`, { status: "cancelled", notify: false });
+r = await elena("PATCH", `${B}/appointments/${retried.id}/status`, { status: "cancelled", cancel: { reason: "patient_notified" }, notify: false });
 const delivered: string[] = [];
 const fakeGmail = async (email: OutgoingEmail) => {
   if (email.calendar?.includes(`UID:${retried.id}@agenda360`)) delivered.push(`${value(email.calendar, "METHOD")} ${value(email.calendar, "SEQUENCE")}`);

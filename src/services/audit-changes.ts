@@ -91,6 +91,10 @@ export interface AppointmentForAudit {
   modality: string;
   /** Quienes confirmaron que van desde su email (spec 010), o "Nadie": se borra al cambiar la fecha o la hora. */
   patientConfirmed: string;
+  /** El motivo de la cancelación con su texto (spec 058), o "—". */
+  cancelReason: string;
+  /** La nota de la cancelación: la actividad sólo dice que cambió, sin copiarla (la puede escribir el paciente). */
+  cancelNote: string | null;
 }
 
 export const APPOINTMENT_FIELDS: ChangeField<AppointmentForAudit>[] = [
@@ -106,6 +110,8 @@ export const APPOINTMENT_FIELDS: ChangeField<AppointmentForAudit>[] = [
   { key: "homeAddress", label: "Dirección a domicilio" },
   { key: "notes", label: "Notas", hideValues: true },
   { key: "patientConfirmed", label: "Confirmó que va (desde su email)" },
+  { key: "cancelReason", label: "Motivo de la cancelación" },
+  { key: "cancelNote", label: "Nota de la cancelación", hideValues: true },
 ];
 
 /** Horario semanal por día: "08:00–13:00, 14:00–18:00" o "Cerrado". */

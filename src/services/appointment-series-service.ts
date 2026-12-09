@@ -1,7 +1,7 @@
 import { appointmentColumns, blockedTimeColumns } from "../db/columns.ts";
 import { many, one, pool, transaction, type Db } from "../db/pool.ts";
 import { AppError } from "../http/errors.ts";
-import { PANEL_PENDING_MESSAGE } from "../shared/lib/constants/appointment-status.ts";
+import { cancelReasonLabel, PANEL_PENDING_MESSAGE } from "../shared/lib/constants/appointment-status.ts";
 import {
   applyPlanLimit,
   classifySeriesDate,
@@ -44,6 +44,7 @@ import { WITHOUT_NOTICE } from "./booking-alerts.ts";
 import {
   assertOffersService,
   buildAppointmentFields,
+  cancelDetailsFor,
   findOwned,
   homeVisitJson,
   listSchedules,
@@ -67,7 +68,12 @@ import { notifyNewSeries } from "./push-notices.ts";
 /** Lo que se comprueba una vez para toda la serie, igual que al crear una cita suelta (appointmentService.create). */
 async function prepareSeries(db: Db, actor: Actor, businessId: string, data: AppointmentSeriesPreviewInput) {
   const scope = await agendaScope(db, actor, businessId);
-  const { requestedProfessionalId, requestedExtraClientIds, ...fields } = await buildAppointmentFields(db, businessId, data.appointment);
+  // Una serie sólo se crea pendiente o confirmada: no lleva motivo de cancelación.
+  const { requestedProfessionalId, requestedExtraClientIds, requestedCancel: _cancel, ...fields } = await buildAppointmentFields(
+    db,
+    businessId,
+    data.appointment,
+  );
   await assertClientInScope(db, scope, fields.clientId);
   const extraClientIds = await resolveExtraClients(db, {
     businessId,
@@ -303,10 +309,11 @@ export const appointmentSeriesService = {
    * «Cancelar ésta y las siguientes» (R10): las citas de la serie desde ésta (por su número, no por la
    * fecha: así no importa que alguna se haya movido de día) que siguen Pendientes o Confirmadas. Las
    * atendidas, las de «No asistió» y las ya canceladas no se tocan; el rol Profesional, sólo las de su
-   * agenda. `notify: false` (la casilla «Avisar al paciente» desmarcada, spec 008): ningún email.
+   * agenda. `notify: false` (la casilla «Avisar al paciente» desmarcada, spec 008): ningún email. `cancel`:
+   * el motivo, obligatorio, el mismo para todas (spec 058); la actividad lo dice, y de la nota, sólo que la hubo.
    */
   async cancelFollowing(ctx: RequestContext, businessId: string, appointmentId: string, input: unknown): Promise<{ cancelled: Appointment[] }> {
-    const { notify } = parseInput(cancelFollowingSchema, input ?? {});
+    const { notify, cancel } = parseInput(cancelFollowingSchema, input ?? {});
     return transaction(async (db) => {
       const actor = await authorize(db, ctx, businessId, "appointments.manage", { lock: true });
       const from = await findOwned<Appointment>(db, "appointments", appointmentColumns(), businessId, appointmentId, "Cita no encontrada.");
@@ -324,7 +331,8 @@ export const appointmentSeriesService = {
       if (targets.length === 0) throw new AppError("conflict", "No quedan citas activas de la serie desde ésta.");
 
       const cancelled: Appointment[] = [];
-      for (const before of targets) cancelled.push(await saveAppointment(db, { ...before, status: "cancelled" }, false));
+      const cancelDetails = cancelDetailsFor(null, "cancelled", cancel, actor.name);
+      for (const before of targets) cancelled.push(await saveAppointment(db, { ...before, status: "cancelled", cancelDetails }, false));
       if (notify) await notifySeriesCancelled(db, cancelled);
       // El calendario del profesional las quita también sin avisar al paciente (spec 027).
       await syncCalendarInvites(db, cancelled.map((appointment) => appointment.id));
@@ -338,7 +346,11 @@ export const appointmentSeriesService = {
         summary:
           `Canceló ${plural(cancelled.length, "cita", "citas")} de la serie de ${names} ` +
           `desde el ${formatNumericDate(cancelled[0].date)} ${cancelled[0].startTime}${notify ? "" : WITHOUT_NOTICE}`,
-        changes: [{ label: "Citas canceladas", before: null, after: listDates(cancelled) }],
+        changes: [
+          { label: "Citas canceladas", before: null, after: listDates(cancelled) },
+          { label: "Motivo de la cancelación", before: "—", after: cancelReasonLabel(cancelDetails) ?? "—" },
+          ...(cancel.note ? [{ label: "Nota de la cancelación", before: null, after: null }] : []),
+        ],
       });
       return { cancelled };
     });

@@ -575,8 +575,34 @@ export interface Appointment {
    * backend anterior no la manda: el panel la trata como null.
    */
   series: AppointmentSeriesRef | null;
+  /**
+   * Por qué se canceló, quién y cuándo (spec 058); null: no está cancelada o se canceló antes de la spec.
+   * Un backend anterior no lo manda: el panel lo trata como null.
+   */
+  cancelDetails: AppointmentCancelDetails | null;
   createdAt: ISODateTime;
   updatedAt: ISODateTime;
+}
+
+/** Quién canceló la cita (spec 058): el equipo desde el panel o el paciente desde «Tu cita». */
+export type CancelSource = "team" | "patient";
+
+/** Los motivos del equipo (spec 058): obligatorio al cancelar desde el panel. */
+export type TeamCancelReason = "patient_notified" | "professional_unavailable" | "rescheduled" | "other";
+
+/** Los motivos del paciente (spec 058): opcional al cancelar desde «Tu cita». */
+export type PatientCancelReason = "cannot_attend" | "prefers_other_date" | "not_needed" | "other";
+
+/** El motivo de una cita cancelada (spec 058). Es interno: no va en los emails, los avisos ni las invitaciones. */
+export interface AppointmentCancelDetails {
+  source: CancelSource;
+  /** null: el paciente canceló sin elegir motivo. */
+  reason: TeamCancelReason | PatientCancelReason | null;
+  /** La nota opcional, hasta 300 caracteres; null: sin nota. */
+  note: string | null;
+  /** El nombre del miembro del equipo, o «Paciente (desde su email)». */
+  byName: string;
+  at: ISODateTime;
 }
 
 /** «Confirmo que voy» de un paciente de la cita (spec 010): no cambia el estado de la cita. */
@@ -1215,6 +1241,10 @@ export interface DataExportAppointment {
   price: number;
   paid: boolean;
   notes: string;
+  /** El motivo de la cancelación, con su texto (spec 058); "" si no está cancelada o no tiene. */
+  cancelReason: string;
+  /** La nota de la cancelación; "" si no tiene. */
+  cancelNote: string;
 }
 
 /** La historia clínica de un paciente, como «Imprimir / PDF». */

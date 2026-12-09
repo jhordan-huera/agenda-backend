@@ -231,7 +231,7 @@ r = await valeria("PUT", `${B}/appointments/${r.body.id}`, {
 ok(r.status === 404, "ni pasarle a ese paciente una cita suya al editarla", r.body);
 
 console.log("Lo gestiona recepción");
-r = await elena("PATCH", `${B}/appointments/${attackId}/status`, { status: "cancelled" });
+r = await elena("PATCH", `${B}/appointments/${attackId}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 ok(r.status === 200 && (await canOpen(ajeno.id)).record === 404, "si recepción la cancela, sigue sin acceso", r.body);
 r = await elena("PATCH", `${B}/appointments/${attackId}/status`, { status: "confirmed" });
 ok(r.status === 200 && (await pendingOf(attackId)) === false, "recepción la confirma: la cita ya cuenta", r.body);

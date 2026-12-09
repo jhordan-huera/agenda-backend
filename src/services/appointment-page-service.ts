@@ -3,8 +3,10 @@ import { one, pool, transaction, type Db } from "../db/pool.ts";
 import { AppError } from "../http/errors.ts";
 import { APPOINTMENT_PAGE_DAYS, canCancelOnline } from "../shared/lib/constants/business.ts";
 import { addDaysISO, getZonedNow } from "../shared/lib/time.ts";
+import { patientCancelSchema } from "../shared/lib/validations/appointment.ts";
 import type { Appointment, Business, PublicAppointment, PublicAppointmentResult } from "../shared/types/index.ts";
 import { describeAppointment, logAudit } from "./audit.ts";
+import { parseInput } from "./context.ts";
 import { PATIENT_LINK_ACTOR, cancelFromPatientLink } from "./business-data-service.ts";
 import { notifyPatientConfirmed } from "./push-notices.ts";
 import { minutesUntilStart } from "./reminder-rules.ts";
@@ -221,9 +223,11 @@ export const appointmentPageService = {
   /**
    * «Cancelar mi cita»: con la cita bloqueada se vuelve a comprobar la regla (pudo abrir la página
    * antes del plazo), así que nunca se cancela fuera de plazo (CE-002). Si ya estaba cancelada, no se
-   * repite nada (`already`).
+   * repite nada (`already`). `input`: el motivo y la nota, los dos opcionales (spec 058); sin cuerpo (una
+   * página abierta desde antes), cancela igual.
    */
-  async cancel(token: string): Promise<PublicAppointmentResult> {
+  async cancel(token: string, input: unknown = {}): Promise<PublicAppointmentResult> {
+    const reason = parseInput(patientCancelSchema, input ?? {});
     return transaction(async (db) => {
       const context = await findByLinkToken(db, token, true);
       const { appointment, business } = context;
@@ -240,7 +244,7 @@ export const appointmentPageService = {
       if (!canCancelOnline(settings, minutes)) {
         throw new AppError("conflict", `Para cancelar con menos de ${settings.cancellationNoticeHours} h, escríbele a ${business.name}.`);
       }
-      const cancelled = await cancelFromPatientLink(db, appointment);
+      const cancelled = await cancelFromPatientLink(db, appointment, reason);
       return { appointment: toPublicAppointment({ ...context, appointment: cancelled, confirmedAt: null }), already: false };
     });
   },

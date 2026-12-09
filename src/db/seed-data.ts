@@ -743,6 +743,8 @@ function seedTenant(
       paidAt: null,
       clientConfirmations: [],
       series: null,
+      // Las canceladas del seed quedan sin motivo, como las de antes de la spec 058.
+      cancelDetails: null,
       createdAt,
       updatedAt: createdAt,
     };

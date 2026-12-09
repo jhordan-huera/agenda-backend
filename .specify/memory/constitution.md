@@ -41,6 +41,10 @@ Agenda360 guarda datos de salud (historia clínica, citas, contacto de pacientes
   baja hasta ellos, y Google sale entre los proveedores de /privacidad.
 - La historia clínica sólo la ven el propietario y los miembros que él autoriza; ni el soporte de la
   plataforma (spec 025, 2026-10-19).
+- La nota de una cancelación (spec 058, 2026-12-09) la puede escribir el paciente y contar algo de su salud: queda
+  en la cita y en la descarga de datos del negocio. La actividad dice que la hubo, sin copiarla, como con las notas
+  de la cita. Ni el motivo ni la nota van en los emails (tampoco en las copias al profesional), el WhatsApp ya
+  escrito, las invitaciones de calendario, los avisos al celular, ntfy ni la analítica del super admin.
 - El super admin no tiene un calendario con las citas de los negocios: el de /admin sólo lleva cifras
   por día, hora, negocio, agenda y estado, nunca el paciente, el servicio, las notas ni la cita suelta
   (spec 035, 2026-10-22). Las citas de un negocio se ven en modo soporte, para darle asistencia.
@@ -330,6 +334,14 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   vuelve a Pendiente; No asistió y Cancelada se pueden cambiar (2026-10-16).
 - Las citas del panel (y sus series) nacen Confirmadas; sólo las reservas online nacen Pendientes,
   porque el negocio todavía las tiene que confirmar (2026-10-17).
+- El motivo de la cancelación (spec 058, 2026-12-09): el equipo no cancela una cita sin elegir un motivo de su
+  lista («El paciente avisó que no puede», «El profesional no puede atender», «Se cambió a otra fecha» u «Otro»),
+  sea desde la ficha, «ésta y las siguientes», el formulario, «Por cerrar» o la corrección de una completada; la API
+  rechaza la cancelación sin motivo y pide actualizar la página. Desde «Tu cita» el paciente puede decir el suyo o
+  no («No puedo ir a esa hora», «Prefiero otra fecha», «Ya no la necesito» u «Otro»), y cancela igual. Las dos
+  listas son fijas: ningún negocio las cambia. A cualquiera se le suma una nota de hasta 300 caracteres. Son
+  internos: la ficha muestra el motivo, la nota, quién canceló y cuándo, y la actividad registra el motivo. Si la
+  cita deja de estar cancelada se quitan de ella, y las canceladas antes de la spec no muestran nada en su lugar.
 - En la portada no hay testimonios, cifras ni precios inventados. Un testimonio sólo sale con el permiso
   de quien lo da, y las integraciones que se muestran son sólo las reales, con iconos propios y sin logos
   de marcas (spec 032, 2026-10-22).
@@ -489,4 +501,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.55.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-07
+**Versión**: 1.56.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-09

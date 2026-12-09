@@ -428,6 +428,7 @@ businessRoutes.patch(
       req.body?.status,
       req.body?.notify,
       req.body?.onlyIfOpen,
+      req.body?.cancel,
     ),
   ),
 );
