@@ -1,9 +1,10 @@
 name: Pruebas
 
-# Spec 045: en cada PR a dev o a main y en cada subida a dev, el chequeo de tipos y todas las suites
-# (npm test, que crea su propio PostgreSQL desechable en este mismo servidor: scripts/test.ts). Sin
-# secretos ni variables, así que corre igual en los PR de Dependabot. No toca Vercel, Lambda ni la base de
-# producción, y sólo usa datos demo. main exige que «Comprobar» pase (regla de GitHub: ver README).
+# Spec 045: en cada PR a dev o a main y en cada subida a dev, el chequeo de tipos, los límites entre
+# módulos (spec 059) y todas las suites (npm test, que crea su propio PostgreSQL desechable en este mismo
+# servidor: scripts/test.ts). Sin secretos ni variables, así que corre igual en los PR de Dependabot. No
+# toca Vercel, Lambda ni la base de producción, y sólo usa datos demo. main exige que «Comprobar» pase
+# (regla de GitHub: ver README).
 on:
   pull_request:
     branches: [dev, main]
@@ -41,6 +42,11 @@ jobs:
 
       - name: Chequeo de tipos
         run: npm run typecheck
+
+      # Spec 059: que ningún módulo use lo interno de otro (docs/arquitectura.md). Mientras dura la
+      # reorganización sólo informa; después, falla y main no acepta el PR.
+      - name: Límites entre módulos
+        run: npm run check:modules
 
       - name: Pruebas (todas las suites)
         run: npm test
