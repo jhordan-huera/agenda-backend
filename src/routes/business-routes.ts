@@ -5,12 +5,12 @@ import { requireSuperAdminTwoFactor } from "../core/http/session.ts";
 import { businessService, subscriptionService, teamService, userService } from "../services/account-service.ts";
 import { auditLogService, notificationService } from "../services/activity-service.ts";
 import { billingService } from "../services/billing-service.ts";
-import { appointmentSeriesService } from "../services/appointment-series-service.ts";
-import { appointmentsToCloseService } from "../services/appointments-to-close.ts";
+import { appointmentSeriesService } from "../modules/appointments/appointment-series-service.ts";
+import { appointmentsToCloseService } from "../modules/appointments/appointments-to-close.ts";
 import { clinicalAttachmentService } from "../services/clinical-attachment-service.ts";
 import { clinicalService } from "../services/clinical-service.ts";
 import { clinicalTemplateService } from "../services/clinical-template-service.ts";
-import { clientImportService } from "../services/client-import-service.ts";
+import { clientImportService } from "../modules/clients/client-import-service.ts";
 import { requireUser } from "../core/context.ts";
 import { controlReminderService } from "../services/control-reminders.ts";
 import { loyaltyScanService } from "../services/loyalty-scan.ts";
@@ -24,7 +24,7 @@ import {
   scheduleService,
   serviceService,
   setAppointmentArrival,
-} from "../services/business-data-service.ts";
+} from "../modules/appointments/appointment-service.ts";
 import { imageService } from "../services/image-service.ts";
 import { panelNoticeService } from "../services/panel-notices.ts";
 import { paymentService } from "../services/payment-service.ts";

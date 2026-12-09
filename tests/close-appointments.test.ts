@@ -406,7 +406,7 @@ console.log(`  · hoy: ${today} en ${zone} y ${kiriToday} en ${KIRI}`);
 // El mes anterior, en la zona del negocio y a una hora fija (sin depender del día en que corre la prueba): el
 // último día de un mes, a las 19:00 UTC, en Kiritimati ya es el día 1 del siguiente (09:00) y en Guayaquil
 // sigue siendo ese día (14:00).
-const { countToClose } = await import("../src/services/appointments-to-close.ts");
+const { countToClose } = await import("../src/modules/appointments/appointments-to-close.ts");
 const { pool } = await import("../src/core/db/pool.ts");
 const lastDay = sql("select to_char(date_trunc('month', current_date + 400) + interval '1 month - 1 day', 'YYYY-MM-DD')");
 const firstDay = addDaysISO(lastDay, 1);

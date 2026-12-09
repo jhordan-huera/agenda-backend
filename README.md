@@ -385,7 +385,7 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
     cada cita, para la marca «Confirmó el paciente».
   - Límites por conexión: `mi-cita` (60 vistas en 15 min) y `mi-cita-acciones` (20 confirmaciones o
     cancelaciones en 15 min).
-- **Citas que se repiten** (spec 011, migración 038, `src/services/appointment-series-service.ts`).
+- **Citas que se repiten** (spec 011, migración 038, `src/modules/appointments/appointment-series-service.ts`).
   Desde «Nueva cita» del panel se agenda de una vez una serie: cada semana, cada 2 semanas o cada mes
   (el mismo día del mes; si no existe, el último), de 2 a 24 citas contando la primera, desde hoy y
   Pendiente o Confirmada. La reserva online no crea series.
@@ -416,7 +416,7 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
     y una copia por profesional, con «Cancelaciones» y la casilla «Avisar al paciente»; una entrada
     de actividad y un aviso de ntfy.
 - **Importar pacientes desde un Excel o un CSV** (spec 012, migración 039,
-  `src/services/client-import-service.ts`): Clientes → «Importar pacientes», del propietario, los
+  `src/modules/clients/client-import-service.ts`): Clientes → «Importar pacientes», del propietario, los
   administradores y el super admin en modo soporte (permiso `clients.import`; Recepción y el rol
   Profesional reciben 403). El archivo se lee en el navegador y no se sube ni se guarda: la API recibe
   sólo los datos de cada fila.
@@ -494,7 +494,7 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
     - se cambia con `PUT /admin/businesses/:id/multi-client-appointments` (`{ enabled }`);
     - queda en la actividad como `platform.multi_client_appointments_changed`;
     - `PATCH /businesses/:id` lo ignora y el perfil público no lo trae.
-  - **Reglas al guardar** (`src/services/appointment-clients.ts`):
+  - **Reglas al guardar** (`src/modules/appointments/appointment-clients.ts`):
     - sin el interruptor sólo se pueden quitar pacientes;
     - cada paciente nuevo tiene que ser del negocio, estar activo y estar en el alcance del
       profesional;
@@ -1043,7 +1043,7 @@ rompe nada. `countToClose` acepta un momento fijo (`at`), sólo para las pruebas
 - **Cada uno lo suyo** (`agendaScope`): el rol Profesional, las de su agenda (sin agenda asignada, 403);
   el propietario, los administradores, Recepción y el super admin en modo soporte, las de todo el
   negocio (también las de una agenda sin usuario).
-- **La lista** (`GET …/appointments/to-close`, `src/services/appointments-to-close.ts`): de la más vieja
+- **La lista** (`GET …/appointments/to-close`, `src/modules/appointments/appointments-to-close.ts`): de la más vieja
   a la más nueva (fecha, hora e id), en tandas de 50 con cursor, con los pacientes (el principal
   primero), el servicio, el profesional y si es de un día anterior (`overdue`). Trae también las cifras
   de toda la lista. Usa el índice `(business_id, date)` y compara el fin de la cita como instante en la

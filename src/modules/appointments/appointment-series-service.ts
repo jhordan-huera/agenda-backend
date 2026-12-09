@@ -1,7 +1,7 @@
-import { appointmentColumns, blockedTimeColumns } from "../core/db/columns.ts";
-import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
-import { AppError } from "../core/http/errors.ts";
-import { cancelReasonLabel, PANEL_PENDING_MESSAGE } from "../shared/lib/constants/appointment-status.ts";
+import { appointmentColumns, blockedTimeColumns } from "../../core/db/columns.ts";
+import { many, one, pool, transaction, type Db } from "../../core/db/pool.ts";
+import { AppError } from "../../core/http/errors.ts";
+import { cancelReasonLabel, PANEL_PENDING_MESSAGE } from "../../shared/lib/constants/appointment-status.ts";
 import {
   applyPlanLimit,
   classifySeriesDate,
@@ -13,17 +13,17 @@ import {
   seriesRowCreates,
   type SeriesContext,
   type SeriesPlanRow,
-} from "../shared/lib/appointment-series.ts";
-import { getSlotStep } from "../shared/lib/availability.ts";
-import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
-import { formatNumericDate, joinNames, plural } from "../shared/lib/format.ts";
-import { addMinutesToTime, addMonthsISO, getZonedNow, timeToMinutes } from "../shared/lib/time.ts";
+} from "../../shared/lib/appointment-series.ts";
+import { getSlotStep } from "../../shared/lib/availability.ts";
+import { DEFAULT_TIMEZONE } from "../../shared/lib/constants/app.ts";
+import { formatNumericDate, joinNames, plural } from "../../shared/lib/format.ts";
+import { addMinutesToTime, addMonthsISO, getZonedNow, timeToMinutes } from "../../shared/lib/time.ts";
 import {
   appointmentSeriesPreviewSchema,
   appointmentSeriesSchema,
   cancelFollowingSchema,
   type AppointmentSeriesPreviewInput,
-} from "../shared/lib/validations/appointment.ts";
+} from "../../shared/lib/validations/appointment.ts";
 import type {
   Appointment,
   AppointmentSeriesCreated,
@@ -36,12 +36,12 @@ import type {
   SeriesDateStatus,
   SeriesPlanRemaining,
   TimeString,
-} from "../shared/types/index.ts";
+} from "../../shared/types/index.ts";
 import { resolveExtraClients, saveExtraClients } from "./appointment-clients.ts";
-import { appointmentClientIds, clientNamesOf } from "../core/people.ts";
-import { agendaScope, assertAppointmentInScope, assertClientInScope } from "../core/agenda-scope.ts";
-import { logAudit } from "../core/audit.ts";
-import { WITHOUT_NOTICE } from "./booking-alerts.ts";
+import { appointmentClientIds, clientNamesOf } from "../../core/people.ts";
+import { agendaScope, assertAppointmentInScope, assertClientInScope } from "../../core/agenda-scope.ts";
+import { logAudit } from "../../core/audit.ts";
+import { WITHOUT_NOTICE } from "../../services/booking-alerts.ts";
 import {
   assertOffersService,
   buildAppointmentFields,
@@ -50,13 +50,13 @@ import {
   listSchedules,
   resolveAppointmentProfessional,
   saveAppointment,
-} from "./business-data-service.ts";
-import { syncCalendarInvites } from "./calendar-invites.ts";
-import { findOwned } from "../core/db/find-owned.ts";
-import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
-import { notifySeriesCancelled, notifySeriesCreated } from "./notifications.ts";
-import { planOf } from "../core/plan-limits.ts";
-import { notifyNewSeries } from "./push-notices.ts";
+} from "./appointment-service.ts";
+import { syncCalendarInvites } from "../../services/calendar-invites.ts";
+import { findOwned } from "../../core/db/find-owned.ts";
+import { authorize, parseInput, type Actor, type RequestContext } from "../../core/context.ts";
+import { notifySeriesCancelled, notifySeriesCreated } from "../../services/notifications.ts";
+import { planOf } from "../../core/plan-limits.ts";
+import { notifyNewSeries } from "../../services/push-notices.ts";
 
 /**
  * Citas que se repiten (spec 011): desde «Nueva cita» del panel se agenda de una vez una serie («cada

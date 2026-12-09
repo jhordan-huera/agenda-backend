@@ -27,7 +27,7 @@ import type {
 } from "../shared/types/index.ts";
 import { agendaScope } from "../core/agenda-scope.ts";
 import { logAudit } from "../core/audit.ts";
-import { PATIENT_LINK_ACTOR } from "./business-data-service.ts";
+import { PATIENT_LINK_ACTOR } from "../modules/appointments/appointment-service.ts";
 import { authorize, lockBusiness, parseInput, type RequestContext } from "../core/context.ts";
 import { queueEmail, waitlistUrl } from "./notifications.ts";
 import { addAppointmentNotice } from "./panel-notices.ts";

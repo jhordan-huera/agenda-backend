@@ -7,7 +7,7 @@ import { patientCancelSchema } from "../shared/lib/validations/appointment.ts";
 import type { Appointment, Business, PublicAppointment, PublicAppointmentResult } from "../shared/types/index.ts";
 import { describeAppointment, logAudit } from "../core/audit.ts";
 import { parseInput } from "../core/context.ts";
-import { PATIENT_LINK_ACTOR, cancelFromPatientLink } from "./business-data-service.ts";
+import { PATIENT_LINK_ACTOR, cancelFromPatientLink } from "../modules/appointments/appointment-service.ts";
 import { notifyPatientConfirmed } from "./push-notices.ts";
 import { minutesUntilStart } from "./reminder-rules.ts";
 
