@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/058-motivo-cancelacion` (rama de trabajo: `dev`) · **Creada**: 2026-12-08
 
-**Estado**: Implementada (2026-12-09)
+**Estado**: Publicada (2026-12-09, PR back #92 y front #77)
 
 **Repos**:
 - **agenda-backend:**
