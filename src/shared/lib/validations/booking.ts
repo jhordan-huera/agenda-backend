@@ -38,6 +38,11 @@ export const publicBookingSchema = z
     isVirtual: z.boolean().default(false),
     /** Con quién se atiende; null: el primer profesional libre a esa hora. */
     professionalId: z.string().nullable().default(null),
+    /**
+     * La casilla «Recordarme la cita por WhatsApp» (spec 060), sin marcar de fábrica. Vale para quien reserva y
+     * sólo si su ficha tiene el teléfono que escribió (ver acceptFromBooking en el backend).
+     */
+    whatsappReminders: z.boolean().default(false),
   })
   .refine((data) => !data.homeVisit || (data.homeVisit.lat !== null && data.homeVisit.lng !== null), {
     path: ["homeVisit", "lat"],

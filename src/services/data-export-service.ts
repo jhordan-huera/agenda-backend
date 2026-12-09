@@ -222,7 +222,8 @@ export const dataExportService = {
     const rows = await many<DataExportClient>(
       pool,
       `select c.id, c.name, c.document_id as "documentId", c.email, c.phone, c.address, c.notes, c.is_active as "isActive",
-              c.claimed_client_id is not null as "pendingVerification", c.created_at as "createdAt"
+              c.claimed_client_id is not null as "pendingVerification", c.whatsapp_reminders as "whatsappReminders",
+              c.created_at as "createdAt"
          from clients c
         where ${scope.where} and ($${scope.values.length + 1}::uuid is null or c.id > $${scope.values.length + 1}::uuid)
         order by c.id

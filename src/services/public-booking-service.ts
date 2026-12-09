@@ -4,6 +4,7 @@ import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
 import { AppError } from "../core/http/errors.ts";
 import { isSlotAvailable, offersService, scopeToProfessional } from "../shared/lib/availability.ts";
 import { DEFAULT_MAX_CLIENT_BOOKINGS_PER_DAY, getTimezoneInfo } from "../shared/lib/constants/business.ts";
+import { comparablePhone } from "../core/people.ts";
 import { isPriceVisible } from "../shared/lib/format.ts";
 import { addMinutesToTime, getZonedNow } from "../shared/lib/time.ts";
 import { clientLookupSchema, publicBookingSchema, type BookingPerson } from "../shared/lib/validations/booking.ts";
@@ -25,6 +26,7 @@ import type {
   Service,
 } from "../shared/types/index.ts";
 import { saveExtraClients } from "../modules/appointments/index.ts";
+import { acceptFromBooking, bookingWhatsApp } from "../modules/whatsapp/index.ts";
 import { describeAppointment, logAudit } from "../core/audit.ts";
 import { withLegacyBankAccount } from "./bank-accounts.ts";
 import { syncCalendarInvites } from "./calendar-invites.ts";
@@ -160,22 +162,6 @@ async function assertClientDailyLimit(
 /** "María  López" y "maria lopez" son el mismo nombre: sin tildes, mayúsculas ni espacios de más. */
 export function normalizePersonName(name: string): string {
   return name.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
-}
-
-/**
- * Teléfono comparable: el número internacional sólo con dígitos. "+593 99 123 4567", "099 123 4567"
- * y "+593 099…" son el mismo número en un negocio de Ecuador (los que no traen prefijo toman el de su país).
- */
-export function comparablePhone(phone: string, timezone: string): string {
-  const trimmed = phone.trim();
-  let digits = trimmed.replace(/\D/g, "");
-  const code = getTimezoneInfo(timezone).callingCode;
-  if (!trimmed.startsWith("+")) {
-    if (digits.startsWith("00")) digits = digits.slice(2);
-    else if (!digits.startsWith(code)) digits = code + digits.replace(/^0+/, "");
-  }
-  // El 0 de la marcación nacional sobra después del prefijo del país.
-  return digits.startsWith(code) ? code + digits.slice(code.length).replace(/^0+/, "") : digits;
 }
 
 /**
@@ -424,6 +410,7 @@ function toPublicBusiness({
   clientRequiredFields: _required,
   multiClientAppointments: _multiClient,
   paymentReminders: _paymentReminders,
+  whatsappReminders: _whatsappReminders,
   createdAt: _created,
   ...business
 }: Business): PublicBusiness {
@@ -514,6 +501,8 @@ export const publicBookingService = {
         .map(toPublicBlockedTime),
       busySlots: (await busySlots(pool, business.id, today)).filter((slot) => active.has(slot.professionalId)),
       captchaSiteKey: config.turnstile?.siteKey ?? null,
+      // La casilla «Recordarme la cita por WhatsApp» (spec 060): el número desde el que llegan, o null.
+      whatsapp: await bookingWhatsApp(pool, business),
     };
   },
 
@@ -667,6 +656,9 @@ export const publicBookingService = {
         entityId: appointment.id,
         summary: `Nueva reserva online de ${await describeAppointment(db, appointment)}`,
       });
+      // La casilla «Recordarme la cita por WhatsApp» (spec 060): sólo para la ficha de quien reserva, y sólo si
+      // tiene el teléfono que escribió (ver acceptFromBooking).
+      if (data.whatsappReminders) await acceptFromBooking(db, business, client, data.phone);
       // Lista de espera (spec 047): quien reserva en el negocio sale de sus esperas abiertas (las de ese email),
       // también si llegó desde «Reservar esta hora».
       await db.query(

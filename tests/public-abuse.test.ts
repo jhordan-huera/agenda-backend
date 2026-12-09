@@ -437,6 +437,16 @@ try {
       body: JSON.stringify({ email: "jhordan@demo.com", password: "demo1234", remember: true }),
     });
     ok(login.status === 403, "ni el inicio de sesión directo", login.status);
+    // La entrada de los mensajes de WhatsApp (spec 060): la llama Evolution, sin la firma; la protege su propia clave.
+    const webhook = (secret?: string) =>
+      fetch(`${lambda.base}/whatsapp/webhook`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(secret ? { "x-webhook-secret": secret } : {}) },
+        body: JSON.stringify({ event: "connection.update" }),
+      }).then((res) => res.status);
+    ok((await webhook()) === 401, "la entrada de WhatsApp pasa la puerta, pero sin su clave → 401");
+    ok((await webhook(process.env.WHATSAPP_WEBHOOK_SECRET)) === 200, "con su clave, sí (sin la firma del proxy)");
+    ok((await raw("/whatsapp/webhook")) === 403, "y sólo el POST: lo demás de ese camino sigue cerrado");
     const open = await startApi({ ...cloud, PROXY_SECRET: "" });
     ok(!(await fetch(`${open.base}/health`).then(() => true, () => false)), "sin PROXY_SECRET ya no arranca (spec 009)…");
     ok(/Configuración insegura para la nube: falta PROXY_SECRET/.test(open.output()), "…y el registro dice qué falta", open.output().slice(0, 400));
