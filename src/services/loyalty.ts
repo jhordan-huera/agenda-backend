@@ -28,7 +28,7 @@ import type {
   LoyaltySummary,
 } from "../shared/types/index.ts";
 import { agendaScope, assertClientInScope } from "../core/agenda-scope.ts";
-import { appointmentClientIds } from "./appointment-clients.ts";
+import { appointmentClientIds } from "../core/people.ts";
 import { logAudit } from "../core/audit.ts";
 import { authorize, parseInput, type Actor, type RequestContext } from "../core/context.ts";
 

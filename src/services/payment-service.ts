@@ -26,7 +26,7 @@ import { authorize, parseInput, type RequestContext } from "../core/context.ts";
 import { receiptStorage, type FileStorage } from "../core/file-storage.ts";
 import { matchesDeclaredType, SIGNATURE_BYTES } from "../core/file-signature.ts";
 import { notifyReceiptReceived } from "./notifications.ts";
-import { greetingName } from "./public-booking-service.ts";
+import { greetingName } from "../core/people.ts";
 import { notifyReceipt } from "./push-notices.ts";
 import { minutesUntilStart } from "./reminder-rules.ts";
 

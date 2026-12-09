@@ -460,12 +460,6 @@ function toPublicBlockedTime({ reason: _reason, createdAt: _created, ...block }:
   return block;
 }
 
-/** "María López Vera" → "María L." (para saludar sin exponer el nombre completo). */
-export function greetingName(name: string): string {
-  const [first = "", second = ""] = name.trim().split(/\s+/);
-  return second ? `${first} ${second[0].toUpperCase()}.` : first;
-}
-
 /** Al cliente final no se le habla de "planes": se le pide contactar al negocio. */
 async function withPublicLimitMessage(check: () => Promise<void>) {
   try {
