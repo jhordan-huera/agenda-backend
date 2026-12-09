@@ -84,7 +84,8 @@ export const QUERY_TEXT_MAX = 160;
  * - database_stats: DATABASE_STATS_KEEP_DAYS = 400 (esta foto diaria);
  * - calendar_invites: se borran en cascada con su cita o su agenda (migración 048);
  * - waitlist_entries: WAITLIST_KEEP_CLOSED_DAYS = 30 después de cerrarse; waitlist_freed_slots: 2 días después de
- *   procesarse (queueWaitlistOffers, spec 047).
+ *   procesarse (queueWaitlistOffers, spec 047);
+ * - whatsapp_messages: WHATSAPP_KEEP_DAYS = 180 los que ya no están en cola (purgeOldMessages, spec 060).
  * Las que no están aquí salen con su nombre técnico y sin regla.
  */
 export const TABLE_INFO: Record<string, { label: string; retention: string }> = {
@@ -130,6 +131,7 @@ export const TABLE_INFO: Record<string, { label: string; retention: string }> = 
   waitlist_entries: { label: "Lista de espera", retention: "30 días después de salir de la lista" },
   surveys: { label: "Encuestas después de la cita", retention: "Nunca (se borran con el paciente)" },
   control_reminders: { label: "Recordatorios de control enviados o quitados", retention: "Nunca (se borran con el paciente)" },
+  whatsapp_messages: { label: "Recordatorios por WhatsApp (cola e historial)", retention: "180 días" },
   loyalty_programs: { label: "Tarjetas de fidelización de los negocios", retention: "Nunca (una por negocio)" },
   loyalty_benefits: { label: "Beneficios de las tarjetas de fidelización", retention: "Nunca (los ganados se archivan)" },
   loyalty_cards: { label: "Tarjetas de fidelización de los pacientes", retention: "Nunca (se borran con el paciente)" },

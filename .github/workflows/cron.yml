@@ -73,6 +73,14 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: ${{ vars.VAPID_SUBJECT }}
+          # Recordatorios por WhatsApp (spec 060): el servidor de Evolution API, el token de su instancia y su nombre
+          # (infra/whatsapp/GUIA.md). Sin ellos no sale ningún WhatsApp. Los topes son opcionales: vacíos, 12 por
+          # pasada y 150 al día.
+          EVOLUTION_API_URL: ${{ secrets.EVOLUTION_API_URL }}
+          EVOLUTION_API_KEY: ${{ secrets.EVOLUTION_API_KEY }}
+          EVOLUTION_INSTANCE: ${{ secrets.EVOLUTION_INSTANCE }}
+          WHATSAPP_PER_RUN: ${{ vars.WHATSAPP_PER_RUN }}
+          WHATSAPP_DAILY_LIMIT: ${{ vars.WHATSAPP_DAILY_LIMIT }}
           # Sólo en "Run workflow" con la casilla marcada; en las pasadas programadas va vacía.
           MONTHLY_REPORT_NOW: ${{ inputs.informe_mensual_ahora }}
         run: node scripts/cron.ts

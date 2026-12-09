@@ -93,6 +93,19 @@ const envSchema = z.object({
   // El contacto que piden los servicios de avisos (mailto: o https:). Por defecto, APP_URL si es
   // https y, si no, el email de GMAIL_USER.
   VAPID_SUBJECT: z.string().trim().optional(),
+  // Recordatorios por WhatsApp (spec 060): el servidor de Evolution API, el token de su instancia y su nombre. Sin
+  // los tres, no sale ningún WhatsApp (el panel dice «Sin configurar»). Ver infra/whatsapp/GUIA.md.
+  EVOLUTION_API_URL: z.url().optional(),
+  EVOLUTION_API_KEY: z.string().trim().min(16, "EVOLUTION_API_KEY debe tener al menos 16 caracteres").optional(),
+  EVOLUTION_INSTANCE: z.string().trim().regex(/^[\w.-]{1,64}$/, "EVOLUTION_INSTANCE: letras, números, . _ o -").optional(),
+  // La clave de los mensajes que llegan al número (la cabecera x-webhook-secret). Sólo en la API (Lambda).
+  WHATSAPP_WEBHOOK_SECRET: z.string().trim().min(32, "WHATSAPP_WEBHOOK_SECRET debe tener al menos 32 caracteres").optional(),
+  // Topes para no parecer envíos masivos: por pasada del cron y por día (de Ecuador), para toda la plataforma.
+  WHATSAPP_PER_RUN: z.coerce.number().int().min(1).max(30).default(12),
+  WHATSAPP_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(150),
+  // Fuera de producción, todos los WhatsApp van a este teléfono (como EMAIL_REDIRECT_TO). Sin él no sale ninguno,
+  // salvo a un servidor de este equipo (el Evolution falso de las pruebas).
+  WHATSAPP_REDIRECT_TO: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, "WHATSAPP_REDIRECT_TO: un teléfono").optional(),
 })
   // Las reservas, de menor a mayor y por debajo del cupo: el equipo puede más que el paciente, y el
   // paciente más que el negocio (ver EMAIL_PRIORITY en src/services/email-limits.ts).
@@ -137,6 +150,39 @@ const hosted = onVercel || onLambda;
  * real, pero las tareas de fondo (cola de emails, recordatorios) siguen a cargo del cron de GitHub.
  */
 const productionDbFromHere = !hosted && !isLocalDatabaseUrl(env.DATABASE_URL);
+
+/** El servidor de WhatsApp (spec 060), o null si faltan sus datos. */
+export interface WhatsAppTarget {
+  /** Sin la barra final. */
+  url: string;
+  /** El token de la instancia (cabecera apikey). */
+  apiKey: string;
+  instance: string;
+  /**
+   * Fuera de producción, el teléfono al que van todos (sólo dígitos); null: a cada paciente (producción, la base de
+   * producción desde este equipo o un servidor de este equipo, como el falso de las pruebas).
+   */
+  redirectTo: string | null;
+  perRun: number;
+  dailyLimit: number;
+}
+
+function whatsappTarget(): WhatsAppTarget | null {
+  if (!env.EVOLUTION_API_URL || !env.EVOLUTION_API_KEY || !env.EVOLUTION_INSTANCE) return null;
+  const url = env.EVOLUTION_API_URL.replace(/\/+$/, "");
+  const real = isProduction || productionDbFromHere || isLocalDatabaseUrl(url);
+  const redirectTo = real ? null : (env.WHATSAPP_REDIRECT_TO?.replace(/\D/g, "") ?? null);
+  // Con datos de prueba y un servidor real, sin teléfono de prueba no se envía nada.
+  if (!real && !redirectTo) return null;
+  return {
+    url,
+    apiKey: env.EVOLUTION_API_KEY,
+    instance: env.EVOLUTION_INSTANCE,
+    redirectTo,
+    perRun: env.WHATSAPP_PER_RUN,
+    dailyLimit: env.WHATSAPP_DAILY_LIMIT,
+  };
+}
 
 /** Dónde envía la API sus avisos de errores (spec 044). */
 export interface SentryTarget {
@@ -316,6 +362,12 @@ export const config = {
   sentry: sentryTarget(env.SENTRY_DSN),
   /** El commit publicado (VERCEL_GIT_COMMIT_SHA o release.txt en Lambda); null en local. */
   release: releaseVersion(),
+  /** Recordatorios por WhatsApp (spec 060). null: sin configurar (no sale ningún WhatsApp). */
+  whatsapp: whatsappTarget(),
+  /** La clave de los mensajes que llegan al número; null: la entrada responde 401 a todo. */
+  whatsappWebhookSecret: env.WHATSAPP_WEBHOOK_SECRET ?? null,
+  /** El tope diario de WhatsApp, también sin el servidor configurado (lo muestra el panel del super admin). */
+  whatsappDailyLimit: env.WHATSAPP_DAILY_LIMIT,
   /** Avisos por ntfy desde la API (null: sólo en el registro). */
   ntfy: env.NTFY_TOPIC ? { topic: env.NTFY_TOPIC, server: env.NTFY_SERVER.replace(/\/+$/, "") } : null,
   /**

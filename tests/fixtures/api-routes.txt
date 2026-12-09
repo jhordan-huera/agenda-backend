@@ -32,6 +32,7 @@ GET /api/admin/platform-admins
 GET /api/admin/referral-rewards
 GET /api/admin/stats
 GET /api/admin/users
+GET /api/admin/whatsapp
 GET /api/auth/session
 GET /api/auth/two-factor
 GET /api/businesses/:businessId
@@ -79,6 +80,8 @@ GET /api/businesses/:businessId/subscription/usage
 GET /api/businesses/:businessId/surveys
 GET /api/businesses/:businessId/team
 GET /api/businesses/:businessId/waitlist
+GET /api/businesses/:businessId/whatsapp
+GET /api/businesses/:businessId/whatsapp/messages
 GET /api/businesses/slug-availability
 GET /api/files/:token
 GET /api/files/public/:bucket/*path
@@ -194,6 +197,7 @@ POST /api/public/surveys/:token/opt-out
 POST /api/public/waitlist/:token/leave
 POST /api/push/device/off
 POST /api/push/device/test
+POST /api/whatsapp/webhook
 PUT /api/admin/billing-accounts
 PUT /api/admin/businesses/:businessId/billing
 PUT /api/admin/businesses/:businessId/client-required-fields
@@ -203,6 +207,7 @@ PUT /api/admin/businesses/:businessId/multi-client-appointments
 PUT /api/admin/businesses/:businessId/payment-reminders
 PUT /api/admin/businesses/:businessId/plan
 PUT /api/admin/businesses/:businessId/referred-by
+PUT /api/admin/businesses/:businessId/whatsapp-reminders
 PUT /api/admin/categories/:categoryId
 PUT /api/admin/panel-colors
 PUT /api/admin/plan-prices
@@ -212,6 +217,7 @@ PUT /api/auth/theme-mode
 PUT /api/businesses/:businessId/appointments/:appointmentId
 PUT /api/businesses/:businessId/clients/:clientId
 PUT /api/businesses/:businessId/clients/:clientId/clinical-record/profile
+PUT /api/businesses/:businessId/clients/:clientId/whatsapp-reminders
 PUT /api/businesses/:businessId/clinical-default-template
 PUT /api/businesses/:businessId/clinical-templates/:templateId
 PUT /api/businesses/:businessId/loyalty

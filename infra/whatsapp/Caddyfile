@@ -1,0 +1,4 @@
+# HTTPS para Evolution (spec 060): Caddy saca y renueva el certificado solo. WHATSAPP_DOMAIN sale del .env.
+{$WHATSAPP_DOMAIN} {
+	reverse_proxy evolution:8080
+}

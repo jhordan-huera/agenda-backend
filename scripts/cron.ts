@@ -386,6 +386,61 @@ export function buildRemindersNotice(report: ScheduledTasksReport): Notice | nul
 }
 
 /**
+ * Recordatorios por WhatsApp (spec 060): un aviso cuando el número se desconecta (o el servidor no responde), otro
+ * cuando vuelve, y uno al día si se llegó al tope diario con recordatorios en cola. Sólo cifras: ni teléfonos ni
+ * nombres (RF-021). Mientras tanto, los emails salen igual.
+ */
+export function buildWhatsAppNotices(report: ScheduledTasksReport): Notice[] {
+  const whatsapp = report.whatsapp;
+  if (!whatsapp) return [];
+  const notices: Notice[] = [];
+  if (whatsapp.changedTo === "disconnected") {
+    notices.push({
+      title: "Agenda360: WhatsApp desconectado",
+      message:
+        "El número de los recordatorios no está conectado o el servidor de WhatsApp no responde. Los recordatorios " +
+        `salen sólo por email hasta que vuelva (en cola: ${whatsapp.pending}). ` +
+        "Revisa el servidor y, si hace falta, vuelve a escanear el QR (infra/whatsapp/GUIA.md).",
+      priority: 4,
+      tags: ["warning"],
+      click: "/admin/settings",
+    });
+  } else if (whatsapp.changedTo === "connected") {
+    notices.push({
+      title: whatsapp.previous === "disconnected" ? "Agenda360: WhatsApp conectado otra vez" : "Agenda360: WhatsApp conectado",
+      message: `El número de los recordatorios está conectado (en cola: ${whatsapp.pending}).`,
+      priority: 3,
+      tags: ["white_check_mark"],
+      click: "/admin/settings",
+    });
+  }
+  if (whatsapp.limitReached) {
+    notices.push({
+      title: "Agenda360: se llegó al tope diario de WhatsApp",
+      message:
+        `Hoy salieron ${plural(whatsapp.sentToday, "recordatorio", "recordatorios")} por WhatsApp, el tope del día. ` +
+        `Los que quedan en cola (${whatsapp.pending}) salen mañana si siguen en plazo; los emails salen igual.`,
+      priority: 3,
+      tags: ["hourglass"],
+      click: "/admin/settings",
+    });
+  }
+  return notices;
+}
+
+/** "· WhatsApp: conectado · en cola N · enviados N · sin WhatsApp N · no salieron N · quedan N" (sólo cifras). */
+export function describeWhatsAppLine(report: ScheduledTasksReport): string {
+  const whatsapp = report.whatsapp;
+  if (whatsapp === undefined) return "";
+  if (whatsapp === null) return " · WhatsApp: falló la pasada";
+  const state = { connected: "conectado", disconnected: "desconectado", unconfigured: "sin configurar" }[whatsapp.state];
+  return (
+    ` · WhatsApp: ${state} · en cola ${whatsapp.queued} · enviados ${whatsapp.sent} (hoy ${whatsapp.sentToday}) · ` +
+    `sin WhatsApp ${whatsapp.failed} · no salieron ${whatsapp.skipped} · quedan ${whatsapp.pending} · borrados ${whatsapp.purged}`
+  );
+}
+
+/**
  * "· avisos de la mañana: N · recordatorios: mañana N negocios · noche N negocios" (spec 021). Sólo cifras:
  * el registro es público.
  */
@@ -532,6 +587,7 @@ async function main(): Promise<void> {
         `${describePanelLine(report)}` +
         `${describePushLine(report, config.webPushProblem ? `sin envío: ${config.webPushProblem}` : null)}` +
         `${describeRemindersLine(report)}` +
+        `${describeWhatsAppLine(report)}` +
         `${describeDatabaseLine(report)}` +
         `${describeAnalyticsLine(report)} · ${report.durationMs} ms`,
     );
@@ -542,6 +598,7 @@ async function main(): Promise<void> {
       ...buildAccountNotices(report),
       buildPushNotice(report),
       buildRemindersNotice(report),
+      ...buildWhatsAppNotices(report),
     ].filter((notice) => notice !== null);
     for (const notice of notices) await notify(notice);
     if (notices.length === 0) console.info("Sin correos, errores ni alertas: no se envía aviso.");

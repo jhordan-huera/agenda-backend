@@ -1,3 +1,4 @@
+import { config } from "../core/config.ts";
 import { many, one, pool, transaction, type Db } from "../core/db/pool.ts";
 import { deleteExpiredRateLimits } from "../core/http/rate-limit-store.ts";
 import { accountChangeNotice, findAccountChanges } from "../services/account-alerts.ts";
@@ -50,6 +51,7 @@ import { cleanupPanelNotices } from "../services/panel-notices.ts";
 import { runPushJobs, type PushReport } from "../services/push-notices.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import type { EmailType } from "../shared/types/index.ts";
+import { purgeOldMessages, queueWhatsAppReminders, runWhatsAppPass, type WhatsAppPassReport } from "../modules/whatsapp/index.ts";
 
 /** Emails puestos en cola y negocios en los que falló el trabajo (se siguió con los demás). */
 export interface QueuedReminders {
@@ -104,6 +106,25 @@ export async function queueAllReminders(): Promise<QueuedReminders> {
     (db, id) => runDailyAgendaJob(db, id),
   );
   return { queued: reminders.queued + agendas.queued, failures: reminders.failures + agendas.failures };
+}
+
+/**
+ * Los recordatorios por WhatsApp (spec 060): con el servidor configurado, los negocios activos que habilitó el super
+ * admin y tienen los recordatorios encendidos, cada uno en su transacción. Se envían después de los emails
+ * (runWhatsAppPass). Devuelve cuántos quedaron en cola y en cuántos negocios falló.
+ */
+export async function queueWhatsAppReminderJobs(now: Date = new Date()): Promise<QueuedReminders> {
+  if (!config.whatsapp) return { queued: 0, failures: 0 };
+  const businesses = await many<{ id: string }>(
+    pool,
+    `select id from businesses
+      where status = 'active' and whatsapp_reminders and (notification_settings ->> 'reminders')::boolean`,
+  );
+  return forEachBusiness(
+    businesses.map(({ id }) => id),
+    "recordatorios por WhatsApp",
+    (db, id) => queueWhatsAppReminders(db, id, now),
+  );
 }
 
 /**
@@ -270,6 +291,12 @@ export interface ScheduledTasksReport {
   surveyRequests?: number;
   /** Recordatorios de control (spec 051) puestos en cola. Sólo la cifra (el registro es público). */
   controlReminders?: number;
+  /**
+   * Recordatorios por WhatsApp (spec 060): los puestos en cola, lo que hizo la pasada (enviados, sin WhatsApp, los que
+   * ya no valían y los que quedan), los borrados por antigüedad y el estado del número (`changedTo` si cambió: el aviso
+   * por ntfy). Sólo cifras: el registro es público. null: la pasada falló (el cron siguió con lo demás).
+   */
+  whatsapp?: (WhatsAppPassReport & { queued: number; purged: number }) | null;
   /** Lo que hizo esta ejecución con la cola de emails. */
   emails: EmailQueueReport;
   /** Emails enviados desde la ejecución anterior: también los que salieron al momento (reservas, avisos). */
@@ -440,6 +467,11 @@ const MAX_EMAIL_BATCHES = 30;
  * limpiar y avisar. Lo que quede sale en la siguiente.
  */
 const EMAIL_BUDGET_MS = 6 * 60_000;
+/**
+ * Hasta cuándo puede enviar WhatsApp cada pasada (desde su inicio): después de los emails, con 15 a 25 s entre
+ * mensajes, y antes de los 10 minutos del job. Lo que quede sale en la siguiente si sigue en plazo.
+ */
+const WHATSAPP_DEADLINE_MS = 8 * 60_000;
 
 /** Días que se guarda el contenido de cada email (para revisarlo en Actividad → Emails). */
 /**
@@ -512,7 +544,15 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
   const surveyRequests = await queueSurveyRequests();
   // El recordatorio de control (spec 051), también antes del envío.
   const controlReminders = await queueControlReminders();
+  // Los recordatorios por WhatsApp (spec 060) también se ponen en cola antes; salen después de los emails.
+  const whatsappQueued = await queueWhatsAppReminderJobs();
   const emails = await processEmailQueue({ maxBatches: MAX_EMAIL_BATCHES, deadline: started + EMAIL_BUDGET_MS });
+  // Espaciados (15 a 25 s), con su tope por pasada y el diario. Si falla, el cron sigue con lo demás.
+  const whatsappPass = await runWhatsAppPass({ deadline: started + WHATSAPP_DEADLINE_MS }).catch((error: unknown) => {
+    console.error(`[whatsapp] Falló la pasada de WhatsApp (${(error as { code?: string })?.code ?? "error"}).`);
+    return null;
+  });
+  const whatsappPurged = await purgeOldMessages().catch(() => 0);
   await deleteExpiredSessions();
   await deleteExpiredPatientSessions();
   await deleteStalePendingAttachments();
@@ -596,12 +636,13 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
     reminders: reminders.queued,
     reminderFailures:
       reminders.failures + calendarInvites.failures + billing.failures + paymentReminders.failures + monthlyReports.failures + waitlistOffers.failures + surveyRequests.failures +
-      controlReminders.failures,
+      controlReminders.failures + whatsappQueued.failures,
     calendarInvites: calendarInvites.queued,
     paymentReminders: paymentReminders.queued,
     waitlistOffers: waitlistOffers.queued,
     surveyRequests: surveyRequests.queued,
     controlReminders: controlReminders.queued,
+    whatsapp: whatsappPass && { ...whatsappPass, queued: whatsappQueued.queued, purged: whatsappPurged },
     monthlyReports: monthlyReports.queued,
     emails,
     sentSinceLastRun: totals?.sent ?? 0,

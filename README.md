@@ -697,7 +697,9 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
   después. El secreto fijo en una cabecera que se usaba antes (`x-agendo-proxy-secret`) ya no vale
   (fase 2 de la spec 009).
 - **Function URL de Lambda cerrada:** en Lambda la API responde 403 a todo lo que no traiga la firma
-  del proxy (comparada en tiempo constante), salvo `GET /api/health`: sólo se entra por el frontend.
+  del proxy (comparada en tiempo constante), salvo `GET /api/health`: sólo se entra por el frontend. La
+  excepción es `POST /api/whatsapp/webhook` (spec 060): la llama Evolution, no un navegador, y entra sólo con
+  su propia clave (`x-webhook-secret`, comparada en tiempo constante).
 - **En la nube no arranca desprotegida** (spec 009, `src/core/config.ts`): en Vercel o Lambda, si faltan
   las claves de Turnstile, `PROXY_SECRET` o `TWO_FACTOR_KEY`, si `DATABASE_SSL` no es `true` (con una
   base remota) o si `DATABASE_URL` lleva `sslmode`, el proceso termina con «Configuración insegura
@@ -933,6 +935,39 @@ desde la spec 021, el de la mañana). Los emails no cambian: el aviso se suma.
   pruebas (`tests/helpers/harness.ts`); nunca en la nube ni con la base de producción.
 - **iPhone:** sólo con la app instalada en la pantalla de inicio e iOS 16.4 o más reciente (regla de
   Apple); la tarjeta de Configuración lo explica.
+
+## Recordatorios por WhatsApp (spec 060)
+
+Los recordatorios de cita salen también por WhatsApp, desde un número aparte de Agenda360, en los negocios que
+habilita el super admin y sólo a los pacientes que lo aceptan (la casilla de la reserva online o la marca del
+equipo en la ficha). El email sale igual. El código está en `src/modules/whatsapp` (ver `docs/arquitectura.md`).
+
+- **El servidor:** Evolution API 2.3.8 en una máquina gratis de Oracle Cloud, con Docker (`infra/whatsapp/`). Los
+  pasos para ponerlo en marcha, vincular el número y probarlo están en
+  [`infra/whatsapp/GUIA.md`](infra/whatsapp/GUIA.md).
+- **El envío:** lo hace el cron de GitHub después de los emails. Pone en cola con las reglas de tiempo del email
+  (`reminder-rules.ts`), comprueba el número, vuelve a comprobar cada recordatorio antes de enviarlo y espera de
+  15 a 25 s entre uno y otro. Topes: 12 por pasada y 150 al día para toda la plataforma. Si el número se desconecta
+  o se llega al tope del día, avisa por ntfy una vez.
+- **Lo que llega al número:** Evolution llama a `POST /api/whatsapp/webhook`, con la cabecera `x-webhook-secret`.
+  En Lambda es la única ruta, además de `/api/health`, que no pide la firma del proxy. «BAJA» quita el
+  consentimiento en todos los negocios y responde la confirmación. A cualquier otro mensaje le responde una vez al
+  día con el contacto del negocio: el número no lee los mensajes.
+- **Fuera de producción** no escribe a pacientes reales: con datos de prueba y un servidor real, todo va al
+  teléfono de `WHATSAPP_REDIRECT_TO`, y sin él no se envía nada. Las pruebas usan un Evolution falso
+  (`scripts/test.ts`).
+- **Los registros** (`whatsapp_messages`, sin el texto) se borran a los 180 días.
+
+| Variable | Dónde | Valor |
+|---|---|---|
+| `EVOLUTION_API_URL` | Secretos de GitHub y Lambda | `https://wa.<dominio>` |
+| `EVOLUTION_API_KEY` | Secretos de GitHub y Lambda | El token de la instancia (`hash`), nunca la clave global del servidor |
+| `EVOLUTION_INSTANCE` | Secretos de GitHub y Lambda | `agenda360` |
+| `WHATSAPP_WEBHOOK_SECRET` | Lambda | La cabecera del webhook de la instancia (32 caracteres o más) |
+| `WHATSAPP_PER_RUN`, `WHATSAPP_DAILY_LIMIT` | Opcionales: `vars` de GitHub (y el del día también en Lambda, para el panel) | 12 y 150 por defecto |
+| `WHATSAPP_REDIRECT_TO` | Opcional, sólo en `.env` local | El teléfono de prueba que recibe todo fuera de producción |
+
+Sin las tres primeras, el número figura «Sin configurar», la reserva no muestra la casilla y no sale nada.
 
 ## Centro de avisos del panel
 

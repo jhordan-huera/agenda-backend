@@ -122,7 +122,18 @@ export const clientService = {
       .map(({ visible, ...client }): Client =>
         visible
           ? client
-          : { ...client, documentId: "", email: "", phone: "", address: "", notes: "", restricted: true },
+          : {
+              ...client,
+              documentId: "",
+              email: "",
+              phone: "",
+              address: "",
+              notes: "",
+              whatsappReminders: false,
+              whatsappRemindersAt: null,
+              whatsappRemindersSource: null,
+              restricted: true,
+            },
       )
       .sort(byName);
   },

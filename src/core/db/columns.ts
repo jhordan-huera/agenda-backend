@@ -47,6 +47,7 @@ const businessOwnColumns = columns({
   clientRequiredFields: "client_required_fields",
   multiClientAppointments: "multi_client_appointments",
   loyaltyAllowed: "loyalty_allowed",
+  whatsappReminders: "whatsapp_reminders",
   createdAt: "created_at",
 });
 
@@ -126,6 +127,10 @@ export const clientColumns = columns({
   claimedClientId: "claimed_client_id",
   // El panel, la página de reservas o una importación (spec 012).
   source: "source",
+  // Recordatorios por WhatsApp (spec 060): si acepta, desde cuándo y cómo cambió la última vez.
+  whatsappReminders: "whatsapp_reminders",
+  whatsappRemindersAt: "whatsapp_reminders_at",
+  whatsappRemindersSource: "whatsapp_reminders_source",
 });
 
 export const serviceColumns = columns({

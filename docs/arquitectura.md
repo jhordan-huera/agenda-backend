@@ -33,6 +33,18 @@ Las migraciones siguen en `db/migrations`, fuera de `src`: no son código de un 
 Dentro de `appointments`, el servicio está repartido por tema: `appointment-service.ts` (lo que llaman las rutas),
 `appointment-fields.ts` (cómo se arma y se guarda una cita) y `appointment-status.ts` (los cambios de estado).
 
+### Nuevos
+
+| Módulo | Área | Ofrece (`index.ts`) | Depende de |
+|---|---|---|---|
+| `whatsapp` | Recordatorios por WhatsApp con Evolution API (spec 060): la cola, el envío espaciado, el consentimiento, la baja y la respuesta automática por el webhook, el interruptor del super admin y la lista de mensajes del negocio. | `whatsappRoutes`, `whatsappAdminRoutes`, `whatsappWebhookRoutes`, `queueWhatsAppReminders`, `runWhatsAppPass`, `purgeOldMessages`, `bookingWhatsApp`, `acceptFromBooking` | La base; sin módulo todavía: las reglas de los recordatorios (`reminder-rules`) y el enlace a «Tu cita» (`notifications`). |
+
+`whatsapp` está repartido por tema: `evolution-client.ts` (las llamadas a Evolution), `message-text.ts` (los textos),
+`whatsapp-reminders.ts` (la cola), `whatsapp-sender.ts` (la pasada del cron), `whatsapp-consent.ts` (la marca de la
+ficha y la casilla de la reserva), `whatsapp-inbox.ts` (lo que llega al número), `whatsapp-admin.ts` y
+`whatsapp-messages.ts`. El webhook (`/api/whatsapp/webhook`) se monta en `src/app.ts` antes de la cabecera anti-CSRF y
+de la sesión: Evolution no las manda, y entra sólo con la cabecera `x-webhook-secret`.
+
 ### Pendientes (fase 2)
 
 | Módulo | Área | Archivos de hoy |
