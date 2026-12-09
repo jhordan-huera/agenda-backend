@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Implementada en dev · **Fecha**: 2026-12-09
+**Estado**: Publicada (2026-12-09, PR back #92 y front #77) · **Fecha**: 2026-12-09
 
 **Repos**: los dos · **Migración**: Sí: `063_motivo_cancelacion.sql`
 

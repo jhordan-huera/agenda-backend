@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Fase 1 implementada en dev (falta la aprobación del dueño del producto); fases 2 y 3 sin empezar ·
+**Estado**: Fase 1 publicada (2026-12-09, PR back #92); fases 2 y 3 sin empezar ·
 **Fecha**: 2026-12-09
 
 **Repos**: agenda-backend (y la constitución en agenda-front) · **Migración**: No
