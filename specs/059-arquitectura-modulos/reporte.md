@@ -107,7 +107,7 @@ la constitución: no hizo falta compilarlo de nuevo.
 | agenda-backend | cc06044 | T012-T015: los archivos de pacientes y citas a `src/modules` (sólo mover) |
 | agenda-backend | 89eaf70 | T011-T018: los módulos de pacientes, servicios, horarios y citas |
 | agenda-backend | 6728692 | T019-T020: el mapa y la constitución 1.57.0 |
-| agenda-backend | (este) | T025: el reporte de la fase 1 |
+| agenda-backend | c1cea34 | T021-T025: la comprobación y el reporte de la fase 1 |
 | agenda-front | 87d5d91 | La constitución 1.57.0 |
 
 Los commits son locales: no se subió nada.
