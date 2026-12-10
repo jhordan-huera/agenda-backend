@@ -231,6 +231,9 @@ una línea por cita. `/manana` responde con las de mañana.
   - cada aviso dice el negocio;
   - tiene un calendario suscrito por negocio;
   - «Desconectar» en el panel de un negocio no toca el otro.
+- **El mismo chat se conecta a otra ficha del mismo negocio:** la ficha anterior se desconecta sola y queda en la
+  actividad («…ese chat se conectó a la agenda de …»). Un chat recibe los avisos de una sola ficha por negocio
+  (decisión del dueño, 2026-12-10: «está bien que se desconecte la anterior»).
 - **Un profesional sin usuario** (que no entra al panel): el propietario o un administrador le muestra el QR desde
   su ficha para que lo escanee con su celular.
 - **El profesional queda inactivo, se borra o el negocio se suspende:**
