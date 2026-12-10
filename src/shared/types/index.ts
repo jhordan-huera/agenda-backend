@@ -2900,3 +2900,53 @@ export interface WhatsAppMessage {
   /** Por qué no salió; null si salió o sigue en cola. */
   reason: "no_whatsapp" | "expired" | "cancelled" | "rescheduled" | "consent_removed" | "disabled" | null;
 }
+
+/* ------------------------------------- Avisos por Telegram al profesional y su calendario (spec 062) -- */
+
+/** El chat de Telegram unido a la ficha de un profesional en un negocio. */
+export interface TelegramLink {
+  /** El nombre que muestra Telegram, para reconocer la cuenta («Conectado como …»); "" si Telegram no lo dio. */
+  telegramName: string;
+  linkedAt: ISODateTime;
+}
+
+/**
+ * La agenda de un profesional en el calendario del celular: una suscripción con un enlace secreto, que se puede
+ * cambiar. Sólo lleva sus citas no canceladas, con el paciente a medias.
+ */
+export interface CalendarFeed {
+  /** La página que la agrega según el aparato: `<app>/calendario/<token>`. */
+  pageUrl: string;
+  /** `webcal://…/api/calendar/<token>.ics`: el iPhone la abre directo en el Calendario. */
+  webcalUrl: string;
+  /** La última vez que un calendario la leyó (se anota como mucho una vez por hora); null: nunca. */
+  readAt: ISODateTime | null;
+}
+
+/** GET …/professionals/:professionalId/telegram: el propio profesional o quien tenga `professionals.manage`. */
+export interface TelegramStatus {
+  /** false: faltan las claves del bot en la API y no se puede vincular (el calendario funciona igual). */
+  configured: boolean;
+  /** El usuario del bot, sin «@»; null sin configurar. */
+  botUsername: string | null;
+  /** null: sin conectar. */
+  link: TelegramLink | null;
+  /** El enlace se crea la primera vez que se pide el estado. */
+  calendar: CalendarFeed;
+}
+
+/** El código para vincular: de un solo uso y por 15 minutos, dentro del enlace al bot (para el QR y «Abrir Telegram»). */
+export interface TelegramLinkCode {
+  /** `https://t.me/<bot>?start=<código>`. */
+  deepLink: string;
+  expiresAt: ISODateTime;
+}
+
+/** GET /api/public/calendar/:token: lo que necesita la página /calendario/:token, sin sesión. */
+export interface PublicCalendarFeed {
+  /** «Agenda360 · <negocio>». */
+  calendarName: string;
+  webcalUrl: string;
+  /** Agrega la suscripción en Google Calendar (Android y computadora). */
+  googleUrl: string;
+}

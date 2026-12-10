@@ -81,6 +81,14 @@ jobs:
           EVOLUTION_INSTANCE: ${{ secrets.EVOLUTION_INSTANCE }}
           WHATSAPP_PER_RUN: ${{ vars.WHATSAPP_PER_RUN }}
           WHATSAPP_DAILY_LIMIT: ${{ vars.WHATSAPP_DAILY_LIMIT }}
+          # Avisos por Telegram al profesional (spec 062) y su soporte (spec 063): los mismos valores que en Lambda.
+          # Sin los tres primeros no sale nada por Telegram. API_PUBLIC_URL es a dónde manda Telegram los mensajes del
+          # bot (la Function URL): el cron pone ahí el webhook si cambió.
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_BOT_USERNAME: ${{ vars.TELEGRAM_BOT_USERNAME }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          TELEGRAM_SUPPORT_CHAT_ID: ${{ secrets.TELEGRAM_SUPPORT_CHAT_ID }}
+          API_PUBLIC_URL: ${{ secrets.AWS_LAMBDA_URL }}
           # Sólo en "Run workflow" con la casilla marcada; en las pasadas programadas va vacía.
           MONTHLY_REPORT_NOW: ${{ inputs.informe_mensual_ahora }}
         run: node scripts/cron.ts

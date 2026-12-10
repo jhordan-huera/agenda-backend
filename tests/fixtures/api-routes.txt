@@ -71,6 +71,7 @@ GET /api/businesses/:businessId/notifications
 GET /api/businesses/:businessId/payment-receipts/:receiptId/url
 GET /api/businesses/:businessId/pending-payments/summary
 GET /api/businesses/:businessId/professionals
+GET /api/businesses/:businessId/professionals/:professionalId/telegram
 GET /api/businesses/:businessId/referrals
 GET /api/businesses/:businessId/schedules
 GET /api/businesses/:businessId/services
@@ -83,6 +84,7 @@ GET /api/businesses/:businessId/waitlist
 GET /api/businesses/:businessId/whatsapp
 GET /api/businesses/:businessId/whatsapp/messages
 GET /api/businesses/slug-availability
+GET /api/calendar/:token.ics
 GET /api/files/:token
 GET /api/files/public/:bucket/*path
 GET /api/health
@@ -93,6 +95,7 @@ GET /api/patient/me
 GET /api/patient/reset/:token
 GET /api/public/appointments/:token
 GET /api/public/businesses/:slug
+GET /api/public/calendar/:token
 GET /api/public/captcha
 GET /api/public/categories
 GET /api/public/control-reminders/:token
@@ -169,6 +172,9 @@ POST /api/businesses/:businessId/loyalty/rewards/:rewardId/redeem
 POST /api/businesses/:businessId/notices/:noticeId/read
 POST /api/businesses/:businessId/notices/read-all
 POST /api/businesses/:businessId/professionals
+POST /api/businesses/:businessId/professionals/:professionalId/calendar-feed/reset
+POST /api/businesses/:businessId/professionals/:professionalId/telegram/code
+POST /api/businesses/:businessId/professionals/:professionalId/telegram/disconnect
 POST /api/businesses/:businessId/scan
 POST /api/businesses/:businessId/scan/complete
 POST /api/businesses/:businessId/scan/link
@@ -197,6 +203,7 @@ POST /api/public/surveys/:token/opt-out
 POST /api/public/waitlist/:token/leave
 POST /api/push/device/off
 POST /api/push/device/test
+POST /api/telegram/webhook
 POST /api/whatsapp/webhook
 PUT /api/admin/billing-accounts
 PUT /api/admin/businesses/:businessId/billing

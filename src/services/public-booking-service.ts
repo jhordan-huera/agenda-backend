@@ -37,6 +37,7 @@ import { receiptStorage } from "../core/file-storage.ts";
 import { notifyAppointmentChange } from "./notifications.ts";
 import { assertAppointmentLimit, assertClientLimit, planOf } from "../core/plan-limits.ts";
 import { notifyOnlineBooking } from "./push-notices.ts";
+import { queueTelegramNotice } from "../modules/telegram/index.ts";
 import { findProfessional, listProfessionals } from "./professional-service.ts";
 
 /**
@@ -668,6 +669,8 @@ export const publicBookingService = {
       );
       // Aviso en el celular del propietario (spec 013); si falla, la reserva sigue igual.
       await notifyOnlineBooking(db, appointment);
+      // Y por Telegram al profesional de la agenda (spec 062), con «✅ Confirmar» si está pendiente.
+      await queueTelegramNotice(db, { kind: "new_booking", appointmentId: appointment.id, actorUserId: null });
 
       return toConfirmation(appointment, {
         business,

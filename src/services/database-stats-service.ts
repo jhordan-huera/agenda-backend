@@ -86,6 +86,8 @@ export const QUERY_TEXT_MAX = 160;
  * - waitlist_entries: WAITLIST_KEEP_CLOSED_DAYS = 30 después de cerrarse; waitlist_freed_slots: 2 días después de
  *   procesarse (queueWaitlistOffers, spec 047);
  * - whatsapp_messages: WHATSAPP_KEEP_DAYS = 180 los que ya no están en cola (purgeOldMessages, spec 060).
+ * - telegram_messages: TELEGRAM_MESSAGE_DAYS = 30 (purgeOldTelegramMessages); telegram_link_codes: al vencer (15
+ *   minutos); telegram_support_messages: 30 días (spec 062 y 063, runTelegramJobs).
  * Las que no están aquí salen con su nombre técnico y sin regla.
  */
 export const TABLE_INFO: Record<string, { label: string; retention: string }> = {
@@ -132,6 +134,10 @@ export const TABLE_INFO: Record<string, { label: string; retention: string }> = 
   surveys: { label: "Encuestas después de la cita", retention: "Nunca (se borran con el paciente)" },
   control_reminders: { label: "Recordatorios de control enviados o quitados", retention: "Nunca (se borran con el paciente)" },
   whatsapp_messages: { label: "Recordatorios por WhatsApp (cola e historial)", retention: "180 días" },
+  telegram_links: { label: "Profesionales con avisos por Telegram", retention: "Hasta que se desconectan" },
+  telegram_link_codes: { label: "Códigos para conectar Telegram", retention: "Al vencer (15 minutos)" },
+  telegram_messages: { label: "Avisos por Telegram (cola e historial)", retention: "30 días" },
+  telegram_support_messages: { label: "Soporte por Telegram (qué mensaje es de quién)", retention: "30 días" },
   loyalty_programs: { label: "Tarjetas de fidelización de los negocios", retention: "Nunca (una por negocio)" },
   loyalty_benefits: { label: "Beneficios de las tarjetas de fidelización", retention: "Nunca (los ganados se archivan)" },
   loyalty_cards: { label: "Tarjetas de fidelización de los pacientes", retention: "Nunca (se borran con el paciente)" },

@@ -25,6 +25,7 @@
     "sync:shared": "node scripts/sync-shared.ts",
     "analytics:refresh": "node --env-file-if-exists=.env scripts/analytics-refresh.ts",
     "push:keys": "node scripts/push-keys.ts",
+    "telegram:poll": "node --env-file-if-exists=.env scripts/telegram-poll.ts",
     "lambda:package": "node scripts/package-lambda.ts"
   },
   "dependencies": {

@@ -969,6 +969,54 @@ equipo en la ficha). El email sale igual. El código está en `src/modules/whats
 
 Sin las tres primeras, el número figura «Sin configurar», la reserva no muestra la casilla y no sale nada.
 
+## Avisos por Telegram al profesional (spec 062) y soporte (spec 063)
+
+Cada profesional puede recibir los avisos de su agenda en Telegram, por el bot de Agenda360, y tener su agenda en el
+calendario del celular. Lo activa desde su agenda en el panel con un código de un solo uso (el QR o el enlace
+`t.me/<bot>?start=<código>`, 15 minutos); quien gestiona las agendas puede activarlo en las demás. El código está en
+`src/modules/telegram` (ver `docs/arquitectura.md`).
+
+- **Qué le llega:** las citas nuevas (con «Avisarle de cada cita nueva»), movidas, pasadas a otra agenda y
+  canceladas; una serie, como un solo aviso; «El paciente confirmó que asiste»; el comprobante, con la foto o el PDF
+  que subió el paciente; y, con «Enviarle su agenda cada mañana», su agenda del día entre las 6:00 y las 11:00 del
+  negocio, una vez y aunque su ficha no tenga email. Nunca de lo que hizo él mismo ni de una cita que ya empezó. El
+  paciente va a medias («María P.»), sin contacto, notas, precio ni motivo de la cancelación.
+- **«✅ Confirmar»:** en la reserva pendiente y en el aviso del comprobante. Es lo mismo que confirmar en el panel con
+  aviso al paciente (`changeAppointmentStatus`): el email sale igual y la actividad dice «(por Telegram)».
+- **Comandos:** `/hoy`, `/manana`, `/calendario`, `/soporte` y `/stop`. `/stop` o bloquear el bot lo desconecta de
+  todos sus negocios; queda en la actividad, como conectar y desconectar desde el panel.
+- **El envío:** la cola `telegram_messages` guarda el tipo y los ids, no el texto (se arma al enviar). Sale al momento
+  (en Lambda, antes de responder, con 4 s como mucho); el cron reintenta lo que quedó (un 429 espera lo que pide
+  Telegram), descarta lo que ya no sirve y borra a los 30 días. Si Telegram falla, nada del sistema cambia.
+- **Lo que llega al bot:** Telegram llama a `POST /api/telegram/webhook`, con la cabecera
+  `X-Telegram-Bot-Api-Secret-Token`. En Lambda es, con la de WhatsApp, la única ruta además de `/api/health` que no
+  pide la firma del proxy. El cron pone el webhook (en `API_PUBLIC_URL`), los comandos y la descripción del bot, sólo
+  si cambiaron; con otra `TELEGRAM_WEBHOOK_SECRET` cambia la dirección y el cron la vuelve a poner.
+- **El calendario del celular:** cada agenda tiene su suscripción `.ics` (`GET /api/calendar/<enlace>.ics`): las citas
+  no canceladas de 30 días atrás a 90 adelante. La página `/calendario/<enlace>` del front la agrega al iPhone
+  (webcal) o a Google Calendar. Funciona aunque Telegram no esté configurado; «Cambiar el enlace» apaga el anterior.
+- **Soporte (spec 063):** lo que un profesional conectado le escribe al bot (texto, fotos o archivos) llega al grupo de
+  soporte del equipo, debajo de una línea con su nombre y su negocio. Quien responde ahí a ese mensaje le contesta por
+  el bot, firmado «💬 Soporte de Agenda360», y el bot le pone 👍 (o avisa en el grupo por qué no pudo). Agenda360 no
+  guarda los mensajes (los copia Telegram): sólo qué mensaje del grupo es de qué chat, 30 días. Más de 30 mensajes en
+  una hora se frenan. `/soporteaqui` en un grupo responde sólo con su id: el grupo se elige con
+  `TELEGRAM_SUPPORT_CHAT_ID`.
+- **En local:** `npm run telegram:poll` lee los mensajes de un bot de prueba propio sin webhook. Se niega en la nube,
+  con la base de producción o si el bot tiene un webhook puesto. Las pruebas usan un Telegram falso
+  (`scripts/test.ts`).
+
+| Variable | Dónde | Valor |
+|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | Secretos de GitHub y Lambda | El token que da BotFather |
+| `TELEGRAM_BOT_USERNAME` | `vars` de GitHub y Lambda | El usuario del bot, sin @ |
+| `TELEGRAM_WEBHOOK_SECRET` | Secretos de GitHub y Lambda | 32 caracteres al azar o más (letras, números, `_` o `-`) |
+| `TELEGRAM_SUPPORT_CHAT_ID` | Secretos de GitHub y Lambda | El id del grupo de soporte (negativo; lo da `/soporteaqui`) |
+| `API_PUBLIC_URL` | Sólo el cron: `secrets.AWS_LAMBDA_URL` | La Function URL, a donde Telegram manda los mensajes del bot |
+
+Sin las tres primeras no sale nada por Telegram y el panel lo muestra sin configurar; el calendario funciona igual.
+Mal escritas, la API avisa en el registro (sin el valor) y deja Telegram apagado. Sin `TELEGRAM_SUPPORT_CHAT_ID`, el
+bot le responde al profesional que el soporte por Telegram todavía no está disponible.
+
 ## Centro de avisos del panel
 
 Spec 014. El panel del negocio y el de /admin tienen una **campana** con el número de avisos sin

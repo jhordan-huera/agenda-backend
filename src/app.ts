@@ -12,11 +12,13 @@ import {
   adminRoutes,
   authRoutes,
   businessRoutes,
+  calendarFeedRoutes,
   fileRoutes,
   imageRoutes,
   patientRoutes,
   publicRoutes,
   pushRoutes,
+  telegramWebhookRoutes,
   userRoutes,
   whatsappWebhookRoutes,
 } from "./routes.ts";
@@ -24,6 +26,7 @@ import { flushAlerts } from "./core/alerts.ts";
 import { flushErrorReports } from "./core/error-reports.ts";
 import { flushEmailDelivery } from "./services/mailer.ts";
 import { flushPushDelivery } from "./services/push-delivery.ts";
+import { flushTelegramDelivery } from "./modules/telegram/index.ts";
 
 // helmet trae tipos ESM y CommonJS: según cómo los resuelva TypeScript (en local o al compilar
 // en Vercel), `default` es la función o el módulo entero. Se toma la función en ambos casos.
@@ -48,15 +51,16 @@ app.disable("x-powered-by");
  * la web (ni sus cabeceras de seguridad) llamando a la API directamente. Quedan abiertos
  * /api/health (comprobación tras publicar), la raíz (comprobación de arranque del adaptador) y la entrada de los
  * mensajes de WhatsApp (spec 060): la llama Evolution, no el navegador, y entra sólo con su propia clave
- * (`x-webhook-secret`, ver src/modules/whatsapp/routes.ts).
+ * (`x-webhook-secret`, ver src/modules/whatsapp/routes.ts). Y la del bot de Telegram (spec 062), con su cabecera
+ * (`x-telegram-bot-api-secret-token`, ver src/modules/telegram/routes.ts).
  */
 const PROXY_FREE_PATHS = new Set(["/", "/api/health"]);
-const WHATSAPP_WEBHOOK_PATH = "/api/whatsapp/webhook";
+const WEBHOOK_PATHS = new Set(["/api/whatsapp/webhook", "/api/telegram/webhook"]);
 if (config.onLambda) {
   if (config.proxySecret) {
     app.use((req, res, next) => {
       const open =
-        (req.method === "GET" && PROXY_FREE_PATHS.has(req.path)) || (req.method === "POST" && req.path === WHATSAPP_WEBHOOK_PATH);
+        (req.method === "GET" && PROXY_FREE_PATHS.has(req.path)) || (req.method === "POST" && WEBHOOK_PATHS.has(req.path));
       if (open || fromFrontendProxy(req)) {
         return next();
       }
@@ -92,12 +96,14 @@ app.use((req, res, next) => {
 });
 app.use(cookieParser());
 // En AWS Lambda la ejecución se congela al responder: los emails que la petición puso en cola (y
-// los avisos por ntfy y en el celular) se envían antes de que salga la respuesta (ver flushEmailDelivery).
+// los avisos por ntfy, en el celular y por Telegram) se envían antes de que salga la respuesta (ver flushEmailDelivery).
 if (config.onLambda) {
   app.use((_req, res, next) => {
     const end = res.end.bind(res) as (...args: unknown[]) => Response;
     res.end = ((...args: unknown[]) => {
-      void Promise.all([flushEmailDelivery(), flushAlerts(), flushPushDelivery(), flushErrorReports()]).finally(() => end(...args));
+      void Promise.all([flushEmailDelivery(), flushAlerts(), flushPushDelivery(), flushTelegramDelivery(), flushErrorReports()]).finally(() =>
+        end(...args),
+      );
       return res;
     }) as Response["end"];
     next();
@@ -149,6 +155,11 @@ api.use("/files", fileRoutes);
 // Los mensajes que llegan al número de WhatsApp (spec 060): los manda Evolution, sin la cabecera anti-CSRF ni
 // sesión; entran sólo con su clave (x-webhook-secret).
 api.use("/whatsapp", whatsappWebhookRoutes);
+// Lo que llega al bot de Telegram (spec 062): sin la cabecera anti-CSRF ni sesión; entra sólo con su clave.
+api.use("/telegram", telegramWebhookRoutes);
+// La agenda del profesional en el calendario del celular (spec 062): los calendarios no mandan la cabecera anti-CSRF.
+// Fuera de /public, para no pasar por su caché: lleva la suya, corta.
+api.use("/calendar", calendarFeedRoutes);
 
 api.use(requireAjaxHeader);
 // Antes de la sesión: las respuestas públicas (algunas las guarda la CDN un rato) nunca llevan la
