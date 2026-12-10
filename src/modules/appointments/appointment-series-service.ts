@@ -51,6 +51,7 @@ import { authorize, parseInput, type Actor, type RequestContext } from "../../co
 import { notifySeriesCancelled, notifySeriesCreated } from "../../services/notifications.ts";
 import { planOf } from "../../core/plan-limits.ts";
 import { notifyNewSeries } from "../../services/push-notices.ts";
+import { queueTelegramNotice } from "../telegram/index.ts";
 
 /**
  * Citas que se repiten (spec 011): desde «Nueva cita» del panel se agenda de una vez una serie («cada
@@ -159,6 +160,22 @@ const SKIPPED_REASONS: Record<Exclude<SeriesDateStatus, "free">, string> = {
 /** "20/10/2026 10:00, 27/10/2026 11:00…": las fechas en la actividad. */
 const listDates = (appointments: Pick<Appointment, "date" | "startTime">[]) =>
   appointments.map((appointment) => `${formatNumericDate(appointment.date)} ${appointment.startTime}`).join(", ");
+
+/**
+ * Un solo aviso por Telegram de una serie (spec 062), con la primera de las citas y cuántas son; con una sola cita, el
+ * aviso de una cita. Nuevas: sólo si siguen pendientes o confirmadas.
+ */
+async function queueSeriesNotice(db: Db, appointments: Appointment[], actor: Actor, kind: "new_series" | "series_cancelled"): Promise<void> {
+  const [first] = [...appointments].sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+  if (!first || (kind === "new_series" && !["pending", "confirmed"].includes(first.status))) return;
+  const single = appointments.length === 1;
+  await queueTelegramNotice(db, {
+    kind: single ? (kind === "new_series" ? "new_appointment" : "cancelled") : kind,
+    appointmentId: first.id,
+    actorUserId: actor.userId,
+    data: { actorName: actor.name, ...(single ? {} : { count: appointments.length }) },
+  });
+}
 
 export const appointmentSeriesService = {
   /**
@@ -282,6 +299,8 @@ export const appointmentSeriesService = {
       await syncCalendarInvites(db, created.map((appointment) => appointment.id));
       // «Citas nuevas en tu agenda» en el celular del propietario: un solo aviso por serie (spec 013).
       await notifyNewSeries(db, created, actor.userId);
+      // Y uno solo por Telegram al profesional, si no la agendó él (spec 062).
+      await queueSeriesNotice(db, created, actor, "new_series");
       const names = joinNames(await clientNamesOf(db, appointmentClientIds(created[0])));
       const missing = data.repeat.count - created.length;
       await logAudit(db, {
@@ -331,6 +350,10 @@ export const appointmentSeriesService = {
       if (notify) await notifySeriesCancelled(db, cancelled);
       // El calendario del profesional las quita también sin avisar al paciente (spec 027).
       await syncCalendarInvites(db, cancelled.map((appointment) => appointment.id));
+      // Por Telegram, uno solo a cada agenda, salvo a quien las canceló (spec 062).
+      for (const professionalId of new Set(cancelled.map((appointment) => appointment.professionalId))) {
+        await queueSeriesNotice(db, cancelled.filter((appointment) => appointment.professionalId === professionalId), actor, "series_cancelled");
+      }
       const names = joinNames(await clientNamesOf(db, appointmentClientIds(from)));
       await logAudit(db, {
         businessId,

@@ -30,12 +30,13 @@ import {
   releaseClientAccess,
 } from "../../core/agenda-scope.ts";
 import { syncCalendarInvites } from "../../services/calendar-invites.ts";
-import { authorize, parseInput, type RequestContext } from "../../core/context.ts";
+import { authorize, parseInput, type Actor, type RequestContext } from "../../core/context.ts";
 import { onAppointmentStatus } from "../../services/loyalty.ts";
 import { notifyAppointmentChange, notifyLoyaltyRewards } from "../../services/notifications.ts";
 import { assertAppointmentLimit } from "../../core/plan-limits.ts";
 import { notifyNewAppointment } from "../../services/push-notices.ts";
 import { resolveAppointmentProfessional } from "../../services/professional-service.ts";
+import { queueTelegramNotice } from "../telegram/index.ts";
 import {
   appointmentForAudit,
   assertLimitOnChange,
@@ -48,6 +49,27 @@ import {
   saveAppointment,
 } from "./appointment-fields.ts";
 import { assertStatusChange, changeAppointmentStatus, saveStatusChange, WITHOUT_NOTICE } from "./appointment-status.ts";
+
+/**
+ * Los avisos por Telegram de «Editar» (spec 062), salvo a quien hizo el cambio: cancelada (a su agenda de antes),
+ * pasada a otra agenda (a las dos) o movida de día u hora.
+ */
+async function queueUpdateNotices(db: Db, before: Appointment, after: Appointment, actor: Actor): Promise<void> {
+  const base = { appointmentId: after.id, actorUserId: actor.userId };
+  const data = { actorName: actor.name };
+  if (after.status === "cancelled") {
+    if (before.status !== "cancelled") await queueTelegramNotice(db, { ...base, kind: "cancelled", professionalId: before.professionalId, data });
+    return;
+  }
+  if (after.professionalId !== before.professionalId) {
+    await queueTelegramNotice(db, { ...base, kind: "moved_away", professionalId: before.professionalId, data });
+    await queueTelegramNotice(db, { ...base, kind: "new_appointment", data: { ...data, movedIn: true } });
+    return;
+  }
+  if (before.date !== after.date || before.startTime !== after.startTime) {
+    await queueTelegramNotice(db, { ...base, kind: "rescheduled", data: { ...data, before: { date: before.date, startTime: before.startTime } } });
+  }
+}
 
 /**
  * Las citas del panel: la agenda, el detalle, crear, editar, cambiar el estado, corregir el de una completada y el
@@ -220,6 +242,10 @@ export const appointmentService = {
       });
       // «Cita nueva en tu agenda» en el celular del propietario, si es de su agenda y no la agendó él (spec 013).
       await notifyNewAppointment(db, appointment, actor.userId);
+      // Y por Telegram al profesional de la agenda, si no la agendó él (spec 062).
+      if (OPEN_STATUSES.has(appointment.status)) {
+        await queueTelegramNotice(db, { kind: "new_appointment", appointmentId: appointment.id, actorUserId: actor.userId, data: { actorName: actor.name } });
+      }
       return appointment;
     });
   },
@@ -295,6 +321,7 @@ export const appointmentService = {
           : `Editó la cita de ${await describeAppointment(db, appointment)}`,
         changes: diffChanges(await appointmentForAudit(db, before), await appointmentForAudit(db, appointment), APPOINTMENT_FIELDS),
       });
+      await queueUpdateNotices(db, before, appointment, actor);
       return appointment;
     });
   },

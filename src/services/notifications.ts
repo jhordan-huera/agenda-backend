@@ -858,8 +858,8 @@ export async function runReminderJob(db: Db, businessId: string, at: Date = new 
 }
 
 /** La agenda del día sale entre las 6:00 y las 11:00 (hora del negocio); más tarde ya no sirve. */
-const DAILY_AGENDA_FROM_MINUTES = 6 * 60;
-const DAILY_AGENDA_UNTIL_MINUTES = 11 * 60;
+export const DAILY_AGENDA_FROM_MINUTES = 6 * 60;
+export const DAILY_AGENDA_UNTIL_MINUTES = 11 * 60;
 
 /**
  * Agenda del día de cada profesional (con email y el aviso activado) que tenga citas hoy. Una sola vez

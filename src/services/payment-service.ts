@@ -28,6 +28,7 @@ import { matchesDeclaredType, SIGNATURE_BYTES } from "../core/file-signature.ts"
 import { notifyReceiptReceived } from "./notifications.ts";
 import { greetingName } from "../core/people.ts";
 import { notifyReceipt } from "./push-notices.ts";
+import { queueTelegramNotice } from "../modules/telegram/index.ts";
 import { minutesUntilStart } from "./reminder-rules.ts";
 
 /**
@@ -264,6 +265,8 @@ export const paymentService = {
         });
         // Aviso en el celular del propietario (spec 013).
         await notifyReceipt(db, updated);
+        // Y por Telegram al profesional, con el archivo y «✅ Confirmar» si está pendiente (spec 062).
+        await queueTelegramNotice(db, { kind: "receipt", appointmentId: appointment.id, actorUserId: null });
       }
       const ready = await one<PaymentReceipt>(db, `select ${paymentReceiptColumns()} from payment_receipts where id = $1`, [receiptId]);
       return { receipt: ready!, rejected: null };

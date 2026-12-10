@@ -440,6 +440,17 @@ export function describeWhatsAppLine(report: ScheduledTasksReport): string {
   );
 }
 
+/** "· Telegram: bot al día · agendas N · enviados N · descartados N · fallidos N · reintentan N · borrados N" (sólo cifras). */
+export function describeTelegramLine(report: ScheduledTasksReport): string {
+  const telegram = report.telegram;
+  if (!telegram) return "";
+  const setup = { ok: "bot al día", updated: "bot configurado", skipped: "bot sin configurar desde aquí", failed: "no se pudo revisar el bot" }[telegram.setup];
+  return (
+    ` · Telegram: ${setup} · agendas ${telegram.agendas} · enviados ${telegram.sent} · descartados ${telegram.skipped} · ` +
+    `fallidos ${telegram.failed} · reintentan ${telegram.retrying} · borrados ${telegram.purged}`
+  );
+}
+
 /**
  * "· avisos de la mañana: N · recordatorios: mañana N negocios · noche N negocios" (spec 021). Sólo cifras:
  * el registro es público.
@@ -542,10 +553,12 @@ async function main(): Promise<void> {
   const { pool } = await import("../src/core/db/pool.ts");
   const { disableImmediateDelivery, scrubEmails } = await import("../src/services/mailer.ts");
   const { disableImmediatePushDelivery } = await import("../src/services/push-delivery.ts");
+  const { disableImmediateTelegramDelivery } = await import("../src/modules/telegram/index.ts");
   const { runScheduledTasks } = await import("../src/jobs/scheduled-tasks.ts");
-  // Este proceso envía él mismo, al final, lo que pone en cola (emails y avisos en el celular).
+  // Este proceso envía él mismo, al final, lo que pone en cola (emails, avisos en el celular y por Telegram).
   disableImmediateDelivery();
   disableImmediatePushDelivery();
+  disableImmediateTelegramDelivery();
   if (!config.isProduction) console.warn(`NODE_ENV=${config.env}: los emails se redirigen a ${config.emailRedirectTo ?? "(nadie)"}.`);
 
   try {
@@ -588,6 +601,7 @@ async function main(): Promise<void> {
         `${describePushLine(report, config.webPushProblem ? `sin envío: ${config.webPushProblem}` : null)}` +
         `${describeRemindersLine(report)}` +
         `${describeWhatsAppLine(report)}` +
+        `${describeTelegramLine(report)}` +
         `${describeDatabaseLine(report)}` +
         `${describeAnalyticsLine(report)} · ${report.durationMs} ms`,
     );
