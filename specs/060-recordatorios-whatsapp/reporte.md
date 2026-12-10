@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Implementada en dev · **Fecha**: 2026-12-09
+**Estado**: Publicada (2026-12-09, PR back #93 y front #78) · **Fecha**: 2026-12-09
 
 **Repos**: los dos · **Migración**: Sí: `064_recordatorios_whatsapp.sql`
 
@@ -121,8 +121,8 @@ no se configure, todo queda apagado y nada cambia para nadie.
 
 | Repo | Commit | Mensaje |
 |---|---|---|
-| agenda-backend | Sin commit todavía | Los cambios están en `dev`, sin confirmar |
-| agenda-front | Sin commit todavía | Los cambios están en `dev`, sin confirmar |
+| agenda-backend | `0594c9b` | Spec 060: recordatorios de cita por WhatsApp con Evolution API, sólo a quien los acepte. |
+| agenda-front | `c8987cd` | Spec 060: recordatorios de cita por WhatsApp, la parte de la web. |
 
 ## Cómo publicarlo
 
