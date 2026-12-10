@@ -6,17 +6,22 @@
 # cada pocos minutos. Cuando la máquina queda creada, avisa por ntfy con su IP pública y termina. Si el error es
 # otro, avisa y termina también.
 #
+# Oracle frena la cuenta si se le pide demasiado («TooManyRequests»): cada vez que pasa, el script espera 3 minutos
+# más entre intentos (hasta 25), y cuando un intento se lanza bien, 1 minuto menos (nunca menos de INTERVALO). El
+# resultado de cada intento se consulta cada 45 segundos.
+#
 # Necesita la herramienta de Oracle (brew install oci-cli) con su llave de API en ~/.oci/config.
 #
 #   infra/whatsapp/reintentar-oracle.sh                    usa el stack «agenda360-whatsapp»
 #   infra/whatsapp/reintentar-oracle.sh <OCID del stack>
 #
 # Variables opcionales: NTFY_TOPIC (si no está, la del .env del backend), NTFY_SERVER (https://ntfy.sh), INTERVALO
-# (segundos entre intentos, 300) y NOMBRE (de la máquina y del stack, agenda360-whatsapp).
+# (segundos entre intentos, 600) y NOMBRE (de la máquina y del stack, agenda360-whatsapp).
 set -uo pipefail
 
 NOMBRE="${NOMBRE:-agenda360-whatsapp}"
-INTERVALO="${INTERVALO:-300}"
+INTERVALO="${INTERVALO:-600}"
+MAXIMO=1500
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ -z "${NTFY_TOPIC:-}" ] && [ -f "$RAIZ/.env" ]; then
   NTFY_TOPIC="$(grep -E '^NTFY_TOPIC=' "$RAIZ/.env" | tail -1 | cut -d= -f2- | tr -d "\"' ")"
@@ -72,25 +77,27 @@ fi
 
 avisar "Oracle: reintentando la máquina de WhatsApp" "Cada $((INTERVALO / 60)) minutos, hasta que haya capacidad." 2
 intento=0
+espera="$INTERVALO"
 while true; do
   intento=$((intento + 1))
-  espera="$INTERVALO"
   : >"$ERRORES"
-  # Por si el intento anterior la creó sin que se pudiera leer su resultado.
-  if [ "$intento" -gt 1 ] && ip="$(ip_publica)" && [ -n "$ip" ]; then
-    avisar "Oracle: la máquina de WhatsApp está lista" "IP pública: $ip. Sigue con la guía de WhatsApp." 4
-    exit 0
-  fi
+  # Si un intento anterior la creó sin que se pudiera leer su resultado, el «Apply» siguiente no cambia nada y
+  # termina en SUCCEEDED: ahí se avisa.
   job="$(oci_valor resource-manager job create-apply-job --stack-id "$STACK_ID" --execution-plan-strategy AUTO_APPROVED --query 'data.id')"
   if [[ "$job" != ocid1.ormjob.* ]]; then
     registrar "Intento $intento: no se pudo lanzar ($(grep -oE '"(code|message)": "[^"]*"' "$ERRORES" | tr '\n' ' ' | head -c 300))"
-    # Oracle frena la cuenta si se le pide demasiado: se espera el triple.
-    grep -q TooManyRequests "$ERRORES" && espera=$((INTERVALO * 3))
+    # Oracle frena la cuenta si se le pide demasiado: se espera más entre intentos.
+    if grep -q TooManyRequests "$ERRORES"; then
+      espera=$((espera + 180))
+      [ "$espera" -gt "$MAXIMO" ] && espera="$MAXIMO"
+      registrar "Próximo intento en unos $((espera / 60)) minutos"
+    fi
   else
-    # Hasta 20 minutos para que termine (lo normal es menos de uno).
+    [ "$espera" -gt "$INTERVALO" ] && espera=$((espera - 60))
+    # Hasta 20 minutos para que termine (lo normal es uno o dos).
     estado=""
-    for _ in $(seq 80); do
-      sleep 15
+    for _ in $(seq 27); do
+      sleep 45
       estado="$(oci_valor resource-manager job get --job-id "$job" --query 'data."lifecycle-state"')"
       case "$estado" in SUCCEEDED | FAILED | CANCELED) break ;; esac
     done
