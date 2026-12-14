@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -106,6 +107,20 @@ const envSchema = z.object({
   // Fuera de producción, todos los WhatsApp van a este teléfono (como EMAIL_REDIRECT_TO). Sin él no sale ninguno,
   // salvo a un servidor de este equipo (el Evolution falso de las pruebas).
   WHATSAPP_REDIRECT_TO: z.string().trim().regex(/^\+?[0-9 ]{8,20}$/, "WHATSAPP_REDIRECT_TO: un teléfono").optional(),
+  // Avisos al profesional por Telegram (spec 062): el token del bot (BotFather), su usuario (sin @) y la clave de los
+  // mensajes que llegan (la cabecera X-Telegram-Bot-Api-Secret-Token). Sin los tres no sale nada por Telegram; el
+  // calendario del celular funciona igual. Mal escritos, avisan sin mostrar el valor y quedan apagados.
+  TELEGRAM_BOT_TOKEN: z.string().trim().optional(),
+  TELEGRAM_BOT_USERNAME: z.string().trim().optional(),
+  TELEGRAM_WEBHOOK_SECRET: z.string().trim().optional(),
+  // El grupo de Telegram del soporte de Agenda360 (spec 063): su id, negativo (lo da /soporteaqui en el grupo). Sin él,
+  // el bot le dice al profesional que el soporte por Telegram no está disponible.
+  TELEGRAM_SUPPORT_CHAT_ID: z.string().trim().optional(),
+  // Sólo para las pruebas: un Telegram falso de este equipo. Otro servidor se ignora (el token va en la dirección).
+  TELEGRAM_API_URL: z.string().trim().optional(),
+  // La dirección pública de la API (la Function URL de la Lambda), a la que Telegram manda los mensajes del bot. Sin
+  // ella, APP_URL (pasan por el proxy del frontend).
+  API_PUBLIC_URL: z.string().trim().optional(),
 })
   // Las reservas, de menor a mayor y por debajo del cupo: el equipo puede más que el paciente, y el
   // paciente más que el negocio (ver EMAIL_PRIORITY en src/services/email-limits.ts).
@@ -181,6 +196,67 @@ function whatsappTarget(): WhatsAppTarget | null {
     redirectTo,
     perRun: env.WHATSAPP_PER_RUN,
     dailyLimit: env.WHATSAPP_DAILY_LIMIT,
+  };
+}
+
+/** El bot de Telegram (spec 062), o null si faltan sus datos. */
+export interface TelegramBot {
+  token: string;
+  /** Sin @: para el enlace t.me/<usuario>?start=<código>. */
+  username: string;
+  webhookSecret: string;
+  /** La Bot API, sin la barra final: https://api.telegram.org o el Telegram falso de las pruebas. */
+  apiUrl: string;
+  /**
+   * La dirección del webhook, con `?v=` y una huella de la clave: si la clave cambia, cambia la dirección y el cron la
+   * vuelve a poner. null: no se configura desde aquí (sin https, o un equipo propio con el Telegram de verdad).
+   */
+  webhookUrl: string | null;
+  /** El grupo del soporte (spec 063). null: el soporte por Telegram no está disponible. */
+  supportChatId: number | null;
+}
+
+const isUrl = (value: string | undefined) => {
+  try {
+    return Boolean(value && new URL(value));
+  } catch {
+    return false;
+  }
+};
+
+const TELEGRAM_API = "https://api.telegram.org";
+
+function telegramBot(appUrl: string): TelegramBot | null {
+  const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_BOT_USERNAME: username, TELEGRAM_WEBHOOK_SECRET: webhookSecret } = env;
+  if (!token || !username || !webhookSecret) return null;
+  const problems = [
+    !/^\d{5,}:[\w-]{30,}$/.test(token) && "TELEGRAM_BOT_TOKEN no tiene la forma que da BotFather",
+    !/^@?\w{5,32}$/.test(username) && "TELEGRAM_BOT_USERNAME no es un usuario de Telegram",
+    !/^[\w-]{1,256}$/.test(webhookSecret) && "TELEGRAM_WEBHOOK_SECRET: de 1 a 256 letras, números, _ o -",
+    env.TELEGRAM_API_URL && !isUrl(env.TELEGRAM_API_URL) && "TELEGRAM_API_URL no es una dirección",
+    env.API_PUBLIC_URL && !isUrl(env.API_PUBLIC_URL) && "API_PUBLIC_URL no es una dirección",
+  ].filter(Boolean);
+  if (problems.length > 0) {
+    console.warn(`Avisos por Telegram apagados: ${problems.join("; ")}.`);
+    return null;
+  }
+  const support = env.TELEGRAM_SUPPORT_CHAT_ID;
+  const supportChatId = support && /^-\d{5,16}$/.test(support) ? Number(support) : null;
+  if (support && supportChatId === null) {
+    console.warn("Soporte por Telegram apagado: TELEGRAM_SUPPORT_CHAT_ID no es el id de un grupo (un número negativo).");
+  }
+  const custom = env.TELEGRAM_API_URL && LOCAL_HOSTS.has(new URL(env.TELEGRAM_API_URL).hostname) ? env.TELEGRAM_API_URL : null;
+  const base = (env.API_PUBLIC_URL ?? appUrl).replace(/\/+$/, "");
+  // Desde un equipo propio con el bot de verdad nunca: pondría la dirección de producción con otra clave.
+  const configures = base.startsWith("https://") && (isProduction || hosted || custom !== null);
+  const version = createHash("sha256").update(webhookSecret).digest("hex").slice(0, 8);
+  return {
+    token,
+    username: username.replace(/^@/, ""),
+    webhookSecret,
+    apiUrl: (custom ?? TELEGRAM_API).replace(/\/+$/, ""),
+    webhookUrl: configures ? `${base}/api/telegram/webhook?v=${version}` : null,
+    supportChatId,
   };
 }
 
@@ -366,6 +442,8 @@ export const config = {
   whatsapp: whatsappTarget(),
   /** La clave de los mensajes que llegan al número; null: la entrada responde 401 a todo. */
   whatsappWebhookSecret: env.WHATSAPP_WEBHOOK_SECRET ?? null,
+  /** El bot de los avisos al profesional (spec 062). null: sin configurar (no sale nada por Telegram). */
+  telegram: telegramBot(appUrl),
   /** El tope diario de WhatsApp, también sin el servidor configurado (lo muestra el panel del super admin). */
   whatsappDailyLimit: env.WHATSAPP_DAILY_LIMIT,
   /** Avisos por ntfy desde la API (null: sólo en el registro). */

@@ -152,6 +152,93 @@ const evolutionPort = await freePort();
 await new Promise<void>((resolve) => fakeEvolution.listen(evolutionPort, "127.0.0.1", resolve));
 fakeEvolution.unref();
 
+/**
+ * Un Telegram falso (spec 062), para los avisos al profesional: atiende la Bot API con el token de prueba y guarda cada
+ * llamada (las de archivos, en multipart, con el nombre, el tipo y el tamaño del archivo, no su contenido) y el id de cada
+ * mensaje enviado. Las pruebas lo leen con GET /recibidos, lo vacían con DELETE /recibidos, con POST /modo («normal»,
+ * «429», «caido» o «sin-archivos»: rechaza las fotos y los documentos) cambian cómo responde y con POST /bloquear o
+ * /sin-chat (un chat) hacen que ese chat responda 403 o «chat not found».
+ */
+const telegramToken = `${100_000 + Math.floor(Math.random() * 900_000)}:${randomBytes(24).toString("base64url")}`;
+const telegramInbox: { method: string; params: Record<string, unknown>; messageId?: number }[] = [];
+const telegramBlocked = new Set<string>();
+const telegramGone = new Set<string>();
+let telegramMode = "normal";
+let telegramMessageId = 1000;
+const telegramWebhook: { url: string; allowed_updates?: unknown } = { url: "" };
+let telegramCommands: unknown[] = [];
+const fakeTelegram = createHttpServer((req, res) => {
+  const chunks: Buffer[] = [];
+  req.on("data", (chunk: Buffer) => chunks.push(chunk));
+  req.on("end", async () => {
+    const url = req.url ?? "";
+    const raw = Buffer.concat(chunks);
+    const json = (status: number, value: unknown) => res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(value));
+    if (url === "/recibidos") {
+      if (req.method === "DELETE") telegramInbox.length = 0;
+      return req.method === "DELETE" ? res.writeHead(204).end() : json(200, telegramInbox);
+    }
+    if (req.method === "POST" && ["/modo", "/bloquear", "/sin-chat"].includes(url)) {
+      const value = raw.toString().trim();
+      if (url === "/modo") telegramMode = value;
+      else (url === "/bloquear" ? telegramBlocked : telegramGone).add(value);
+      return res.writeHead(204).end();
+    }
+    const match = /^\/bot([^/]+)\/(\w+)$/.exec(url);
+    if (!match || match[1] !== telegramToken) return json(404, { ok: false, error_code: 404, description: "Not Found" });
+    if (telegramMode === "caido") return json(502, { ok: false, error_code: 502, description: "Bad Gateway" });
+    const method = match[2]!;
+    let params: Record<string, unknown> = {};
+    const type = String(req.headers["content-type"] ?? "");
+    if (type.startsWith("multipart/form-data")) {
+      const form = await new Response(raw, { headers: { "Content-Type": type } }).formData();
+      for (const [name, value] of form.entries()) {
+        params[name] = typeof value === "string" ? value : { fileName: value.name, type: value.type, size: value.size };
+      }
+    } else if (raw.length) {
+      params = JSON.parse(raw.toString()) as Record<string, unknown>;
+    }
+    if (method === "getUpdates") return json(200, { ok: true, result: [] });
+    const call: (typeof telegramInbox)[number] = { method, params };
+    telegramInbox.push(call);
+    if (telegramMode === "429") return json(429, { ok: false, error_code: 429, description: "Too Many Requests: retry after 7", parameters: { retry_after: 7 } });
+    const chat = params.chat_id === undefined ? "" : String(params.chat_id);
+    if (telegramBlocked.has(chat)) return json(403, { ok: false, error_code: 403, description: "Forbidden: bot was blocked by the user" });
+    if (telegramGone.has(chat)) return json(400, { ok: false, error_code: 400, description: "Bad Request: chat not found" });
+    if (telegramMode === "sin-archivos" && (method === "sendPhoto" || method === "sendDocument")) {
+      return json(400, { ok: false, error_code: 400, description: "Bad Request: IMAGE_PROCESS_FAILED" });
+    }
+    switch (method) {
+      case "getMe":
+        return json(200, { ok: true, result: { id: 1, is_bot: true, username: "agenda360_pruebas_bot" } });
+      case "getWebhookInfo":
+        return json(200, { ok: true, result: { ...telegramWebhook, pending_update_count: 0 } });
+      case "setWebhook":
+        Object.assign(telegramWebhook, { url: params.url, allowed_updates: params.allowed_updates });
+        return json(200, { ok: true, result: true });
+      case "deleteWebhook":
+        telegramWebhook.url = "";
+        return json(200, { ok: true, result: true });
+      case "getMyCommands":
+        return json(200, { ok: true, result: telegramCommands });
+      case "setMyCommands":
+        telegramCommands = (params.commands as unknown[]) ?? [];
+        return json(200, { ok: true, result: true });
+      case "sendMessage":
+      case "sendPhoto":
+      case "sendDocument":
+      case "copyMessage":
+        call.messageId = ++telegramMessageId;
+        return json(200, { ok: true, result: { message_id: call.messageId, chat: { id: Number(chat), type: "private" } } });
+      default:
+        return json(200, { ok: true, result: true });
+    }
+  });
+});
+const telegramPort = await freePort();
+await new Promise<void>((resolve) => fakeTelegram.listen(telegramPort, "127.0.0.1", resolve));
+fakeTelegram.unref();
+
 const apiPort = await freePort();
 // Avisos en el celular (spec 013): un par de claves VAPID sólo para estas pruebas.
 const vapid = generateVapidKeys();
@@ -185,6 +272,14 @@ const env: NodeJS.ProcessEnv = {
   EVOLUTION_INSTANCE: evolutionInstance,
   WHATSAPP_WEBHOOK_SECRET: randomBytes(24).toString("hex"),
   TEST_EVOLUTION_URL: `http://127.0.0.1:${evolutionPort}`,
+  // Avisos por Telegram (spec 062): al Telegram falso de arriba.
+  TELEGRAM_BOT_TOKEN: telegramToken,
+  TELEGRAM_BOT_USERNAME: "agenda360_pruebas_bot",
+  TELEGRAM_WEBHOOK_SECRET: randomBytes(24).toString("hex"),
+  TELEGRAM_API_URL: `http://127.0.0.1:${telegramPort}`,
+  // El grupo de soporte (spec 063): un id de grupo inventado.
+  TELEGRAM_SUPPORT_CHAT_ID: "-1009876543210",
+  TEST_TELEGRAM_URL: `http://127.0.0.1:${telegramPort}`,
   // Para rehacer a propósito la foto de las rutas (tests/api-routes.test.ts).
   UPDATE_ROUTES: process.env.UPDATE_ROUTES,
 };

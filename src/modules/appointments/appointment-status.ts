@@ -18,6 +18,7 @@ import { authorize, parseInput, type Actor, type RequestContext } from "../../co
 import { onAppointmentStatus } from "../../services/loyalty.ts";
 import { notifyAppointmentChange, notifyLoyaltyRewards } from "../../services/notifications.ts";
 import { notifyPatientCancel } from "../../services/push-notices.ts";
+import { queueTelegramNotice } from "../telegram/index.ts";
 import {
   appointmentForAudit,
   assertLimitOnChange,
@@ -57,36 +58,43 @@ export function assertStatusChange(from: AppointmentStatus, to: AppointmentStatu
  * profesional al paciente, el aviso al paciente si `notifyPatient` (spec 008: sus emails entran en el cupo de
  * Gmail al enviarse, spec 015) y la entrada en la actividad que da `entry`, con «Estado» en los cambios (lo
  * que leen ntfy y la actividad). Lo usan el cambio de estado del panel y la corrección del propietario.
- * `cancel`: el motivo si la cita se cancela (spec 058, ver cancelDetailsFor).
+ * `cancel`: el motivo si la cita se cancela (spec 058, ver cancelDetailsFor). `actor` null: la ficha sin usuario que
+ * confirma desde Telegram (spec 062), con su nombre en `origin.actorName`.
  */
 export async function saveStatusChange(
   db: Db,
-  actor: Actor,
+  actor: Actor | null,
   before: Appointment,
   nextStatus: AppointmentStatus,
   notifyPatient: boolean,
   entry: (appointment: Appointment) => Promise<{ action: string; summary: string }>,
   cancel?: unknown,
+  origin?: StatusChangeOrigin,
 ): Promise<Appointment> {
   const updated: Appointment = {
     ...before,
     status: nextStatus,
-    cancelDetails: cancelDetailsFor(before, nextStatus, cancel, actor.name),
+    cancelDetails: cancelDetailsFor(before, nextStatus, cancel, actor?.name ?? origin?.actorName ?? ""),
   };
   await assertNoConflict(db, updated);
   await assertLimitOnChange(db, before, updated);
   const appointment = await saveAppointment(db, updated, resetsSchedule(before, updated));
   // Confirmada (o atendida) por recepción, un administrador o el propietario: el paciente pasa a ser del profesional.
-  await releaseClientAccess(db, actor, appointment.id);
+  if (actor) await releaseClientAccess(db, actor, appointment.id);
   // Tarjeta de fidelización (spec 052): el sello (o su anulación) antes del email, que dice cuántos lleva.
   const unlocked = await onAppointmentStatus(db, before, appointment, actor);
-  if (notifyPatient) await notifyAppointmentChange(db, before, appointment, "dashboard", actor.userId);
+  if (notifyPatient) await notifyAppointmentChange(db, before, appointment, "dashboard", actor?.userId ?? null);
   await notifyLoyaltyRewards(db, appointment, unlocked);
   // El calendario del profesional se pone al día también sin avisar al paciente (spec 027).
   await syncCalendarInvites(db, [appointment.id]);
+  // Aviso por Telegram al profesional (spec 062), salvo si la canceló él.
+  if (nextStatus === "cancelled" && before.status !== "cancelled") {
+    await queueTelegramNotice(db, { kind: "cancelled", appointmentId: appointment.id, actorUserId: actor?.userId ?? null, data: { actorName: actor?.name } });
+  }
   await logAudit(db, {
     businessId: before.businessId,
     actor,
+    actorName: origin?.actorName,
     ...(await entry(appointment)),
     entityType: "appointment",
     entityId: appointment.id,
@@ -101,14 +109,16 @@ export async function saveStatusChange(
  * pasan por aquí. Antes, la regla de la spec 020 (assertStatusChange). Guarda la cita, libera el acceso del
  * profesional al paciente si toca, avisa al paciente si `notifyPatient` y deja su entrada en la actividad,
  * con «Estado» en los cambios (ver saveStatusChange). Para cancelar, `cancel` es el motivo (spec 058).
+ * `origin`: un cambio que llega desde fuera del panel («✅ Confirmar» en Telegram, spec 062), con su nota en el resumen.
  */
 export async function changeAppointmentStatus(
   db: Db,
-  actor: Actor,
+  actor: Actor | null,
   before: Appointment,
   nextStatus: AppointmentStatus,
   notifyPatient: boolean,
   cancel?: unknown,
+  origin?: StatusChangeOrigin,
 ): Promise<Appointment> {
   assertStatusChange(before.status, nextStatus);
   return saveStatusChange(
@@ -119,10 +129,19 @@ export async function changeAppointmentStatus(
     notifyPatient,
     async (appointment) => ({
       action: `appointment.${nextStatus}`,
-      summary: `${STATUS_VERBS[nextStatus]} la cita de ${await describeAppointment(db, appointment)}${notifyPatient ? "" : WITHOUT_NOTICE}`,
+      summary:
+        `${STATUS_VERBS[nextStatus]} la cita de ${await describeAppointment(db, appointment)}` +
+        `${origin ? ` ${origin.summaryNote}` : ""}${notifyPatient ? "" : WITHOUT_NOTICE}`,
     }),
     cancel,
+    origin,
   );
+}
+
+/** Un cambio de estado que llega desde fuera del panel: «(por Telegram)» en el resumen y el autor sin usuario. */
+export interface StatusChangeOrigin {
+  summaryNote: string;
+  actorName?: string;
 }
 
 /** Autor de lo que hace el paciente desde «Tu cita», el enlace de sus emails (spec 010). */
@@ -160,6 +179,8 @@ export async function cancelFromPatientLink(db: Db, before: Appointment, cancel:
   });
   // Aviso en el celular del propietario (spec 013).
   await notifyPatientCancel(db, appointment);
+  // Y por Telegram al profesional (spec 062).
+  await queueTelegramNotice(db, { kind: "cancelled", appointmentId: appointment.id, actorUserId: null, data: { byPatient: true } });
   return appointment;
 }
 

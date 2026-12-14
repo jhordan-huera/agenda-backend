@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/060-recordatorios-whatsapp` (rama de trabajo: `dev`) · **Creada**: 2026-12-09
 
-**Estado**: Implementada (2026-12-09)
+**Estado**: Publicada (2026-12-09, PR back #93 y front #78)
 
 **Repos**:
 - **agenda-backend:** el envío del recordatorio por WhatsApp junto al del email, el consentimiento de cada paciente,

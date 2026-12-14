@@ -9,6 +9,7 @@ import { describeAppointment, logAudit } from "../core/audit.ts";
 import { parseInput } from "../core/context.ts";
 import { PATIENT_LINK_ACTOR, cancelFromPatientLink } from "../modules/appointments/index.ts";
 import { notifyPatientConfirmed } from "./push-notices.ts";
+import { queueTelegramNotice } from "../modules/telegram/index.ts";
 import { minutesUntilStart } from "./reminder-rules.ts";
 
 /**
@@ -212,6 +213,7 @@ export const appointmentPageService = {
           summary: `Confirmó que va, desde su email: ${await describeAppointment(db, { ...appointment, clientId: context.clientId, extraClientIds: [] })}`,
         });
         await notifyPatientConfirmed(db, appointment, context.clientId);
+        await queueTelegramNotice(db, { kind: "patient_confirmed", appointmentId: appointment.id, actorUserId: null, data: { clientId: context.clientId } });
       }
       return {
         appointment: toPublicAppointment({ ...context, confirmedAt: confirmed?.at ?? context.confirmedAt }),

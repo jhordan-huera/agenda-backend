@@ -52,6 +52,7 @@ import { runPushJobs, type PushReport } from "../services/push-notices.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import type { EmailType } from "../shared/types/index.ts";
 import { purgeOldMessages, queueWhatsAppReminders, runWhatsAppPass, type WhatsAppPassReport } from "../modules/whatsapp/index.ts";
+import { runTelegramJobs, type TelegramCronReport } from "../modules/telegram/index.ts";
 
 /** Emails puestos en cola y negocios en los que falló el trabajo (se siguió con los demás). */
 export interface QueuedReminders {
@@ -297,6 +298,8 @@ export interface ScheduledTasksReport {
    * por ntfy). Sólo cifras: el registro es público. null: la pasada falló (el cron siguió con lo demás).
    */
   whatsapp?: (WhatsAppPassReport & { queued: number; purged: number }) | null;
+  /** Avisos por Telegram (spec 062): el bot, las agendas de la mañana, el envío y la limpieza. null: sin configurar. */
+  telegram?: TelegramCronReport | null;
   /** Lo que hizo esta ejecución con la cola de emails. */
   emails: EmailQueueReport;
   /** Emails enviados desde la ejecución anterior: también los que salieron al momento (reservas, avisos). */
@@ -472,6 +475,8 @@ const EMAIL_BUDGET_MS = 6 * 60_000;
  * mensajes, y antes de los 10 minutos del job. Lo que quede sale en la siguiente si sigue en plazo.
  */
 const WHATSAPP_DEADLINE_MS = 8 * 60_000;
+/** Tiempo para los avisos por Telegram de cada pasada: van uno tras otro, en menos de un segundo cada uno. */
+const TELEGRAM_BUDGET_MS = 60_000;
 
 /** Días que se guarda el contenido de cada email (para revisarlo en Actividad → Emails). */
 /**
@@ -547,6 +552,8 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
   // Los recordatorios por WhatsApp (spec 060) también se ponen en cola antes; salen después de los emails.
   const whatsappQueued = await queueWhatsAppReminderJobs();
   const emails = await processEmailQueue({ maxBatches: MAX_EMAIL_BATCHES, deadline: started + EMAIL_BUDGET_MS });
+  // Telegram (spec 062), antes de la pasada espaciada de WhatsApp: la agenda de la mañana y lo que no salió al momento.
+  const telegram = await runTelegramJobs(Date.now() + TELEGRAM_BUDGET_MS);
   // Espaciados (15 a 25 s), con su tope por pasada y el diario. Si falla, el cron sigue con lo demás.
   const whatsappPass = await runWhatsAppPass({ deadline: started + WHATSAPP_DEADLINE_MS }).catch((error: unknown) => {
     console.error(`[whatsapp] Falló la pasada de WhatsApp (${(error as { code?: string })?.code ?? "error"}).`);
@@ -643,6 +650,7 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
     surveyRequests: surveyRequests.queued,
     controlReminders: controlReminders.queued,
     whatsapp: whatsappPass && { ...whatsappPass, queued: whatsappQueued.queued, purged: whatsappPurged },
+    telegram,
     monthlyReports: monthlyReports.queued,
     emails,
     sentSinceLastRun: totals?.sent ?? 0,

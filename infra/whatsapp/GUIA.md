@@ -171,7 +171,7 @@ curl -s -X POST "https://$WHATSAPP_DOMAIN/instance/create" \
   "integration": "WHATSAPP-BAILEYS",
   "qrcode": true,
   "rejectCall": true,
-  "msgCall": "Este número sólo envía recordatorios de citas y no recibe llamadas. Para hablar con tu consultorio, usa su teléfono.",
+  "msgCall": "Este número sólo envía recordatorios de citas. Para hablar con tu consultorio, usa su teléfono.",
   "groupsIgnore": true,
   "alwaysOnline": false,
   "readMessages": false,
