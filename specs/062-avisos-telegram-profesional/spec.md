@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/062-avisos-telegram-profesional` (rama de trabajo: `dev`) · **Creada**: 2026-12-09
 
-**Estado**: Implementada (2026-12-10). Se publica el 2026-12-14 con Telegram apagado (decisión del dueño): queda activo el calendario
+**Estado**: Publicada (2026-12-14, PR back #96 y front #81) con Telegram apagado (decisión del dueño): queda activo el calendario
 
 **Repos**:
 - **agenda-backend:**

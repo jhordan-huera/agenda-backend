@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md)
 
-**Estado**: Implementada en dev (2026-12-10); se publica el 2026-12-14 apagada, con la 062 · **Fecha**: 2026-12-14
+**Estado**: Publicada apagada (2026-12-14, PR back #96 y front #81), con la 062 · **Fecha**: 2026-12-14
 
 **Repos**: los dos · **Migración**: Sí, en la de la spec 062: `065_avisos_telegram.sql` (`telegram_support_messages`)
 
