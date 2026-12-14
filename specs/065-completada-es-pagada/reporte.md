@@ -91,7 +91,13 @@ scratchpad de la sesión, fuera del repo.
 
 ## Commits
 
-Sin commits todavía: los cambios están en `dev` de los dos repos, sin confirmar.
+| Repo | Commit | Mensaje |
+|---|---|---|
+| agenda-backend | e4d6254 | Spec 065: completada es pagada (migración 066). |
+| agenda-front | c8e59fd | Spec 065: completada es pagada. |
+
+Cambio suelto en el mismo `dev`, sin spec: agenda-front 2dfa1e8, «Servicios: buscador por nombre o descripción,
+como el de «Clientes»» (pedido del dueño, 2026-12-14).
 
 ## Cómo publicarlo
 
