@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/065-completada-es-pagada` (rama de trabajo: `dev`) · **Creada**: 2026-12-14
 
-**Estado**: Implementada (2026-12-14)
+**Estado**: Publicada (2026-12-14, PR back #97 y front #82)
 
 **Repos**:
 - **agenda-backend:**
