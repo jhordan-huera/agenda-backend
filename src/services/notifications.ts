@@ -3,6 +3,7 @@ import { appointmentColumns, businessColumns } from "../core/db/columns.ts";
 import { many, one, type Db } from "../core/db/pool.ts";
 import { APPOINTMENT_PAGE_DAYS, canCancelOnline, isFollowUpDate, PAYMENT_REMINDERS_PER_APPOINTMENT } from "../shared/lib/constants/business.ts";
 import { emailTemplates, type AppointmentEmailData, type EmailContent, type SeriesEmailDate } from "../shared/lib/email/templates.ts";
+import { isPaymentConfirmed } from "../shared/lib/constants/payment.ts";
 import { joinNames } from "../shared/lib/format.ts";
 import { addDaysISO, getZonedNow, type ZonedNow } from "../shared/lib/time.ts";
 import type { Appointment, BankAccount, Business, EmailType } from "../shared/types/index.ts";
@@ -232,12 +233,12 @@ function buildEmailData(context: AppointmentContext, appointment: Appointment): 
     homeVisit: appointment.homeVisit,
     isVirtual: appointment.isVirtual,
     meetingUrl: appointment.isVirtual ? context.meetingUrl || null : null,
-    // Sólo si hay algo que pagar, aún no se marcó como pagada y su enlace todavía se abre (hasta
-    // APPOINTMENT_PAGE_DAYS días después de la cita); con todas las cuentas (vale cualquiera).
+    // Sólo si hay algo que pagar, sin el pago confirmado (spec 065) y con el enlace abierto (hasta APPOINTMENT_PAGE_DAYS
+    // días después de la cita); con todas las cuentas (vale cualquiera).
     payment:
       context.bankAccounts.length > 0 &&
       appointment.price > 0 &&
-      !appointment.paidAt &&
+      !isPaymentConfirmed(appointment) &&
       appointment.date >= addDaysISO(getZonedNow(business.timezone).date, -APPOINTMENT_PAGE_DAYS)
         ? { bankAccounts: context.bankAccounts, url: paymentUrl(appointment.paymentToken) }
         : null,
