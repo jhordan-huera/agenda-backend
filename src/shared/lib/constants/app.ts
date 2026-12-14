@@ -7,7 +7,7 @@ export const APP_TAGLINE = "Tu agenda, tus clientes, tu negocio.";
 export const DEFAULT_TIMEZONE = "America/Guayaquil";
 export const DEFAULT_CURRENCY = "USD";
 
-export const DEFAULT_SUPPORT_EMAIL = "soporte@agendo.app";
+export const DEFAULT_SUPPORT_EMAIL = "novastackcore@gmail.com";
 
 /** Opciones del modo de pantalla (spec 019), en el orden en que se muestran. */
 export const THEME_MODE_LABELS: Record<ThemeMode, string> = {
