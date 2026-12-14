@@ -59,7 +59,7 @@ export const pendingPaymentsService = {
       const { professionalId } = await agendaScope(db, actor, businessId);
       const paid = await many<Appointment>(
         db,
-        `update appointments a set paid_at = now(), updated_at = now()
+        `update appointments a set paid_at = now(), paid_origin = null, updated_at = now()
           where a.business_id = $1 and a.client_id = $2 and a.id = any($3::uuid[])
             and a.status = 'completed' and a.paid_at is null
             and ($4::uuid is null or a.professional_id = $4::uuid)

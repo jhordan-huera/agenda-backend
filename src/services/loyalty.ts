@@ -732,8 +732,8 @@ export const loyaltyService = {
         appointment = isUuid(appointmentId)
           ? await one(
               db,
-              `select a.id, a.price::float8 as price, a.paid_at as "paidAt", to_char(a.date, 'YYYY-MM-DD') as date,
-                      a.service_id as "serviceId",
+              `select a.id, a.price::float8 as price, to_char(a.date, 'YYYY-MM-DD') as date, a.service_id as "serviceId",
+                      case when a.paid_origin is null then a.paid_at end as "paidAt", -- confirmado: a mano (spec 065)
                       exists (select 1 from appointment_clients others where others.appointment_id = a.id) as "withOthers"
                  from appointments a
                 where a.id = $1 and a.business_id = $2 and a.status <> 'cancelled'

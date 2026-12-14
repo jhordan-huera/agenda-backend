@@ -168,6 +168,7 @@ const appointmentBaseColumns = columns({
   paymentToken: "payment_token",
   receiptAt: "receipt_at",
   paidAt: "paid_at",
+  paidOrigin: "paid_origin",
   createdAt: "created_at",
   updatedAt: "updated_at",
 });

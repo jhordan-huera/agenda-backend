@@ -281,6 +281,15 @@ ok(
   r.body,
 );
 ok((await elena("POST", `${B}/loyalty/rewards/${halfOff}/redeem`, {})).status === 200, "sin cita, se canjea igual");
+// Completada es pagada (spec 065): el pago puesto al completar no está confirmado, así que el premio ajusta el precio.
+const paidOnCompletion = appointment(caro.id);
+sql(`update appointments set paid_at = now(), paid_origin = 'completion' where id = '${paidOnCompletion}'`);
+r = await elena("POST", `${B}/loyalty/rewards/${extraReward(92, "percent", "50", null)}/redeem`, { appointmentId: paidOnCompletion });
+ok(
+  r.status === 200 && sql(`select price from appointments where id = '${paidOnCompletion}'`) === "20.00",
+  "con el pago puesto al completarla, el premio sí baja el precio",
+  r.body,
+);
 
 /* ======================================================================================== */
 console.log("\nLa ficha, «Pacientes», «Recompensas» y las cifras");

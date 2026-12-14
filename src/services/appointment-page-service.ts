@@ -2,6 +2,7 @@ import { appointmentColumns } from "../core/db/columns.ts";
 import { one, pool, transaction, type Db } from "../core/db/pool.ts";
 import { AppError } from "../core/http/errors.ts";
 import { APPOINTMENT_PAGE_DAYS, canCancelOnline } from "../shared/lib/constants/business.ts";
+import { isPaymentConfirmed } from "../shared/lib/constants/payment.ts";
 import { addDaysISO, getZonedNow } from "../shared/lib/time.ts";
 import { patientCancelSchema } from "../shared/lib/validations/appointment.ts";
 import type { Appointment, Business, PublicAppointment, PublicAppointmentResult } from "../shared/types/index.ts";
@@ -164,7 +165,8 @@ function toPublicAppointment(context: LinkContext): PublicAppointment {
       context.main &&
       context.transfers &&
       appointment.price > 0 &&
-      !appointment.paidAt &&
+      // Con un pago puesto al completar sigue viendo las cuentas: no está confirmado (spec 065).
+      !isPaymentConfirmed(appointment) &&
       appointment.status !== "cancelled" &&
       appointment.status !== "no_show",
   };
