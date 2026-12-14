@@ -2,9 +2,9 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Implementada en dev · **Fecha**: 2026-12-14
+**Estado**: Publicada (2026-12-14, PR back #97 y front #82) · **Fecha**: 2026-12-14
 
-**Repos**: los dos · **Migración**: Sí: `066_completada_es_pagada.sql`
+**Repos**: los dos · **Migración**: Sí: `066_completada_es_pagada.sql`, aplicada por el dueño el 2026-12-14 antes de fusionar
 
 ## Resumen
 
