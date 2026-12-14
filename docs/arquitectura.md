@@ -31,7 +31,8 @@ Las migraciones siguen en `db/migrations`, fuera de `src`: no son código de un 
 | `appointments` | Las citas del panel, sus estados, «Por cerrar» (spec 018), varios pacientes (spec 004) y las que se repiten (spec 011). | `appointmentRoutes`, `changeAppointmentStatus`, `cancelFromPatientLink`, `PATIENT_LINK_ACTOR`, `saveExtraClients`, `WITHOUT_NOTICE` | La base y `schedules`; sin módulo todavía: agendas, emails, fidelización, avisos en el celular e invitaciones de calendario. |
 
 Dentro de `appointments`, el servicio está repartido por tema: `appointment-service.ts` (lo que llaman las rutas),
-`appointment-fields.ts` (cómo se arma y se guarda una cita) y `appointment-status.ts` (los cambios de estado).
+`appointment-fields.ts` (cómo se arma y se guarda una cita), `appointment-status.ts` (los cambios de estado) y
+`completion-payment.ts` (completar una cita la deja pagada, spec 065).
 
 ### Nuevos
 

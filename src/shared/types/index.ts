@@ -556,6 +556,12 @@ export type AppointmentStatus =
 
 export type AppointmentSource = "dashboard" | "booking_page";
 
+/**
+ * De dónde vino el pago de una cita (spec 065): «completion», al completarla; «backfill», las completadas de antes
+ * que marcó la migración 066. Sin origen (null) es un pago puesto a mano. Sólo cuenta si la cita tiene `paidAt`.
+ */
+export type PaidOrigin = "completion" | "backfill";
+
 export interface Appointment {
   id: string;
   businessId: string;
@@ -585,6 +591,11 @@ export interface Appointment {
   receiptAt: ISODateTime | null;
   /** Cuándo se marcó como pagada; null: sin marcar. */
   paidAt: ISODateTime | null;
+  /**
+   * De dónde vino el pago (spec 065); null: a mano o sin pagar. Para el paciente sólo el pago a mano está
+   * confirmado (ver isPaymentConfirmed). Un backend anterior no lo manda: el panel lo trata como null.
+   */
+  paidOrigin?: PaidOrigin | null;
   /**
    * Quienes confirmaron que van desde su email (spec 010), el principal primero. Vacía: nadie. Un
    * backend anterior no la manda: el panel la trata como vacía.
