@@ -38,12 +38,23 @@ Dentro de `appointments`, el servicio está repartido por tema: `appointment-ser
 | Módulo | Área | Ofrece (`index.ts`) | Depende de |
 |---|---|---|---|
 | `whatsapp` | Recordatorios por WhatsApp con Evolution API (spec 060): la cola, el envío espaciado, el consentimiento, la baja y la respuesta automática por el webhook, el interruptor del super admin y la lista de mensajes del negocio. | `whatsappRoutes`, `whatsappAdminRoutes`, `whatsappWebhookRoutes`, `queueWhatsAppReminders`, `runWhatsAppPass`, `purgeOldMessages`, `bookingWhatsApp`, `acceptFromBooking` | La base; sin módulo todavía: las reglas de los recordatorios (`reminder-rules`) y el enlace a «Tu cita» (`notifications`). |
+| `telegram` | Avisos al profesional por Telegram y su agenda en el calendario del celular (spec 062), y el soporte de Agenda360 por el mismo bot (spec 063): el vínculo con el código de un solo uso, la cola de avisos, «✅ Confirmar», los comandos, la agenda de la mañana, el `.ics` de la suscripción y el grupo de soporte. | `telegramRoutes`, `telegramWebhookRoutes`, `calendarFeedRoutes`, `publicCalendarRoutes`, `queueTelegramNotice`, `flushTelegramDelivery`, `disableImmediateTelegramDelivery`, `runTelegramJobs`, `handleTelegramUpdate`, `callTelegram` | La base; sin módulo todavía: la ventana de la agenda del día (`notifications`) y el `.ics` (`calendar-invites`). |
 
 `whatsapp` está repartido por tema: `evolution-client.ts` (las llamadas a Evolution), `message-text.ts` (los textos),
 `whatsapp-reminders.ts` (la cola), `whatsapp-sender.ts` (la pasada del cron), `whatsapp-consent.ts` (la marca de la
 ficha y la casilla de la reserva), `whatsapp-inbox.ts` (lo que llega al número), `whatsapp-admin.ts` y
 `whatsapp-messages.ts`. El webhook (`/api/whatsapp/webhook`) se monta en `src/app.ts` antes de la cabecera anti-CSRF y
 de la sesión: Evolution no las manda, y entra sólo con la cabecera `x-webhook-secret`.
+
+`telegram` está repartido por tema: `telegram-client.ts` (las llamadas a la Bot API), `telegram-text.ts` (los textos),
+`telegram-links.ts` (el vínculo y el panel), `telegram-outbox.ts` (la cola y el envío), `telegram-inbox.ts` (lo que
+llega al bot), `telegram-support.ts` (el soporte), `telegram-agenda.ts` (la agenda de un día), `telegram-setup.ts` (el
+bot y la pasada del cron) y `calendar-feed.ts` (el `.ics`). Las citas avisan por Telegram (`queueTelegramNotice`) y
+Telegram confirma citas: para que los dos módulos no se necesiten entre sí (regla 4), «✅ Confirmar» no importa el
+módulo de citas, sino que recibe `changeAppointmentStatus` como parámetro (`TelegramInboxDeps`); lo pasan
+`src/routes.ts` (al montar el webhook) y `scripts/telegram-poll.ts`. El webhook (`/api/telegram/webhook`) y el `.ics`
+(`/api/calendar/<enlace>.ics`) se montan en `src/app.ts` antes de la cabecera anti-CSRF y de la sesión: Telegram y
+los calendarios no las mandan. El webhook entra sólo con la cabecera `X-Telegram-Bot-Api-Secret-Token`.
 
 ### Pendientes (fase 2)
 
