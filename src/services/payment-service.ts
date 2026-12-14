@@ -4,6 +4,7 @@ import { appointmentColumns, paymentReceiptColumns } from "../core/db/columns.ts
 import { isUuid, many, one, pool, transaction, type Db } from "../core/db/pool.ts";
 import { AppError } from "../core/http/errors.ts";
 import { APPOINTMENT_PAGE_DAYS } from "../shared/lib/constants/business.ts";
+import { isPaymentConfirmed } from "../shared/lib/constants/payment.ts";
 import { isPriceVisible } from "../shared/lib/format.ts";
 import { addDaysISO, getZonedNow } from "../shared/lib/time.ts";
 import {
@@ -164,7 +165,8 @@ export const paymentService = {
       // Todas las cuentas: el paciente transfiere a cualquiera.
       ...withLegacyBankAccount(found.bankAccounts),
       receipts: (await readyReceipts(pool, appointment.id)).map(({ id, fileName, createdAt }) => ({ id, fileName, createdAt })),
-      paid: Boolean(appointment.paidAt),
+      // Un pago puesto al completar no está confirmado para el paciente: sigue viendo las cuentas (spec 065).
+      paid: isPaymentConfirmed(appointment),
       receiptsEnabled: Boolean(receiptStorage),
     };
   },
@@ -307,7 +309,11 @@ export const paymentService = {
     return { url: await storage.createDownloadUrl(receipt.storagePath, receipt.fileName) };
   },
 
-  /** Marca la cita como pagada (o lo deshace). */
+  /**
+   * Marca la cita como pagada (o lo deshace). Es el pago puesto a mano: deja el origen vacío (spec 065), y con él el
+   * paciente ve «Pago confirmado». Marcar una cita que quedó pagada al completarla confirma su pago y queda en la
+   * actividad aunque ya estuviera pagada.
+   */
   async setPaid(ctx: RequestContext, businessId: string, appointmentId: string, paid: unknown): Promise<Appointment> {
     const value = parseInput(z.boolean({ error: "Indica si la cita está pagada" }), paid);
     return transaction(async (db) => {
@@ -316,11 +322,11 @@ export const paymentService = {
       assertAppointmentInScope(await agendaScope(db, actor, businessId), before);
       const appointment = (await one<Appointment>(
         db,
-        `update appointments set paid_at = ${value ? "coalesce(paid_at, now())" : "null"}, updated_at = now()
+        `update appointments set paid_at = ${value ? "coalesce(paid_at, now())" : "null"}, paid_origin = null, updated_at = now()
           where id = $1 returning ${appointmentColumns()}`,
         [appointmentId],
       ))!;
-      if (Boolean(before.paidAt) !== value) {
+      if (value ? !isPaymentConfirmed(before) : before.paidAt !== null) {
         await logAudit(db, {
           businessId,
           actor,

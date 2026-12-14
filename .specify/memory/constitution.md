@@ -150,7 +150,16 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   pagadas», una entrada en la actividad por cita), en la lista de pacientes («Con pagos pendientes») y en Inicio.
   No se envía nada solo: el profesional lo recuerda por WhatsApp, a mano, con un mensaje amable que nunca dice
   «deuda». En Reportes, lo que antes se llamaba «Cobrado» se llama «Ingresos de citas atendidas» (las
-  completadas, pagadas o no) y al lado sale «Por cobrar». No hay pagos parciales ni saldos a favor.
+  completadas, pagadas o no) y al lado sale «Por cobrar». No hay pagos parciales ni saldos a favor. Desde la spec
+  065, completar una cita la deja pagada: «Por cobrar» sólo lleva las completadas a las que alguien les quitó el pago.
+- Completada es pagada (spec 065, 2026-12-14): en todos los negocios y sin interruptor, una cita que pasa a
+  Completada (la ficha, el tablero, «Por cerrar», «Cerrar todas», al crearla o al editarla) queda pagada, con el
+  origen «al completarla» y su entrada en la actividad. Quien no cobró usa «Quitar el pago». Si la cita sale de
+  Completada («Corregir estado»), se le quita el pago que no se puso a mano; el puesto a mano se conserva. La
+  migración 066 marcó las completadas de antes, con una entrada por negocio, y se puede deshacer por su origen. Para
+  el paciente sólo el pago puesto a mano está confirmado: con el otro sigue viendo las cuentas, el enlace de pago y
+  la subida del comprobante (opción A del dueño), y un premio de fidelización todavía ajusta el precio. En la ficha,
+  «Confirmar el pago» lo deja a mano cuando llega el comprobante.
 - La lista de espera (spec 047, 2026-11-12) la enciende sólo el propietario, en Configuración → Agenda
   (`bookingSettings.waitlist`, apagada al principio). Con ella, quien no encuentra una hora se anota desde la página
   de reservas (con el CAPTCHA, sin la cédula; como mucho 5 esperas abiertas por persona) o lo anota el equipo desde
@@ -530,4 +539,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.58.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-09
+**Versión**: 1.59.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-14

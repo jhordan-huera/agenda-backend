@@ -253,12 +253,19 @@ ok(
   statusOf(a1) === "confirmed" && statusOf(a3) === "confirmed" && statusOf(closedDone) === "completed" && statusOf(tomorrow) === "pending",
   "las de otras agendas, la ya cerrada y la que no terminó (de mañana) no cambian: nada se cierra solo",
 );
+// Completada es pagada (spec 065): además del cambio de estado, la entrada del pago puesto al completarla.
 const audit4 = auditOf(a4);
+const status4 = audit4.filter((line) => !line.startsWith("appointment.paid|"));
 ok(
-  audit4.length === 1 &&
-    audit4[0] === "appointment.completed|Marcó como completada la cita de Ana Cierre y Diego Cierre (" +
+  status4.length === 1 &&
+    status4[0] === "appointment.completed|Marcó como completada la cita de Ana Cierre y Diego Cierre (" +
       `${day(-1).split("-").reverse().join("/")} 20:00) (sin avisar al paciente)`,
   "una entrada en la actividad, como un cambio de estado normal (y dice que fue sin avisar al paciente)",
+  audit4,
+);
+ok(
+  audit4.length === 2 && audit4.some((line) => line.startsWith("appointment.paid|") && line.endsWith(" al completarla")),
+  "y la del pago, al completarla (spec 065)",
   audit4,
 );
 const change4 = sql(
@@ -302,7 +309,8 @@ ok(
   `van una detrás de otra: ${closedByElena ? "Elena la canceló primero y «Marcar todas» la saltó" : "«Marcar todas» la cerró primero y Elena recibe 409"}`,
   { together: together.body, single: single.status },
 );
-ok(auditOf(a3).length === 1, "una sola entrada en la actividad para esa cita", auditOf(a3));
+// Un solo cambio de estado (la del pago, si la cerró «Marcar todas», es aparte: spec 065).
+ok(auditOf(a3).filter((line) => !line.startsWith("appointment.paid|")).length === 1, "una sola entrada en la actividad para esa cita", auditOf(a3));
 ok(statusOf(a1) === "completed", "la otra cita de «Marcar todas» también queda completada");
 
 /* ======================================================================================== */

@@ -49,6 +49,7 @@ import {
   saveAppointment,
 } from "./appointment-fields.ts";
 import { assertStatusChange, changeAppointmentStatus, saveStatusChange, WITHOUT_NOTICE } from "./appointment-status.ts";
+import { syncCompletionPayment } from "./completion-payment.ts";
 
 /**
  * Los avisos por Telegram de «Editar» (spec 062), salvo a quien hizo el cambio: cancelada (a su agenda de antes),
@@ -188,6 +189,7 @@ export const appointmentService = {
         paymentToken: "",
         receiptAt: null,
         paidAt: null,
+        paidOrigin: null,
         clientConfirmations: [],
         series: null,
         cancelDetails,
@@ -246,7 +248,8 @@ export const appointmentService = {
       if (OPEN_STATUSES.has(appointment.status)) {
         await queueTelegramNotice(db, { kind: "new_appointment", appointmentId: appointment.id, actorUserId: actor.userId, data: { actorName: actor.name } });
       }
-      return appointment;
+      // Registrada ya Completada: queda pagada (spec 065).
+      return syncCompletionPayment(db, actor, null, appointment);
     });
   },
 
@@ -322,7 +325,8 @@ export const appointmentService = {
         changes: diffChanges(await appointmentForAudit(db, before), await appointmentForAudit(db, appointment), APPOINTMENT_FIELDS),
       });
       await queueUpdateNotices(db, before, appointment, actor);
-      return appointment;
+      // Pasar a Completada desde «Editar» la deja pagada (spec 065).
+      return syncCompletionPayment(db, actor, before, appointment);
     });
   },
 

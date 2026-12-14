@@ -27,6 +27,7 @@ import {
   resetsSchedule,
   saveAppointment,
 } from "./appointment-fields.ts";
+import { syncCompletionPayment } from "./completion-payment.ts";
 
 /**
  * Los cambios de estado de una cita: desde el panel (la ficha, «Por cerrar» y la corrección del propietario), la
@@ -100,7 +101,8 @@ export async function saveStatusChange(
     entityId: appointment.id,
     changes: diffChanges(await appointmentForAudit(db, before), await appointmentForAudit(db, appointment), APPOINTMENT_FIELDS),
   });
-  return appointment;
+  // Completada es pagada (spec 065): el pago se pone o se quita después de la entrada del cambio de estado.
+  return syncCompletionPayment(db, actor, before, appointment, origin?.actorName);
 }
 
 /**
