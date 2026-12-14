@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/063-soporte-telegram` (rama de trabajo: `dev`) · **Creada**: 2026-12-09
 
-**Estado**: Implementada (2026-12-10). Se publica el 2026-12-14 apagada, con la 062 (decisión del dueño): se activa al poner las claves y el grupo
+**Estado**: Publicada apagada (2026-12-14, PR back #96 y front #81), con la 062 (decisión del dueño): se activa al poner las claves y el grupo
 
 **Repos**:
 - **agenda-backend:**

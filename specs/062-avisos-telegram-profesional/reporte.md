@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Investigación**: [research.md](./research.md)
 
-**Estado**: Implementada en dev (2026-12-10); se publica el 2026-12-14 con Telegram apagado · **Fecha**: 2026-12-14
+**Estado**: Publicada (2026-12-14, PR back #96 y front #81), con Telegram apagado · **Fecha**: 2026-12-14
 
 **Repos**: los dos · **Migración**: Sí: `065_avisos_telegram.sql` (también trae la tabla de la spec 063)
 
