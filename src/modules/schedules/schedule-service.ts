@@ -84,6 +84,20 @@ export const scheduleService = {
 
 /* --------------------------------- Bloqueos ---------------------------------- */
 
+/** Citas pendientes o confirmadas dentro de un bloqueo: las de su agenda o, si es de todo el negocio, todas. */
+async function countAppointmentsInside(db: Db, block: BlockedTime): Promise<number> {
+  const row = await one<{ count: number }>(
+    db,
+    `select count(*)::int as count from appointments
+      where business_id = $1 and status in ('pending', 'confirmed')
+        and date between $2::date and $3::date
+        and ($4::uuid is null or professional_id = $4::uuid)
+        and ($5::boolean or (start_time < $7::time and end_time > $6::time))`,
+    [block.businessId, block.startDate, block.endDate, block.professionalId, block.allDay, block.startTime, block.endTime],
+  );
+  return row?.count ?? 0;
+}
+
 export const blockedTimeService = {
   /** Los de todo el negocio y los de cada agenda (el rol Profesional: los generales y los suyos). */
   async list(ctx: RequestContext, businessId: string): Promise<BlockedTime[]> {
@@ -129,13 +143,16 @@ export const blockedTimeService = {
         data.startDate === data.endDate
           ? formatNumericDate(data.startDate)
           : `${formatNumericDate(data.startDate)} – ${formatNumericDate(data.endDate)}`;
+      // El bloqueo no cancela las citas que ya había: el panel avisa y se bloquea «igualmente» (2026-12-15).
+      // Cuántas quedaron dentro va a la actividad.
+      const inside = await countAppointmentsInside(db, blockedTime);
       await logAudit(db, {
         businessId,
         actor,
         action: "blocked_time.created",
         entityType: "blocked_time",
         entityId: blockedTime.id,
-        summary: `Bloqueó ${professional ? `la agenda de ${professional.displayName}` : "la agenda de todo el negocio"}: ${data.reason} (${range}${data.allDay ? "" : `, ${data.startTime}–${data.endTime}`})`,
+        summary: `Bloqueó ${professional ? `la agenda de ${professional.displayName}` : "la agenda de todo el negocio"}: ${data.reason} (${range}${data.allDay ? "" : `, ${data.startTime}–${data.endTime}`})${inside === 0 ? "" : inside === 1 ? "; quedó 1 cita dentro" : `; quedaron ${inside} citas dentro`}`,
       });
       return blockedTime;
     });
