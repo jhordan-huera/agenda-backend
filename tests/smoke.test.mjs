@@ -134,6 +134,22 @@ r = await owner("POST", `${B}/blocked-times`, { reason: "Trámite", allDay: fals
 ok(r.status === 200 && r.body.startTime === "10:00", "crear bloqueo", r.body);
 r = await owner("DELETE", `${B}/blocked-times/${r.body.id}`);
 ok(r.status === 204, "borrar bloqueo");
+// Bloquear encima de una cita no la cancela: se puede (el panel avisa) y la actividad dice cuántas quedaron dentro.
+r = await owner("POST", `${B}/appointments`, { ...appt, date: addDays(today, 6), startTime: "20:00" });
+ok(r.status === 200, "cita para bloquear encima", r.body);
+const insideId = r.body.id;
+r = await owner("POST", `${B}/blocked-times`, { reason: "Feria", allDay: false, startDate: addDays(today, 6), endDate: addDays(today, 6), startTime: "19:30", endTime: "21:00" });
+ok(r.status === 200, "bloqueo encima de una cita", r.body);
+const overId = r.body.id;
+r = await owner("GET", `${B}/audit-logs?entityType=blocked_time&entityId=${overId}`);
+ok(r.body.entries?.[0]?.summary.endsWith("; quedó 1 cita dentro"), "la actividad dice que quedó 1 cita dentro", r.body.entries?.[0]?.summary);
+r = await owner("POST", `${B}/blocked-times`, { reason: "Trámite", allDay: false, startDate: addDays(today, 6), endDate: addDays(today, 6), startTime: "21:00", endTime: "22:00" });
+const besideId = r.body.id;
+r = await owner("GET", `${B}/audit-logs?entityType=blocked_time&entityId=${besideId}`);
+ok(r.status === 200 && !r.body.entries?.[0]?.summary.includes("dentro"), "pegado a la cita, sin citas dentro", r.body.entries?.[0]?.summary);
+await owner("DELETE", `${B}/blocked-times/${overId}`);
+await owner("DELETE", `${B}/blocked-times/${besideId}`);
+await owner("PATCH", `${B}/appointments/${insideId}/status`, { status: "cancelled", cancel: { reason: "patient_notified" } });
 
 console.log("Negocio y slug");
 r = await owner("PATCH", B, { bookingSettings: { ...(await owner("GET", B)).body.bookingSettings, maxAdvanceDays: 45 } });
