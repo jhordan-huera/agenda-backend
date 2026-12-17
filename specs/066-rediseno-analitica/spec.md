@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/066-rediseno-analitica` (rama de trabajo: `dev`) · **Creada**: 2026-12-17
 
-**Estado**: Implementada (2026-12-17)
+**Estado**: Publicada (2026-12-17, PR front #95 y back #100)
 
 **Repos**:
 - **agenda-front:** la página /admin/analytics y sus cinco pestañas.

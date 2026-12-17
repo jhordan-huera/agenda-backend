@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Implementada en dev · **Fecha**: 2026-12-17
+**Estado**: Publicada (2026-12-17, PR front #95 y back #100) · **Fecha**: 2026-12-17
 
 **Repos**: los dos (el código, sólo agenda-front; en agenda-backend, la spec y la constitución) · **Migración**: No
 
@@ -123,14 +123,13 @@ scratchpad, fuera del repo.
 - **Producción tiene 3 meses.** «Mes a mes» con 12 meses se ve en la tabla «Mes por mes», que crece una fila por mes.
 - **La constitución 1.60.0** cambia una regla de las gráficas sólo para esta página; las demás siguen sin animación y
   con «Ver como tabla».
-- **Sin commits todavía.** Se anotan aquí al subir los cambios.
 
 ## Commits
 
 | Repo | Commit | Mensaje |
 |---|---|---|
-| agenda-front | (pendiente) | Spec 066: analítica del super admin como «Tablero compacto» |
-| agenda-backend | (pendiente) | Spec 066: spec, plan, tareas, reporte y constitución 1.60.0 |
+| agenda-front | cca43c0 | Spec 066: la analítica del super admin como «Tablero compacto». (fusión 505ceca, PR #95) |
+| agenda-backend | 9488cd0 | Spec 066: rediseño de la analítica del super admin («Tablero compacto») y constitución 1.60.0. (fusión 0e2a52f, PR #100) |
 
 ## Cómo publicarlo
 
