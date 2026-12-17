@@ -451,6 +451,12 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   son los que ya significan algo, como los de la salud. Un pastel tiene como mucho 5 partes y «Otros». Cada gráfica
   tiene su frase para los lectores de pantalla, su ayuda con las cifras exactas y «Ver como tabla»; alto fijo, sin
   animación y, al cambiar de periodo, la anterior queda hasta que llega la nueva.
+- La analítica del super admin es un «Tablero compacto» (spec 066, 2026-12-17): una franja de cifras clave en todas
+  las pestañas y tarjetas de la misma altura en cada fila, sin donas. Ahí, y sólo ahí, las gráficas pueden moverse al
+  abrir una pestaña (las barras crecen desde su base y el panel entra con un fundido) y las cifras de la franja pueden
+  contar hasta su valor, todo en menos de un segundo, nada al filtrar, buscar u ordenar y nada con
+  `prefers-reduced-motion`. «Ver como tabla» va sólo donde las cifras no se ven escritas ni en una tabla de la misma
+  pestaña.
 
 ### VIII. Módulos con límites
 
@@ -539,4 +545,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.59.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-14
+**Versión**: 1.60.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-17
