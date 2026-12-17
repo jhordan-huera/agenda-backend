@@ -20,7 +20,7 @@
  * 021), tampoco. La foto diaria del tamaño de la base (spec 024), tampoco. Las invitaciones de calendario
  * de las citas que entran en la ventana de 14 días (spec 027), tampoco: salen con la misma cuenta de Gmail.
  * El cobro de las mensualidades (spec 029: el cobro de cada mes, el email de los tres días antes, el aviso
- * de cada comprobante y el borrado de los de más de 12 meses), tampoco. Los recordatorios del comprobante de
+ * de cada comprobante y el borrado de los de más de 3 meses), tampoco. Los recordatorios del comprobante de
  * pago (spec 039, desde las 9:00 de cada negocio con el interruptor), tampoco: el registro sólo lleva la cifra.
  *
  * Prueba local, sólo contra la base de `npm run dev:local` (puerto 54329). NUNCA con --env-file=.env: la
@@ -32,6 +32,7 @@
  *   env -i PATH="$PATH" HOME="$HOME" NODE_ENV=development DATABASE_URL=postgresql://postgres@127.0.0.1:54329/agenda FRONTEND_URL=http://localhost:5173 node scripts/cron.ts
  */
 import type { ScheduledTasksReport, SentEmail } from "../src/jobs/scheduled-tasks.ts";
+import { BILLING_RECEIPT_RETENTION_MONTHS } from "../src/shared/lib/constants/business.ts";
 import { formatShortDate } from "../src/shared/lib/format.ts";
 import type { EmailType } from "../src/shared/types/index.ts";
 import { env, notify, type Notice } from "./notify.ts";
@@ -470,13 +471,14 @@ export function describePushLine(report: ScheduledTasksReport, problem: string |
 }
 
 /**
- * "· mensualidades: cobros N · recordatorios N · comprobantes N (borrados, más de 12 meses: N)" (spec 029).
+ * "· mensualidades: cobros N · recordatorios N · comprobantes N (borrados, más de 3 meses: N)" (spec 029; el plazo,
+ * BILLING_RECEIPT_RETENTION_MONTHS).
  * Sólo cifras: el registro es público.
  */
 export function describeBillingLine(report: ScheduledTasksReport): string {
   if (!report.billing) return "";
   const { charges, reminders, receipts, receiptsPurged, voided } = report.billing;
-  return ` · mensualidades: cobros ${charges} · recordatorios ${reminders}${voided ? ` · anulados de suspendidos ${voided}` : ""} · comprobantes ${receipts} (borrados, más de 12 meses: ${
+  return ` · mensualidades: cobros ${charges} · recordatorios ${reminders}${voided ? ` · anulados de suspendidos ${voided}` : ""} · comprobantes ${receipts} (borrados, más de ${BILLING_RECEIPT_RETENTION_MONTHS} meses: ${
     receiptsPurged ?? "sin almacenamiento"
   })`;
 }

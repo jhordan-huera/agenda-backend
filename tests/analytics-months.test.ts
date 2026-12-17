@@ -190,7 +190,7 @@ expectRange("2026-03", ecuador("2026-03-15", "10:00"), "2026-03-01", "2026-03-15
 expectRange("2026-10", ecuador("2026-10-31", "10:00"), "2026-10-01", "2026-10-31", 30, info(true, "2026-09-01", "2026-10-01"), "el 31 de octubre: 30 días frente a septiembre completo (30)");
 expectRange("2027-01", ecuador("2027-01-31", "10:00"), "2027-01-01", "2027-01-31", 30, info(true, "2026-12-01", "2026-12-31"), "el 31 de enero: 30 días frente al 1 al 30 de diciembre");
 expectRange("2026-12", ecuador("2027-01-01", "07:00"), "2026-12-01", "2027-01-01", 31, info(false, "2026-11-01", "2026-12-01", true), "el 1 de enero, diciembre ya está cerrado (31 días)");
-ok(range("2026-07", NOW).month!.incomplete.activity && !range("2026-08", NOW).month!.incomplete.activity, "la actividad (5 meses): julio incompleto el 10 de diciembre, agosto completo");
+ok(range("2026-09", NOW).month!.incomplete.activity && !range("2026-10", NOW).month!.incomplete.activity, "la actividad (3 meses): septiembre incompleto el 10 de diciembre, octubre completo");
 ok(range("2026-11", NOW).month!.incomplete.bell && !range("2026-12", NOW).month!.incomplete.bell, "la campana (30 días): noviembre incompleto, diciembre completo");
 ok(same(periodRange({ days: 30 }, NOW), { from: "2026-11-10", to: "2026-12-10", days: 30 }), "30 días, como siempre: [hoy − 30, hoy)");
 

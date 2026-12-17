@@ -112,7 +112,7 @@ export const SERIES_MONTHS = 12;
 /** Meses sin foto que prepara el cron en una pasada (el primer día son todos los de antes de la 057). */
 export const MONTHS_PER_PASS = 24;
 /** Meses que la auditoría guarda las acciones (purge_audit_logs, migración 026): las cancelaciones y las importaciones. */
-export const AUDIT_KEEP_MONTHS = 5;
+export const AUDIT_KEEP_MONTHS = 3;
 
 /** Los emails al paciente que llevan el enlace «Tu cita» (y con él «Confirmo que voy»), además del recordatorio. */
 const LINK_EMAIL_TYPES: EmailType[] = [
@@ -983,7 +983,7 @@ const nextMonth = (month: AnalyticsMonth): AnalyticsMonth => monthOf(addMonthsIS
 /**
  * Al volver a preparar un mes (spec 057, RF-009), las cifras que salen de registros que se borran con el tiempo no
  * bajan: la campana (sus lecturas se borran a los 30 días), la importación y las cancelaciones con tiempo (la
- * actividad se borra a los 5 meses). Se quedan las de la foto anterior si eran mayores, y «incompleto» queda en
+ * actividad se borra a los 3 meses). Se quedan las de la foto anterior si eran mayores, y «incompleto» queda en
  * false si alguna preparación las tuvo completas. La adopción de la plataforma se vuelve a sumar.
  */
 export function keepPurged(previous: AnalyticsSnapshot, next: AnalyticsSnapshot): AnalyticsSnapshot {

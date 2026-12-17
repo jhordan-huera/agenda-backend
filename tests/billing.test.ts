@@ -9,7 +9,7 @@
 // el estado del propietario (bloqueado desde el día de pago, sin gracia) y «Por pagar» y «Atrasados» en
 // /admin (moviendo las fechas con sql), el comprobante (a «En revisión», con la campana y el ntfy del super
 // admin), aprobar, rechazar, pagado sin comprobante y anular (cada uno con su email y su actividad), quién ve
-// qué y la purga de los comprobantes de más de 12 meses.
+// qué y la purga de los comprobantes de más de 3 meses.
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { businessInput } from "./helpers/business.mjs";
@@ -848,7 +848,7 @@ console.log("El cron");
   const run = await runCron(ntfy.url);
   ntfy.close();
   ok(run.code === 0, "la pasada del cron termina bien", run.output.slice(-500));
-  ok(/mensualidades: cobros \d+ · recordatorios \d+ · comprobantes 2 \(borrados, más de 12 meses: \d+\)/.test(run.output), "el registro trae las cifras de las mensualidades", run.output.match(/mensualidades[^·]*·[^·]*·[^)]*\)/)?.[0]);
+  ok(/mensualidades: cobros \d+ · recordatorios \d+ · comprobantes 2 \(borrados, más de 3 meses: \d+\)/.test(run.output), "el registro trae las cifras de las mensualidades", run.output.match(/mensualidades[^·]*·[^·]*·[^)]*\)/)?.[0]);
   const notices = ntfy.received.filter((notice) => notice.title === "Agenda360: comprobante de mensualidad");
   ok(notices.length === 2 && notices[0].message.startsWith(`${centroName}\n`) && notices[0].message.includes("$9,99"), "un ntfy por comprobante, con el negocio en la primera línea y el monto", ntfy.received.map((n) => n.title));
   ok(!run.output.includes(centroName), "el registro público del cron no nombra al negocio");
@@ -986,13 +986,13 @@ console.log("Los precios de los planes en los cobros: desde el siguiente");
 
 /* ------------------------------------------------------------------ La purga ---- */
 
-console.log("La purga de los comprobantes de más de 12 meses");
+console.log("La purga de los comprobantes de más de 3 meses");
 {
   const paths = sql(`select storage_path from billing_receipts where charge_id = '${chargeId}' order by created_at`).split("\n");
   ok(paths.length === 2, "el cobro del Centro tiene sus dos comprobantes", paths);
-  sql(`update billing_receipts set created_at = now() - interval '13 months' where id = '${firstReceipt}'`);
+  sql(`update billing_receipts set created_at = now() - interval '4 months' where id = '${firstReceipt}'`);
   const purged = await billing.purgeOldBillingReceipts();
-  ok(purged === 1, "el cron borra el de hace 13 meses (y sólo ése)", purged);
+  ok(purged === 1, "el cron borra el de hace 4 meses (y sólo ése)", purged);
   ok(!existsSync(join(process.env.LOCAL_STORAGE_DIR!, "comprobantes", paths[0])), "su archivo ya no existe");
   ok(count(`select count(*) from billing_receipts where id = '${firstReceipt}'`) === 0, "ni su registro");
   ok(existsSync(join(process.env.LOCAL_STORAGE_DIR!, "comprobantes", paths[1])), "el reciente se conserva");

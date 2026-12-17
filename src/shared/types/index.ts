@@ -1851,7 +1851,7 @@ export interface AnalyticsMonthInfo {
   previousTo: ISODate;
   /**
    * Cifras que salen de registros que se borran con el tiempo y faltaban al prepararla: `bell`, las lecturas de la
-   * campana (30 días); `activity`, las cancelaciones con tiempo y la importación de pacientes (la actividad, 5 meses).
+   * campana (30 días); `activity`, las cancelaciones con tiempo y la importación de pacientes (la actividad, 3 meses).
    */
   incomplete: { bell: boolean; activity: boolean };
 }
