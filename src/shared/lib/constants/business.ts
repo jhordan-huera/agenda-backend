@@ -380,8 +380,8 @@ export const formatReferralAmount = formatUsdAmount;
 export const BILLING_OVERDUE_DAYS = 5;
 /** Días antes del día de pago en que le llega al propietario el email con el monto y las cuentas. */
 export const BILLING_REMINDER_DAYS = 3;
-/** Meses que se guardan los comprobantes de las mensualidades (contabilidad); después se borran solos. */
-export const BILLING_RECEIPT_RETENTION_MONTHS = 12;
+/** Meses que se guardan los comprobantes de las mensualidades; después se borran solos (3 desde el 2026-12-17, antes 12). */
+export const BILLING_RECEIPT_RETENTION_MONTHS = 3;
 
 /** El estado de un cobro, como lo ven el propietario y /admin. */
 export const BILLING_STATUS_LABELS: Record<BillingStatus, string> = {

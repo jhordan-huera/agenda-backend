@@ -336,7 +336,7 @@ export interface ScheduledTasksReport {
   importNotices?: BookingNotice[];
   /**
    * El cobro de las mensualidades (spec 029): los cobros creados en esta pasada, los recordatorios de los tres
-   * días antes, los comprobantes que llegaron desde la ejecución anterior y los de más de 12 meses que se
+   * días antes, los comprobantes que llegaron desde la ejecución anterior y los de más de 3 meses que se
    * borraron (null: sin almacenamiento). Sólo cifras: el registro es público.
    */
   /** `voided`: cobros sin pagar de negocios suspendidos que esta pasada anuló (2026-11-10). */
@@ -371,7 +371,7 @@ export interface ScheduledTasksReport {
    * una vez al día), si ya estaba, si era temprano o si falló (el cron siguió con lo demás).
    */
   databaseStats?: DatabaseStatsRefresh;
-  /** Registros de auditoría borrados por antigüedad (purge_audit_logs: sesiones 90 días, acciones 5 meses, historia clínica 5 años). */
+  /** Registros de auditoría borrados por antigüedad (purge_audit_logs: sesiones 90 días, acciones 3 meses, historia clínica 5 años). */
   auditPurged: number;
   /** Emails enviados (o fallidos) antes del último lunes a las 12:00 a los que se les borró el contenido. */
   emailContentPurged: number;

@@ -100,7 +100,7 @@ ok(
 ok(
   /Recordatorios: \d+ · invitaciones de calendario: \d+ · recordatorios de pago: \d+ · informes mensuales: \d+ · lista de espera: \d+ · encuestas: \d+ · controles: \d+ · reservas por la página: \d+ · pacientes nuevos del panel: \d+ · citas del panel: \d+ · series del panel: \d+ · series canceladas: \d+ · cambios de estado: \d+ · cambios de cuenta: \d+ · importaciones: \d+ · enviados/.test(run.output) &&
     // Los recordatorios del comprobante de pago (spec 039) y el cobro de las mensualidades (spec 029): sólo cifras.
-    /· mensualidades: cobros \d+ · recordatorios \d+ · comprobantes \d+ \(borrados, más de 12 meses: \d+\)/.test(run.output) &&
+    /· mensualidades: cobros \d+ · recordatorios \d+ · comprobantes \d+ \(borrados, más de 3 meses: \d+\)/.test(run.output) &&
     !/@/.test(run.output),
   "el registro (público en GitHub) sólo lleva cifras, ningún email",
   run.output.slice(-300),
@@ -313,7 +313,7 @@ ok(
 console.log("Las mensualidades en el registro y en ntfy (spec 029)");
 ok(
   describeBillingLine({ ...base, billing: { charges: 2, reminders: 1, receipts: 3, receiptsPurged: null } }) ===
-    " · mensualidades: cobros 2 · recordatorios 1 · comprobantes 3 (borrados, más de 12 meses: sin almacenamiento)" && describeBillingLine(base) === "",
+    " · mensualidades: cobros 2 · recordatorios 1 · comprobantes 3 (borrados, más de 3 meses: sin almacenamiento)" && describeBillingLine(base) === "",
   "la línea del registro: sólo cifras",
 );
 const billingNotice = { title: "Agenda360: comprobante de mensualidad", message: "Centro\nMensualidad de noviembre: $9,99", priority: 3, tags: ["receipt"], click: "/admin/billing" };

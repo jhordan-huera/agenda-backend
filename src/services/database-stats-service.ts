@@ -71,7 +71,7 @@ export const QUERY_TEXT_MAX = 160;
  * Cada tabla de Agenda360 en palabras, con su regla de borrado tal como está en el código (spec 024):
  * - cron_runs: cada lunes a las 12:00 se borran las pasadas de antes (src/jobs/scheduled-tasks.ts);
  * - notifications: el contenido, cada lunes a las 12:00 (purgeOldEmailContent; los que siguen en cola no se tocan);
- * - audit_logs: purge_audit_logs (migración 026): 5 meses, las sesiones 90 días y la historia clínica 5 años;
+ * - audit_logs: purge_audit_logs (migraciones 026 y 067): 3 meses, las sesiones 90 días y la historia clínica 5 años;
  * - sessions, login_challenges y temporary_passwords: deleteExpiredSessions, al caducar (las contraseñas temporales,
  *   un día después de vencer o de usarse);
  * - panel_notices: NOTICE_DAYS = 30 (cleanupPanelNotices; sus lecturas, en cascada);
@@ -92,7 +92,7 @@ export const QUERY_TEXT_MAX = 160;
  */
 export const TABLE_INFO: Record<string, { label: string; retention: string }> = {
   notifications: { label: "Emails (cola e historial)", retention: "El contenido, cada lunes al mediodía; queda el registro" },
-  audit_logs: { label: "Actividad", retention: "5 meses (las sesiones, 90 días; la historia clínica, 5 años)" },
+  audit_logs: { label: "Actividad", retention: "3 meses (las sesiones, 90 días; la historia clínica, 5 años)" },
   cron_runs: { label: "Registro del cron", retention: "Cada lunes al mediodía" },
   appointments: { label: "Citas", retention: "Nunca" },
   appointment_clients: { label: "Pacientes de cada cita (sesiones de pareja)", retention: "Nunca" },
@@ -117,7 +117,7 @@ export const TABLE_INFO: Record<string, { label: string; retention: string }> = 
   plan_change_requests: { label: "Solicitudes de cambio de plan", retention: "Nunca" },
   payment_receipts: { label: "Comprobantes de pago (registro)", retention: "3 meses después de la cita (las subidas sin terminar, al día)" },
   billing_charges: { label: "Cobros de las mensualidades", retention: "Nunca" },
-  billing_receipts: { label: "Comprobantes de las mensualidades (registro)", retention: "12 meses (las subidas sin terminar, al día)" },
+  billing_receipts: { label: "Comprobantes de las mensualidades (registro)", retention: "3 meses (las subidas sin terminar, al día)" },
   users: { label: "Cuentas", retention: "Nunca" },
   sessions: { label: "Sesiones abiertas", retention: "Al caducar (como mucho 30 días)" },
   login_challenges: { label: "Verificación en dos pasos (códigos por usar)", retention: "Al caducar" },
