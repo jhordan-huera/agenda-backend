@@ -44,6 +44,7 @@ import type {
   AdminBusinessSummary,
   AdminGrowthBusiness,
   AdminGrowthDetail,
+  AdminPending,
   AdminPlanRequest,
   AdminUserSummary,
   AuditChange,
@@ -76,7 +77,7 @@ import { authorizeSuperAdmin, parseInput, requireUser, type RequestContext } fro
 import { fileStorage, imageStorage, receiptStorage, removeFolder } from "../core/file-storage.ts";
 import { releaseImages } from "./image-service.ts";
 import { receiptPaths, removeReceiptFiles } from "./payment-service.ts";
-import { adminReferralsOf, setReferredByOnCreate } from "./referral-service.ts";
+import { adminReferralsOf, pendingRewardsCount, setReferredByOnCreate } from "./referral-service.ts";
 import { appOrigin, PASSWORD_MASK, queueEmail } from "./notifications.ts";
 import { getPlatformSettings } from "../core/platform-settings.ts";
 import { assertRoleAllowed, assertUserLimit, countsForPlanSql } from "../core/plan-limits.ts";
@@ -490,6 +491,20 @@ function assertCanManageAccount(ctx: RequestContext, target: User, action: strin
 }
 
 export const adminService = {
+  /**
+   * Lo que espera una respuesta del super admin, para los números del menú (spec 067): se pide cada 3 minutos con
+   * el panel abierto, así que sólo cuenta, sin las listas ni las cifras del Resumen.
+   */
+  async getPending(ctx: RequestContext): Promise<AdminPending> {
+    authorizeSuperAdmin(ctx);
+    const [billing, requests, referralRewards] = await Promise.all([
+      billingCounts(pool),
+      one<{ count: number }>(pool, "select count(*)::int as count from plan_change_requests where status = 'pending'"),
+      pendingRewardsCount(pool),
+    ]);
+    return { billing, planRequests: requests?.count ?? 0, referralRewards };
+  },
+
   async getStats(ctx: RequestContext): Promise<PlatformStats> {
     authorizeSuperAdmin(ctx);
     const month = getZonedNow(DEFAULT_TIMEZONE).date.slice(0, 7);
