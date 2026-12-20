@@ -26,6 +26,7 @@ GET /api/admin/emails
 GET /api/admin/growth
 GET /api/admin/notices
 GET /api/admin/notices/unread
+GET /api/admin/pending
 GET /api/admin/plan-prices
 GET /api/admin/plan-requests
 GET /api/admin/platform-admins

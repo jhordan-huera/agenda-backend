@@ -312,6 +312,10 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   - el super admin, sus cuatro avisos en /admin, y en modo soporte no ve la del negocio.
 
   Leer no se registra en la actividad (2026-10-15).
+- El menú de /admin lleva un número en las páginas donde algo espera una respuesta del super admin: «Cobros»
+  (comprobantes por revisar y mensualidades atrasadas, no las que siguen en plazo), «Planes» (solicitudes sin
+  responder, que también se resuelven ahí) y «Resumen» (descuentos por referidos sin aplicar). Baja al
+  resolverlo, no al verlo; sin nada pendiente no hay número (spec 067, 2026-12-20).
 - La analítica de /admin (spec 016) sólo la ve el super admin, sólo con cifras por negocio (nunca
   datos de pacientes), y se prepara una vez al día con el cron, fuera de Vercel (2026-10-15). Sólo
   salen los negocios activos: un suspendido no está ni en las cifras ni en los totales, y si se suspende
@@ -545,4 +549,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.60.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-17
+**Versión**: 1.61.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-20
