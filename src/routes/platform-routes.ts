@@ -245,6 +245,11 @@ adminRoutes.get(
   "/stats",
   handle((req) => adminService.getStats(req.ctx)),
 );
+// Los números del menú (spec 067): lo que espera una respuesta en Cobros, Planes y Resumen. Sólo cuenta.
+adminRoutes.get(
+  "/pending",
+  handle((req) => adminService.getPending(req.ctx)),
+);
 // El detalle de las tarjetas de «Crecimiento del mes» (spec 042): sólo cifras por negocio, nunca pacientes ni
 // citas sueltas. Se pide al abrir un panel del Resumen, no al cargarlo.
 adminRoutes.get(

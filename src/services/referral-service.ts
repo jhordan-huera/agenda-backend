@@ -138,6 +138,16 @@ export async function adminReferralsOf(db: Db, businessId: string): Promise<Admi
 }
 
 /** La tarjeta «Recomienda Agenda360» del propietario (Configuración → Negocio). */
+/** Cuántos descuentos hay en «Descuentos por referidos» (los de `listRewards`), para el menú de /admin (spec 067). */
+export async function pendingRewardsCount(db: Db): Promise<number> {
+  const row = await one<{ count: number }>(
+    db,
+    `select count(*)::int as count from businesses r
+      where r.referred_by is not null and r.referral_reward_applied_at is null and ${qualifiedSql("r")} and not ${inOpenChargeSql("r")}`,
+  );
+  return row?.count ?? 0;
+}
+
 export const referralService = {
   /**
    * Su código, su enlace, cuántos recomendó y cuántos se quedaron (activos a los 30 días, o con el

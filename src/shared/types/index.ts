@@ -1409,6 +1409,19 @@ export interface PlatformStats {
   billing?: { inReview: number; overdue: number };
 }
 
+/**
+ * Lo que espera una respuesta del super admin, para los números de su menú (spec 067). Baja al resolverlo, no al
+ * verlo. Sólo cifras, con los mismos criterios que las páginas donde se resuelve.
+ */
+export interface AdminPending {
+  /** «Cobros»: los comprobantes por revisar y las mensualidades atrasadas (como `PlatformStats.billing`). */
+  billing: { inReview: number; overdue: number };
+  /** «Planes»: las solicitudes de cambio de plan sin responder. */
+  planRequests: number;
+  /** «Resumen»: los descuentos por referidos ganados y sin aplicar (spec 023). */
+  referralRewards: number;
+}
+
 export interface AdminBusinessSummary {
   business: Business;
   owner: { id: string; name: string; email: string } | null;
