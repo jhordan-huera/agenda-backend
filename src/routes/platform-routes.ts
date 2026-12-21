@@ -370,8 +370,9 @@ adminRoutes.post(
   "/referral-rewards/:businessId/apply",
   handle((req) => adminReferralService.applyReward(req.ctx, req.params.businessId)),
 );
-// «Cobros» (spec 029): los cobros de las mensualidades por estado (?status=in_review|due|overdue|paid|
-// rejected|void), sus comprobantes y las acciones del super admin. Sin caché, como toda la API.
+// «Cobros» (spec 029): los cobros de las mensualidades de un mes (?month=AAAA-MM, spec 068) o por estado
+// (?status=in_review|due|overdue|paid|rejected|void), sus comprobantes y las acciones del super admin. Sin caché,
+// como toda la API.
 adminRoutes.get(
   "/billing",
   handle((req) => adminBillingService.list(req.ctx, req.query)),

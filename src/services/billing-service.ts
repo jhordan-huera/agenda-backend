@@ -12,9 +12,10 @@ import {
 import { describePlanPrice, effectiveMonthlyFee, planMonthlyPrice } from "../shared/lib/constants/plans.ts";
 import { emailTemplates, type BillingEmailData } from "../shared/lib/email/templates.ts";
 import { formatDate, formatSupportContact } from "../shared/lib/format.ts";
-import { addDaysISO, addMonthsISO, dayOfMonthISO, daysBetween, getZonedNow } from "../shared/lib/time.ts";
+import { addDaysISO, addMonthsISO, dayOfMonthISO, daysBetween, endOfMonthISO, getZonedNow } from "../shared/lib/time.ts";
 import {
   adminBillingFilterSchema,
+  adminBillingMonthSchema,
   billingPaidSchema,
   billingReasonSchema,
   businessBillingSchema,
@@ -788,17 +789,42 @@ interface AdminChargeRow extends AdminBillingCharge {
 }
 
 /**
+ * Los días desde el día de pago, en la zona del negocio. `$1` es el momento en que se pregunta: las consultas que
+ * lo usan lo llevan primero.
+ */
+const DAYS_SINCE_SQL = "(($1::timestamptz at time zone b.timezone)::date - c.due_date)";
+
+/**
  * Cada cobro, en un filtro. Los por pagar se separan por los días desde su día de pago, sólo para el super
  * admin (el propietario no tiene gracia): «Por pagar» antes de BILLING_OVERDUE_DAYS y «Atrasados» desde ahí.
  */
 const FILTER_SQL: Record<AdminBillingFilter, string> = {
   in_review: "c.status = 'in_review'",
-  due: `c.status = 'due' and (now() at time zone b.timezone)::date - c.due_date < ${BILLING_OVERDUE_DAYS}`,
-  overdue: `c.status = 'due' and (now() at time zone b.timezone)::date - c.due_date >= ${BILLING_OVERDUE_DAYS}`,
+  due: `c.status = 'due' and ${DAYS_SINCE_SQL} < ${BILLING_OVERDUE_DAYS}`,
+  overdue: `c.status = 'due' and ${DAYS_SINCE_SQL} >= ${BILLING_OVERDUE_DAYS}`,
   paid: "c.status = 'paid'",
   rejected: "c.status = 'rejected'",
   void: "c.status = 'void'",
 };
+
+/** «'in_review', <valor>, 'due', <valor>…»: una cifra por filtro, para json_build_object. */
+const perFilter = (valueOf: (where: string) => string) =>
+  Object.entries(FILTER_SQL)
+    .map(([key, where]) => `'${key}', ${valueOf(where)}`)
+    .join(", ");
+
+/**
+ * La fecha que pone a un cobro en un mes (spec 068), en la zona del negocio: la del pago si está pagado («Cobrado» es
+ * el dinero que entró ese mes), la de la anulación si está anulado (es su último cambio posible) y, si sigue abierto,
+ * su día de pago.
+ */
+const MONTH_DATE_SQL = `case c.status when 'paid' then (c.paid_at at time zone b.timezone)::date
+  when 'void' then (c.updated_at at time zone b.timezone)::date else c.due_date end`;
+
+/** El orden de la vista de un mes: por revisar, atrasados, por pagar y rechazados (el más antiguo primero), pagados y anulados. */
+const MONTH_ORDER_SQL = `case when c.status = 'in_review' then 0 when ${FILTER_SQL.overdue} then 1
+    when c.status in ('due', 'rejected') then 2 when c.status = 'paid' then 3 else 4 end,
+  case when c.status not in ('paid', 'void') then c.due_date end, coalesce(c.paid_at, c.updated_at) desc, b.name`;
 
 /** Cobros por página de /admin → Cobros, como mucho. */
 const ADMIN_LIST_SIZE = 200;
@@ -915,40 +941,66 @@ export const adminBillingService = {
     });
   },
 
-  /** Los cobros de un filtro (los pendientes, el más antiguo primero; los demás, el último cambio primero) y las cifras de cada uno. */
-  async list(ctx: RequestContext, query: Record<string, unknown>): Promise<AdminBillingList> {
+  /**
+   * Los cobros de /admin → Cobros y las cifras de cada estado.
+   * - Con `month` (spec 068), la vista de ese mes: lo confirmado y lo anulado en él y lo que sigue abierto. En el mes
+   *   actual, lo abierto es de cualquier mes: una deuda de antes no se esconde, y coincide con el número del menú. Con
+   *   `status`, sólo los de ese estado.
+   * - Sin `month`, los de un filtro, de cualquier mes: los pendientes, el más antiguo primero; los demás, el último
+   *   cambio primero.
+   */
+  async list(ctx: RequestContext, query: Record<string, unknown>, at: Date = new Date()): Promise<AdminBillingList> {
     authorizeSuperAdmin(ctx);
-    const filter = parseInput(adminBillingFilterSchema, typeof query.status === "string" && query.status !== "" ? query.status : undefined);
+    const month = query.month === undefined ? null : parseInput(adminBillingMonthSchema, query.month);
+    const status = typeof query.status === "string" && query.status !== "" ? query.status : undefined;
+    const filter = month && status === undefined ? null : parseInput(adminBillingFilterSchema, status);
+    const currentMonth = todayIn(DEFAULT_TIMEZONE, at).slice(0, 7);
+
+    const params: unknown[] = [at.toISOString()];
+    let scope = "true";
+    if (month) {
+      params.push(`${month}-01`, endOfMonthISO(`${month}-01`));
+      scope = `(${MONTH_DATE_SQL} between $2::date and $3::date${month === currentMonth ? " or c.status not in ('paid', 'void')" : ""})`;
+    }
     const pendingFirst = filter === "in_review" || filter === "due" || filter === "overdue";
-    const [rows, counts] = await Promise.all([
+    const order = month ? MONTH_ORDER_SQL : pendingFirst ? "c.due_date, b.name" : "c.updated_at desc";
+
+    const [rows, totals] = await Promise.all([
       many<AdminChargeRow>(
         pool,
         `select ${CHARGE_COLUMNS}, json_build_object('id', b.id, 'name', b.name) as business,
                 c.paid_note as "paidNote", nullif(trim(u.first_name || ' ' || u.last_name), '') as "reviewedByName",
-                c.updated_at as "updatedAt", (now() at time zone b.timezone)::date - c.due_date as "daysSince"
+                c.updated_at as "updatedAt", ${DAYS_SINCE_SQL} as "daysSince"
            from billing_charges c
            join businesses b on b.id = c.business_id
            left join users u on u.id = c.reviewed_by
-          where ${FILTER_SQL[filter]}
-          order by ${pendingFirst ? "c.due_date, b.name" : "c.updated_at desc"}, c.id
-          limit $1`,
-        [ADMIN_LIST_SIZE],
+          where ${scope} and ${filter ? `(${FILTER_SQL[filter]})` : "true"}
+          order by ${order}, c.id
+          limit $${params.length + 1}`,
+        [...params, ADMIN_LIST_SIZE],
       ),
-      one<Record<AdminBillingFilter, number>>(
+      one<Pick<AdminBillingList, "counts" | "amounts" | "months">>(
         pool,
-        `select ${Object.entries(FILTER_SQL)
-          .map(([key, where]) => `count(*) filter (where ${where})::int as "${key}"`)
-          .join(", ")}
-           from billing_charges c join businesses b on b.id = c.business_id`,
+        `select json_build_object(${perFilter((where) => `count(*) filter (where ${where})`)}) as counts,
+                json_build_object(${perFilter((where) => `coalesce(sum(c.amount) filter (where ${where}), 0)`)}) as amounts,
+                (select coalesce(array_agg(distinct to_char(${MONTH_DATE_SQL}, 'YYYY-MM')), '{}')
+                   from billing_charges c join businesses b on b.id = c.business_id) as months
+           from billing_charges c join businesses b on b.id = c.business_id
+          where ${scope}`,
+        params,
       ),
     ]);
+    const { counts, amounts, months } = totals!;
     return {
       charges: rows.map(({ daysSince, ...charge }) => ({
         ...charge,
-        // Los días que le faltan a un cobro por pagar para salir en «Atrasados» (como FILTER_SQL).
+        // Los días que le faltan a un cobro por pagar para salir en «Atrasados» (como FILTER_SQL) y los que lleva.
         overdueInDays: charge.status === "due" ? Math.max(0, Math.min(BILLING_OVERDUE_DAYS, BILLING_OVERDUE_DAYS - daysSince)) : 0,
+        daysLate: charge.status === "due" ? Math.max(0, daysSince) : 0,
       })),
-      counts: counts!,
+      counts,
+      amounts,
+      months: [...new Set([...months, currentMonth])].sort().reverse(),
     };
   },
 
