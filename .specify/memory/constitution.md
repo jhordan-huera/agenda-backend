@@ -316,6 +316,10 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   (comprobantes por revisar y mensualidades atrasadas, no las que siguen en plazo), «Planes» (solicitudes sin
   responder, que también se resuelven ahí) y «Resumen» (descuentos por referidos sin aplicar). Baja al
   resolverlo, no al verlo; sin nada pendiente no hay número (spec 067, 2026-12-20).
+- «Cobros» del super admin es un «Tablero compacto» (spec 068, 2026-12-20): una franja con el dinero por revisar,
+  atrasado, por pagar y cobrado, que también filtra; una fila por cobro y un panel con el comprobante y la decisión. Con
+  el mes actual sale todo lo pendiente, también lo de meses anteriores; con uno pasado, sólo lo suyo. «Cobrado» va por la
+  fecha en que se confirmó. «Confirmar pago» no pide otra ventana. Las fotos se ven en el panel; los PDF, en otra pestaña.
 - La analítica de /admin (spec 016) sólo la ve el super admin, sólo con cifras por negocio (nunca
   datos de pacientes), y se prepara una vez al día con el cron, fuera de Vercel (2026-10-15). Sólo
   salen los negocios activos: un suspendido no está ni en las cifras ni en los totales, y si se suspende
@@ -549,4 +553,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.61.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-20
+**Versión**: 1.62.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-20

@@ -1633,6 +1633,8 @@ export interface AdminBillingCharge extends BillingCharge {
    * día y 0 desde el sexto (0 también si no está por pagar). Sólo para el super admin.
    */
   overdueInDays: number;
+  /** Días desde el día de pago de un cobro por pagar, en la zona del negocio; 0 en los demás estados (spec 068). */
+  daysLate: number;
   /** Lo que escribió el super admin al marcarlo pagado sin comprobante (sólo lo ve él). */
   paidNote: string | null;
   /** Quién lo marcó pagado, lo rechazó o lo anuló (null: nadie todavía, o ya no existe la cuenta). */
@@ -1640,10 +1642,17 @@ export interface AdminBillingCharge extends BillingCharge {
   updatedAt: ISODateTime;
 }
 
-/** /admin → Cobros: los de un filtro y cuántos hay en cada uno. */
+/**
+ * /admin → Cobros: los cobros de un mes (spec 068) o los de un filtro, y las cifras de cada uno. Las cifras suman
+ * todos los de la vista, aunque la lista llegue a su tope.
+ */
 export interface AdminBillingList {
   charges: AdminBillingCharge[];
   counts: Record<AdminBillingFilter, number>;
+  /** La suma de cada estado, en dólares. */
+  amounts: Record<AdminBillingFilter, number>;
+  /** Los meses que tienen algún cobro en su vista, y el actual, del más nuevo al más antiguo. */
+  months: AnalyticsMonth[];
 }
 
 /* ------------------------------------------ Analítica del super admin (spec 016) -- */
