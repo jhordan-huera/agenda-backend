@@ -216,6 +216,11 @@ export const adminBillingFilterSchema = z
   .enum(["in_review", "due", "overdue", "paid", "rejected", "void"], { error: "Filtro de cobros no válido" })
   .default("in_review");
 
+/** El mes de /admin → Cobros (spec 068): «AAAA-MM». */
+export const adminBillingMonthSchema = z
+  .string({ error: "El mes es AAAA-MM." })
+  .regex(/^\d{4}-(0[1-9]|1[0-2])$/, { error: "El mes es AAAA-MM." });
+
 export type BusinessBillingInput = z.infer<typeof businessBillingSchema>;
 export type PlanPricesInput = z.infer<typeof planPricesSchema>;
 export type BillingReasonInput = z.infer<typeof billingReasonSchema>;

@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/067-numeros-del-menu` (rama de trabajo: `dev`) · **Creada**: 2026-12-20
 
-**Estado**: Implementada en `dev`, sin publicar
+**Estado**: Publicada (2026-12-20, PR backend #105 y front #99)
 
 **Repos**: agenda-backend (la consulta, su prueba y esta spec) y agenda-front (el menú y la página Planes). Sin
 migración. La beta no lo lleva por ahora.
