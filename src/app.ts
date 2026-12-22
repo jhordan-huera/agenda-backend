@@ -134,7 +134,9 @@ function databaseProblem(error: unknown): string {
   return "otro";
 }
 
-/** La comprobación de la base, compartida y guardada 5 s si salió bien (spec 070). */
+/** Lo que se reutiliza una comprobación correcta de la base en /api/health (spec 070). */
+const HEALTH_CACHE_MS = 5_000;
+/** La comprobación de la base, compartida y guardada HEALTH_CACHE_MS si salió bien. */
 const checkDatabase = sharedHealthCheck(
   () =>
     pool.query("select 1").then(
@@ -144,7 +146,7 @@ const checkDatabase = sharedHealthCheck(
         return { problem: databaseProblem(error), code: (error as { code?: string })?.code ?? null };
       },
     ),
-  5_000,
+  HEALTH_CACHE_MS,
 );
 
 /** Estado del servicio y de la conexión a la base de datos. */

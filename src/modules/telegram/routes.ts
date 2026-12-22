@@ -1,8 +1,8 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { Router, type RequestHandler } from "express";
 import { config } from "../../core/config.ts";
 import { AppError } from "../../core/http/errors.ts";
 import { handle, limitRequests } from "../../core/http/handlers.ts";
+import { sameSecret } from "../../core/http/secrets.ts";
 import { calendarFeed, publicFeedInfo } from "./calendar-feed.ts";
 import { handleTelegramUpdate, type TelegramInboxDeps } from "./telegram-inbox.ts";
 import { createLinkCode, disconnectFromPanel, resetCalendarFeed, telegramStatus } from "./telegram-links.ts";
@@ -39,13 +39,10 @@ telegramRoutes.post(
   handle((req) => resetCalendarFeed(req.ctx, req.params.businessId, req.params.professionalId)),
 );
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest();
-
 /** La clave del webhook, comparada en tiempo constante por su huella: ni la longitud se nota (spec 070). */
 function hasWebhookSecret(header: unknown): boolean {
   const secret = config.telegram?.webhookSecret;
-  if (!secret || typeof header !== "string") return false;
-  return timingSafeEqual(sha256(header), sha256(secret));
+  return Boolean(secret) && typeof header === "string" && sameSecret(header, secret!);
 }
 
 /** Los intentos con una clave equivocada, por IP: 20 cada 15 minutos (spec 070). Los mensajes de verdad no cuentan. */

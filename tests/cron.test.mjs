@@ -203,13 +203,24 @@ const oldReceipt = sql(
    select business_id, id, 'viejo.png', 'image/png', 10, '${brokenPath}', 'ready' from a returning id`,
 ).split("\n")[0];
 const runsBefore = Number(sql("select count(*) from cron_runs"));
+received.length = 0;
 run = await runScript();
 const broken = lastRun().report;
 ok(run.code === 0 && Number(sql("select count(*) from cron_runs")) === runsBefore + 1, "con una limpieza fallando, la pasada termina y guarda su registro", run.output.slice(-600));
 ok(
-  broken.cleanupFailures?.length === 1 && broken.cleanupFailures[0] === "comprobantes viejos" && broken.analytics && broken.push && broken.databaseStats,
+  broken.cleanupFailures?.length === 1 &&
+    broken.cleanupFailures[0] === "comprobantes viejos" &&
+    broken.receiptsPurged === 0 &&
+    broken.push &&
+    broken.analytics?.status !== "failed" &&
+    broken.databaseStats?.status !== "failed",
   "el informe nombra la limpieza que falló y el cron siguió con los avisos, la analítica y la foto de la base",
-  broken.cleanupFailures,
+  { failures: broken.cleanupFailures, analytics: broken.analytics?.status, databaseStats: broken.databaseStats?.status },
+);
+ok(
+  received.some((n) => /Limpiezas que fallaron[^\n]*comprobantes viejos/.test(n.message ?? "")),
+  "y avisa por ntfy, para que no pase inadvertida",
+  received.map((n) => n.title),
 );
 ok(/limpiezas que fallaron: comprobantes viejos/.test(run.output), "la línea del cron la nombra", run.output.slice(-600));
 ok(sql(`select count(*) from payment_receipts where id = '${oldReceipt}'`) === "1", "el comprobante queda para la próxima pasada");

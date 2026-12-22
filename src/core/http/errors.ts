@@ -133,8 +133,13 @@ export const notFoundHandler: RequestHandler = (_req, _res, next) => {
  * avisan además a Sentry (spec 044); los previstos (AppError) no.
  */
 export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
-  // La respuesta ya empezó a salir: no se puede responder otra vez. Express cierra la conexión (spec 070).
-  if (res.headersSent) return next(error);
+  // La respuesta ya empezó a salir: no se puede responder otra vez. Se registra y se avisa, y Express cierra la
+  // conexión (spec 070).
+  if (res.headersSent) {
+    console.error("Error con la respuesta ya enviada:", errorForLog(error));
+    reportError(error, req, 500);
+    return next(error);
+  }
   const appError = error instanceof AppError ? error : (fromBodyParserError(error) ?? fromDatabaseError(error));
   if (!appError && isDatabaseUnavailable(error)) {
     console.error("No hay conexión con la base de datos:", (error as Error).message);
