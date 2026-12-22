@@ -247,6 +247,30 @@ ok(publicEvent?.tags.usuario === "paciente" && publicEvent.tags.negocio === unde
 ok(expected.code === 409 && events.length === 4, "un AppError no se avisa", events.length);
 for (const e of events) ok(leaks(e.raw).length === 0 && !e.raw.includes("psicovalle"), `«${e.event.transaction}» sin datos del paciente ni el nombre del negocio`, leaks(e.raw));
 
+console.log("\nUna promesa rechazada sin manejar no tumba el proceso (spec 070)");
+await clearInbox();
+const guarded = spawnSync(
+  process.execPath,
+  [
+    "--input-type=module",
+    "-e",
+    [
+      "const { catchUnhandledRejections } = await import('./src/core/process-guards.ts');",
+      "const { reportUnhandledRejection, flushErrorReports } = await import('./src/core/error-reports.ts');",
+      "catchUnhandledRejections(reportUnhandledRejection);",
+      "Promise.reject(new Error('rechazo de prueba'));",
+      "await new Promise((resolve) => setTimeout(resolve, 100));",
+      "await flushErrorReports();",
+      "console.log('sigue vivo');",
+    ].join(" "),
+  ],
+  { env: process.env, encoding: "utf8" },
+);
+ok(guarded.status === 0 && guarded.stdout.includes("sigue vivo"), "el proceso sigue vivo tras el rechazo", { status: guarded.status, err: guarded.stderr.slice(-300) });
+ok(/Promesa rechazada sin manejar/.test(guarded.stderr) && guarded.stderr.includes("rechazo de prueba"), "y queda en el registro", guarded.stderr.slice(-300));
+const rejection = (await waitFor(1)).find((e) => e.event.transaction === "sin petición");
+ok(rejection?.event.tags.estado === "rechazo sin manejar" && rejection.event.tags.usuario === undefined, "se avisa a Sentry, sin ruta ni usuario", rejection?.event.tags);
+
 console.log("\nSólo con un DSN, y en local sólo a un Sentry de este equipo");
 const sentryOf = (dsn: string) => {
   const out = spawnSync(process.execPath, ["--input-type=module", "-e", "const { config } = await import('./src/core/config.ts'); console.log(JSON.stringify(config.sentry));"], {

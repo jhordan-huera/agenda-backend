@@ -185,19 +185,17 @@ export async function flushErrorReports(): Promise<void> {
 }
 
 /**
- * Avisa a Sentry de un error inesperado (500) o de la base sin responder (503). No espera el envío ni lo hace
- * fallar: si algo sale mal al armar o enviar el aviso, la respuesta a la persona es la misma.
+ * Arma y envía el aviso: la ruta tal como está en el código (o «sin petición») y las etiquetas, en ese orden. No lo
+ * hace fallar nada: si algo sale mal al armarlo o enviarlo, la respuesta a la persona es la misma.
  */
-export function reportError(error: unknown, req: Request, status: 500 | 503): void {
+function send(error: unknown, route: string, tags: Record<string, string>): void {
   if (!config.sentry) return;
   try {
     const values = exceptionChain(error);
     const main = values[values.length - 1];
-    const route = routeTemplate(req);
     // El mismo error en la misma ruta: los de la base pasan casi siempre por el mismo ayudante (db/pool.ts).
     if (!allowed(`${route}|${main.type}|${main.value}`, Date.now())) return;
 
-    const business = BUSINESS_IN_PATH.exec((req.originalUrl ?? "").split("?")[0])?.[1];
     const eventId = randomUUID().replaceAll("-", "");
     const event = {
       event_id: eventId,
@@ -208,13 +206,7 @@ export function reportError(error: unknown, req: Request, status: 500 | 503): vo
       ...(config.release ? { release: config.release } : {}),
       transaction: route,
       exception: { values },
-      tags: {
-        ruta: route,
-        estado: String(status),
-        usuario: userType(req),
-        servidor: config.onLambda ? "lambda" : config.onVercel ? "vercel" : "local",
-        ...(business ? { negocio: business.toLowerCase() } : {}),
-      },
+      tags: { ruta: route, ...tags },
       contexts: { runtime: { name: "node", version: process.version } },
       sdk: { name: "agenda360.api", version: "1.0.0" },
     };
@@ -223,4 +215,30 @@ export function reportError(error: unknown, req: Request, status: 500 | 503): vo
   } catch {
     warnOnce("no se pudo armar");
   }
+}
+
+const server = () => (config.onLambda ? "lambda" : config.onVercel ? "vercel" : "local");
+
+/**
+ * Avisa a Sentry de un error inesperado (500) o de la base sin responder (503). No espera el envío ni lo hace
+ * fallar: si algo sale mal al armar o enviar el aviso, la respuesta a la persona es la misma.
+ */
+export function reportError(error: unknown, req: Request, status: 500 | 503): void {
+  if (!config.sentry) return;
+  try {
+    const business = BUSINESS_IN_PATH.exec((req.originalUrl ?? "").split("?")[0])?.[1];
+    send(error, routeTemplate(req), {
+      estado: String(status),
+      usuario: userType(req),
+      servidor: server(),
+      ...(business ? { negocio: business.toLowerCase() } : {}),
+    });
+  } catch {
+    warnOnce("no se pudo armar");
+  }
+}
+
+/** Una promesa rechazada que nadie manejó (ver process-guards.ts): fuera de una petición, sin ruta ni usuario. */
+export function reportUnhandledRejection(error: unknown): void {
+  send(error, "sin petición", { estado: "rechazo sin manejar", servidor: server() });
 }

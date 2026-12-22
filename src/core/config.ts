@@ -27,7 +27,13 @@ const envSchema = z.object({
     .transform((value) => (/^\d+$/.test(value) ? Number(value) : value)),
   // En Vercel cada instancia abre su propio grupo de conexiones: con 3 por instancia no se agotan
   // las del pooler de Supabase en un pico de tráfico. En local, 10.
-  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(process.env.VERCEL ? 3 : 10),
+  // Lambda abre un pool por instancia y escala con las peticiones: 2 (lo que pide el README) aunque falte la variable (spec 070).
+  DATABASE_POOL_MAX: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .default(process.env.AWS_LAMBDA_FUNCTION_NAME ? 2 : process.env.VERCEL ? 3 : 10),
   REMINDER_JOB_INTERVAL_MINUTES: z.coerce.number().int().min(0).default(5),
   // Sólo servidor local: cada cuántos minutos pasa el paso de las invitaciones de calendario del cron (spec
   // 027; 0 = desactivado). Las pruebas lo apagan.
@@ -239,6 +245,10 @@ function telegramBot(appUrl: string): TelegramBot | null {
   if (problems.length > 0) {
     console.warn(`Avisos por Telegram apagados: ${problems.join("; ")}.`);
     return null;
+  }
+  // El README pide 32 o más: con menos, el bot sigue (apagarlo lo cortaría sin avisar), pero se pide cambiarla (spec 070).
+  if (webhookSecret.length < 32) {
+    console.warn("TELEGRAM_WEBHOOK_SECRET tiene menos de 32 caracteres: cámbiala por una más larga (ver el README).");
   }
   const support = env.TELEGRAM_SUPPORT_CHAT_ID;
   const supportChatId = support && /^-\d{5,16}$/.test(support) ? Number(support) : null;

@@ -132,7 +132,9 @@ export const notFoundHandler: RequestHandler = (_req, _res, next) => {
  * Responde cada error con su código y su mensaje. Los inesperados (500) y la base sin responder (503) se
  * avisan además a Sentry (spec 044); los previstos (AppError) no.
  */
-export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
+  // La respuesta ya empezó a salir: no se puede responder otra vez. Express cierra la conexión (spec 070).
+  if (res.headersSent) return next(error);
   const appError = error instanceof AppError ? error : (fromBodyParserError(error) ?? fromDatabaseError(error));
   if (!appError && isDatabaseUnavailable(error)) {
     console.error("No hay conexión con la base de datos:", (error as Error).message);
