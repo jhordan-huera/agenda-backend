@@ -36,14 +36,21 @@ const inOpenChargeSql = (alias: string) =>
  * que ya las use. La más antigua primero (así las usa el siguiente cobro).
  */
 export async function availableRewardIds(db: Db, referrerId: string): Promise<string[]> {
-  const rows = await many<{ id: string }>(
+  return (await availableRewardIdsByReferrer(db, [referrerId])).get(referrerId) ?? [];
+}
+
+/** availableRewardIds de varios negocios en una sola consulta (los próximos cobros, spec 069), en el mismo orden. */
+export async function availableRewardIdsByReferrer(db: Db, referrerIds: string[]): Promise<Map<string, string[]>> {
+  const rows = await many<{ id: string; referrerId: string }>(
     db,
-    `select r.id from businesses r
-      where r.referred_by = $1 and r.referral_reward_applied_at is null and ${qualifiedSql("r")} and not ${inOpenChargeSql("r")}
+    `select r.id, r.referred_by as "referrerId" from businesses r
+      where r.referred_by = any($1::uuid[]) and r.referral_reward_applied_at is null and ${qualifiedSql("r")} and not ${inOpenChargeSql("r")}
       order by r.created_at, r.id`,
-    [referrerId],
+    [referrerIds],
   );
-  return rows.map((row) => row.id);
+  const byReferrer = new Map<string, string[]>();
+  for (const row of rows) byReferrer.set(row.referrerId, [...(byReferrer.get(row.referrerId) ?? []), row.id]);
+  return byReferrer;
 }
 
 /** Marca aplicados los descuentos de estas recomendaciones (al pagarse el cobro que los usa). Devuelve cuántos. */

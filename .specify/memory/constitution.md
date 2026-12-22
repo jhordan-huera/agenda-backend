@@ -320,6 +320,9 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   atrasado, por pagar y cobrado, que también filtra; una fila por cobro y un panel con el comprobante y la decisión. Con
   el mes actual sale todo lo pendiente, también lo de meses anteriores; con uno pasado, sólo lo suyo. «Cobrado» va por la
   fecha en que se confirmó. «Confirmar pago» no pide otra ventana. Las fotos se ven en el panel; los PDF, en otra pestaña.
+  Sin nada por revisar, atrasado ni por pagar, la franja cede su lugar a la tarjeta «Todo al día», con lo cobrado, y en
+  el mes actual salen los «Próximos cobros»: cada negocio que se cobra, su próximo día de pago y el monto esperado, con
+  la misma cuenta que el cobro y el email de aviso. En la franja, las cifras en cero dicen «Nada» (spec 069, 2026-12-22).
 - La analítica de /admin (spec 016) sólo la ve el super admin, sólo con cifras por negocio (nunca
   datos de pacientes), y se prepara una vez al día con el cron, fuera de Vercel (2026-10-15). Sólo
   salen los negocios activos: un suspendido no está ni en las cifras ni en los totales, y si se suspende
@@ -553,4 +556,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.62.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-20
+**Versión**: 1.63.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-22

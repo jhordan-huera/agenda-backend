@@ -9,8 +9,8 @@ import type { RequestContext } from "../src/core/context.ts";
 import type { AdminBillingFilter, AdminBillingList, AdminPending } from "../src/shared/types/index.ts";
 
 const { ok, done } = checks();
-const { pool } = await import("../src/core/db/pool.ts");
-const { adminBillingService } = await import("../src/services/billing-service.ts");
+const { pool, transaction } = await import("../src/core/db/pool.ts");
+const { adminBillingService, ensureCharge, upcomingCharges } = await import("../src/services/billing-service.ts");
 
 const admin = await login("admin@demo.com");
 const owner = await login("jhordan@demo.com"); // Propietario de «Centro Profesional».
@@ -139,6 +139,52 @@ r = await admin("GET", "/admin/billing");
 ok(r.status === 200 && r.body.charges.length === 1 && r.body.charges[0].status === "in_review", "sin mes ni estado, los comprobantes por revisar, como siempre", r.body.charges);
 r = await admin("GET", "/admin/billing?status=paid");
 ok(r.body.charges.length === 1 && r.body.counts.rejected === 1, "y sin mes, un estado con todos sus meses", r.body.counts);
+
+console.log("Los próximos cobros (spec 069)");
+// Sólo se cobran los que se preparan aquí: el resto, sin día de pago.
+sql("delete from billing_charges");
+sql("update businesses set referred_by = null, referral_reward_applied_at = null");
+sql("update subscriptions set billing_day = null, billing_start = null");
+const NUTRI = idOf("nutrivida");
+const BELLA = idOf("estudio-bella");
+const schedule = (business: string, plan: string, fee: string, day: number) =>
+  sql(`update subscriptions set plan = '${plan}', monthly_fee = ${fee}, billing_day = ${day}, billing_start = '2031-01-${String(day).padStart(2, "0")}'
+        where business_id = '${business}'`);
+schedule(CENTRO, "pro", "20", 25);
+schedule(DENTAL, "pro", "15", 20);
+schedule(FISIO, "pro", "0", 10); // Cortesía.
+schedule(NUTRI, "pro", "9.99", 22);
+sql(`update businesses set status = 'suspended' where id = '${NUTRI}'`);
+schedule(BELLA, "free", "null", 21);
+// Una recomendación de Centro que ya se quedó (activa y con más de 30 días) y está libre.
+sql(`update businesses set referred_by = '${CENTRO}', status = 'active', created_at = now() - interval '40 days' where id = '${BELLA}'`);
+
+let upcoming = await upcomingCharges(pool, AT);
+ok(
+  same(upcoming.map((item) => [item.business.id, item.dueDate, item.amount]), [[DENTAL, "2031-03-20", 15], [CENTRO, "2031-03-25", 18.5]]),
+  "salen los que se cobran, por fecha: Dental hoy (sin cobro todavía) y Centro el 25 con su recomendación; ni la cortesía, ni el suspendido, ni el gratuito",
+  upcoming,
+);
+ok(
+  upcoming[1]!.baseAmount === 20 && upcoming[1]!.referralDiscount === 1.5 && upcoming[1]!.referralCount === 1,
+  "el desglose: la mensualidad, el descuento y cuántas recomendaciones",
+  upcoming[1],
+);
+await transaction((db) => ensureCharge(db, DENTAL, AT));
+upcoming = await upcomingCharges(pool, AT);
+ok(upcoming[0]?.business.id === CENTRO && upcoming[1]?.dueDate === "2031-04-20", "con el cobro de hoy ya creado, el de Dental pasa al mes siguiente", upcoming);
+await transaction((db) => ensureCharge(db, CENTRO, new Date("2031-03-25T15:00:00Z")));
+ok(
+  sql(`select amount || ' ' || base_amount || ' ' || referral_discount || ' ' || cardinality(referral_ids) from billing_charges where business_id = '${CENTRO}' and due_date = '2031-03-25'`) ===
+    "18.50 20.00 1.50 1",
+  "el monto esperado es el del cobro que se crea ese día, al centavo",
+  sql(`select amount, base_amount, referral_discount from billing_charges where business_id = '${CENTRO}'`),
+);
+const marchView = await view({ month: "2031-03" });
+ok(marchView.upcoming.length === 2, "el mes actual trae los próximos cobros", marchView.upcoming);
+ok((await view({ month: "2031-02" })).upcoming.length === 0 && (await view({})).upcoming.length === 0, "un mes pasado, o sin mes, no los trae");
+r = await owner("GET", `/admin/billing?month=${today.slice(0, 7)}`);
+ok(r.status === 403 && r.body.upcoming === undefined, "un propietario no los ve", r.status);
 
 await pool.end();
 done("de los cobros por mes");
