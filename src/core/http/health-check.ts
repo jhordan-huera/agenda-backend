@@ -1,4 +1,4 @@
-/** Por qué no conecta la base (sin datos sensibles), o null si respondió. */
+/** Por qué no conecta la base, sin datos sensibles. La comprobación devuelve null si la base respondió. */
 export type DatabaseFailure = { problem: string; code: string | null };
 
 /**

@@ -54,6 +54,9 @@ const overlaps = sql(`select count(*) from appointments a join appointments b on
   and a.professional_id = b.professional_id and a.date = b.date and a.start_time < b.end_time and b.start_time < a.end_time
   where a.status in ('pending','confirmed','completed') and b.status in ('pending','confirmed','completed')`);
 ok(overlaps === "0", "en la base no hay dos citas activas que se solapen", overlaps);
+const booked = sql(`select count(*) from appointments a join clients c on c.id = a.client_id
+  where c.email like 'sim_@example.com' and a.status in ('pending','confirmed')`);
+ok(booked === "1", "y queda exactamente una cita de las 8 personas", booked);
 
 console.log(failures ? `\n${failures} prueba(s) fallaron` : "\nTodas las pruebas de las reservas simultáneas pasaron");
 process.exitCode = failures ? 1 : 0;

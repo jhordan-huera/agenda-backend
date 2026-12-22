@@ -45,9 +45,9 @@
 ## Fase 6: Cierre
 
 - [X] T018 `npm run typecheck`, `npm run check:modules` (informe igual que antes) y `npm test` entero.
-- [ ] T019 Segunda pasada de los cinco agentes de la auditoría (solo lectura, en worktrees) sobre `dev` con los
+- [X] T019 Segunda pasada de los cinco agentes de la auditoría (solo lectura, en worktrees) sobre `dev` con los
   arreglos; anotar lo nuevo.
-- [ ] T020 reporte.md y commit en `dev` (sin push).
+- [X] T020 reporte.md y commit en `dev` (sin push).
 
 ## Dependencias
 

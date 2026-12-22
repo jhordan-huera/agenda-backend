@@ -264,12 +264,25 @@ const guarded = spawnSync(
       "console.log('sigue vivo');",
     ].join(" "),
   ],
-  { env: process.env, encoding: "utf8" },
+  { env: process.env, encoding: "utf8", timeout: 15_000 },
 );
 ok(guarded.status === 0 && guarded.stdout.includes("sigue vivo"), "el proceso sigue vivo tras el rechazo", { status: guarded.status, err: guarded.stderr.slice(-300) });
 ok(/Promesa rechazada sin manejar/.test(guarded.stderr) && guarded.stderr.includes("rechazo de prueba"), "y queda en el registro", guarded.stderr.slice(-300));
 const rejection = (await waitFor(1)).find((e) => e.event.transaction === "sin petición");
 ok(rejection?.event.tags.estado === "rechazo sin manejar" && rejection.event.tags.usuario === undefined, "se avisa a Sentry, sin ruta ni usuario", rejection?.event.tags);
+
+console.log("\nUn error con la respuesta ya enviada no se responde otra vez (spec 070)");
+{
+  const { errorHandler } = await import("../src/core/http/errors.ts");
+  let wrote = false;
+  let passed: unknown = null;
+  const sentRes = { headersSent: true, status: () => ((wrote = true), sentRes), json: () => ((wrote = true), sentRes) };
+  errorHandler(new Error("falla a mitad de la descarga"), { method: "GET", originalUrl: "/api/x" } as never, sentRes as never, (error?: unknown) => {
+    passed = error;
+  });
+  ok(passed instanceof Error && !wrote, "no escribe otra respuesta: pasa el error a Express, que cierra la conexión", { wrote, passed: String(passed) });
+  await clearInbox();
+}
 
 console.log("\nSólo con un DSN, y en local sólo a un Sentry de este equipo");
 const sentryOf = (dsn: string) => {

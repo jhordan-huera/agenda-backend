@@ -582,8 +582,9 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
   const security = await findLoginAttacks(previous?.ranAt ?? null);
   const purged = await cleanup("actividad vieja", () => one<{ deleted: number }>(pool, "select purge_audit_logs() as deleted"), null);
   const emailContentPurged = await cleanup("contenido de emails viejos", purgeOldEmailContent, 0);
-  const receiptsPurged = await cleanup("comprobantes viejos", purgeOldReceipts, null);
-  const billingReceiptsPurged = await cleanup("comprobantes de mensualidades viejos", purgeOldBillingReceipts, null);
+  // Si fallan, 0 (null quiere decir «sin almacenamiento»): el fallo lo dice cleanupFailures.
+  const receiptsPurged = await cleanup("comprobantes viejos", purgeOldReceipts, 0);
+  const billingReceiptsPurged = await cleanup("comprobantes de mensualidades viejos", purgeOldBillingReceipts, 0);
   const unusedImagesDeleted = await cleanup("imágenes sin usar", deleteUnusedImageUploads, 0);
   const rateLimitsPurged = await cleanup("límites vencidos", deleteExpiredRateLimits, 0);
   // Corte en "ahora": lo enviado hasta aquí cuenta en esta ejecución y no en la siguiente.

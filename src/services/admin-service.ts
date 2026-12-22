@@ -415,6 +415,7 @@ async function systemHealth(): Promise<PlatformStats["health"]> {
               (select count(*) from notifications where status = 'queued')::int as queued,
               (select ran_at from cron_runs order by ran_at desc limit 1) as "cronAt",
               (select coalesce((report->>'reminderFailures')::int, 0) + coalesce((report->'emails'->>'failed')::int, 0)
+                      + coalesce(jsonb_array_length(report->'cleanupFailures'), 0)
                  from cron_runs order by ran_at desc limit 1) as "cronFailures",
               (select count(*) from audit_logs
                 where action = 'session.login_failed' and created_at > now() - interval '24 hours')::int as "failedLogins",
