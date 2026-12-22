@@ -1653,6 +1653,21 @@ export interface AdminBillingList {
   amounts: Record<AdminBillingFilter, number>;
   /** Los meses que tienen algún cobro en su vista, y el actual, del más nuevo al más antiguo. */
   months: AnalyticsMonth[];
+  /** Los próximos cobros de cada negocio que se cobra (spec 069): sólo con el mes actual; con otro, vacía. */
+  upcoming: AdminUpcomingCharge[];
+}
+
+/**
+ * El próximo cobro de un negocio (spec 069): no se guarda, se calcula al pedir la lista. Su próximo día de pago que
+ * todavía no tiene cobro y el monto con la mensualidad de hoy, con la misma cuenta que el cobro y el email de aviso.
+ */
+export interface AdminUpcomingCharge {
+  business: { id: string; name: string };
+  dueDate: ISODate;
+  baseAmount: number;
+  referralDiscount: number;
+  referralCount: number;
+  amount: number;
 }
 
 /* ------------------------------------------ Analítica del super admin (spec 016) -- */

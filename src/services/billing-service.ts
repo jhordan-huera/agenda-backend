@@ -28,6 +28,7 @@ import type {
   AdminBillingCharge,
   AdminBillingFilter,
   AdminBillingList,
+  AdminUpcomingCharge,
   AdminBusinessBilling,
   AuditChange,
   BankAccount,
@@ -49,7 +50,7 @@ import { countActiveProfessionals } from "../core/plan-limits.ts";
 import { getPlanPrices, getPlatformBankAccounts, getPlatformSettings } from "../core/platform-settings.ts";
 import { notifyBillingReceipt } from "./push-notices.ts";
 import { matchesDeclaredType, SIGNATURE_BYTES } from "../core/file-signature.ts";
-import { applyRewards, availableRewardIds } from "./referral-service.ts";
+import { applyRewards, availableRewardIds, availableRewardIdsByReferrer } from "./referral-service.ts";
 
 /**
  * El cobro de las mensualidades por transferencia (spec 029, migración 049).
@@ -252,9 +253,14 @@ interface ChargeAmounts {
  * quedan para el cobro siguiente. En centavos, para no arrastrar decimales.
  */
 async function chargeAmounts(db: Db, businessId: string, monthlyFee: number): Promise<ChargeAmounts> {
+  return amountsWith(monthlyFee, await availableRewardIds(db, businessId));
+}
+
+/** La cuenta de chargeAmounts con las recomendaciones libres ya leídas: la usan el cobro, el aviso y los próximos cobros. */
+function amountsWith(monthlyFee: number, availableIds: string[]): ChargeAmounts {
   const feeCents = Math.round(monthlyFee * 100);
   const perReferral = Math.round(REFERRAL_DISCOUNT * 100);
-  const referralIds = (await availableRewardIds(db, businessId)).slice(0, Math.ceil(feeCents / perReferral));
+  const referralIds = availableIds.slice(0, Math.ceil(feeCents / perReferral));
   const discountCents = Math.min(referralIds.length * perReferral, feeCents);
   return { baseAmount: feeCents / 100, referralDiscount: discountCents / 100, amount: (feeCents - discountCents) / 100, referralIds };
 }
@@ -464,6 +470,49 @@ async function nextUnbilledDue(db: Db, target: BillingTarget, today: ISODate, mo
   const due = nextDueFrom(today, target.billingDay, target.billingStart);
   const billed = await one(db, "select 1 from billing_charges where business_id = $1 and due_date = $2", [target.businessId, due]);
   return billed ? nextDueFrom(addDaysISO(due, 1), target.billingDay, target.billingStart) : due;
+}
+
+/** Un negocio que genera cobros, con sus agendas activas (sólo cuentan en Business sin tope), para los próximos cobros. */
+type UpcomingTarget = BillingTarget & { billingDay: number; billingStart: ISODate; activeAgendas: number };
+
+/**
+ * Los próximos cobros (spec 069): por cada negocio que genera cobros (BILLABLE_SQL), su próximo día de pago que
+ * todavía no tiene cobro (como nextUnbilledDue) y el monto con la mensualidad de hoy menos sus recomendaciones libres,
+ * con la cuenta del cobro y del email de aviso (feeOf y amountsWith). Sin reservarlas: las toma el cobro. Los de
+ * mensualidad 0 no salen. En 4 consultas, sin importar cuántos negocios haya; el resto, en memoria. Del más cercano al
+ * más lejano y, el mismo día, por nombre. `at`: el momento (las pruebas lo mueven).
+ */
+export async function upcomingCharges(db: Db, at: Date = new Date()): Promise<AdminUpcomingCharge[]> {
+  const targets = await many<UpcomingTarget>(
+    db,
+    `select t.*, (select count(*)::int from professionals p where p.business_id = t."businessId" and p.is_active) as "activeAgendas"
+       from (${TARGET_SQL} where ${BILLABLE_SQL}) t`,
+  );
+  if (targets.length === 0) return [];
+  const ids = targets.map((target) => target.businessId);
+  const [planPrices, billed, rewards] = await Promise.all([
+    getPlanPrices(db),
+    // Desde dos días antes de hoy en el servidor: cubre el «hoy» de cualquier zona.
+    many<{ businessId: string; dueDate: ISODate }>(
+      db,
+      `select business_id as "businessId", to_char(due_date, 'YYYY-MM-DD') as "dueDate"
+         from billing_charges where business_id = any($1::uuid[]) and due_date >= current_date - 2`,
+      [ids],
+    ),
+    availableRewardIdsByReferrer(db, ids),
+  ]);
+  const billedDues = new Set(billed.map((row) => `${row.businessId}:${row.dueDate}`));
+  const upcoming: AdminUpcomingCharge[] = [];
+  for (const target of targets) {
+    const agendas = target.plan !== "business" ? 1 : (target.maxProfessionals ?? target.activeAgendas);
+    const monthlyFee = effectiveMonthlyFee(target, agendas, planPrices);
+    if (monthlyFee <= 0) continue;
+    const due = nextDueFrom(todayIn(target.timezone, at), target.billingDay, target.billingStart);
+    const dueDate = billedDues.has(`${target.businessId}:${due}`) ? nextDueFrom(addDaysISO(due, 1), target.billingDay, target.billingStart) : due;
+    const { baseAmount, referralDiscount, amount, referralIds } = amountsWith(monthlyFee, rewards.get(target.businessId) ?? []);
+    upcoming.push({ business: { id: target.businessId, name: target.businessName }, dueDate, baseAmount, referralDiscount, referralCount: referralIds.length, amount });
+  }
+  return upcoming.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.business.name.localeCompare(b.business.name, "es"));
 }
 
 /**
@@ -965,7 +1014,7 @@ export const adminBillingService = {
     const pendingFirst = filter === "in_review" || filter === "due" || filter === "overdue";
     const order = month ? MONTH_ORDER_SQL : pendingFirst ? "c.due_date, b.name" : "c.updated_at desc";
 
-    const [rows, totals] = await Promise.all([
+    const [rows, totals, upcoming] = await Promise.all([
       many<AdminChargeRow>(
         pool,
         `select ${CHARGE_COLUMNS}, json_build_object('id', b.id, 'name', b.name) as business,
@@ -989,6 +1038,8 @@ export const adminBillingService = {
           where ${scope}`,
         params,
       ),
+      // Los próximos cobros sólo tienen sentido en el mes actual (spec 069).
+      month === currentMonth ? upcomingCharges(pool, at) : Promise.resolve([]),
     ]);
     const { counts, amounts, months } = totals!;
     return {
@@ -1001,6 +1052,7 @@ export const adminBillingService = {
       counts,
       amounts,
       months: [...new Set([...months, currentMonth])].sort().reverse(),
+      upcoming,
     };
   },
 
