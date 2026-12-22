@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/068-rediseno-cobros` (rama de trabajo: `dev`) · **Creada**: 2026-12-20
 
-**Estado**: Aprobada por el dueño del producto e implementada en `dev` (2026-12-20), sin publicar
+**Estado**: Publicada (2026-12-20, PR backend #107 y front #101)
 
 **Repos**:
 - **agenda-backend:** la lista de cobros por mes y la suma en dólares de cada estado. Sin migración.
