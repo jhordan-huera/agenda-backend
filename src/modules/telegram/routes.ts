@@ -1,8 +1,8 @@
-import { timingSafeEqual } from "node:crypto";
 import { Router, type RequestHandler } from "express";
 import { config } from "../../core/config.ts";
 import { AppError } from "../../core/http/errors.ts";
 import { handle, limitRequests } from "../../core/http/handlers.ts";
+import { sameSecret } from "../../core/http/secrets.ts";
 import { calendarFeed, publicFeedInfo } from "./calendar-feed.ts";
 import { handleTelegramUpdate, type TelegramInboxDeps } from "./telegram-inbox.ts";
 import { createLinkCode, disconnectFromPanel, resetCalendarFeed, telegramStatus } from "./telegram-links.ts";
@@ -39,19 +39,25 @@ telegramRoutes.post(
   handle((req) => resetCalendarFeed(req.ctx, req.params.businessId, req.params.professionalId)),
 );
 
-/** La clave del webhook, comparada en tiempo constante. */
+/** La clave del webhook, comparada en tiempo constante por su huella: ni la longitud se nota (spec 070). */
 function hasWebhookSecret(header: unknown): boolean {
   const secret = config.telegram?.webhookSecret;
-  if (!secret || typeof header !== "string") return false;
-  const given = Buffer.from(header);
-  const expected = Buffer.from(secret);
-  return given.length === expected.length && timingSafeEqual(given, expected);
+  return Boolean(secret) && typeof header === "string" && sameSecret(header, secret!);
 }
 
-const requireWebhookSecret: RequestHandler = (req, _res, next) => {
+/** Los intentos con una clave equivocada, por IP: 20 cada 15 minutos (spec 070). Los mensajes de verdad no cuentan. */
+const wrongSecretLimit = limitRequests({
+  name: "telegram-webhook",
+  windowMinutes: 15,
+  max: 20,
+  message: "Demasiados intentos con una clave equivocada. Espera unos minutos.",
+});
+
+const requireWebhookSecret: RequestHandler = (req, res, next) => {
   if (!config.telegram) throw new AppError("not_found", "Telegram no está configurado.");
-  if (!hasWebhookSecret(req.headers["x-telegram-bot-api-secret-token"])) throw new AppError("unauthorized", "Clave del webhook inválida.");
-  next();
+  if (hasWebhookSecret(req.headers["x-telegram-bot-api-secret-token"])) return next();
+  // Cuenta el intento: pasado el tope responde 429 el límite; si no, 401 como siempre.
+  return wrongSecretLimit(req, res, (error?: unknown) => next(error ?? new AppError("unauthorized", "Clave del webhook inválida.")));
 };
 
 /** La entrada del bot, con el cambio de estado de las citas que recibe de src/routes.ts (ver telegram-inbox.ts). */

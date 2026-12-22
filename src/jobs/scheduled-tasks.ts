@@ -40,6 +40,7 @@ import { saveDailyDatabaseStats, type DatabaseStatsRefresh } from "../services/d
 import { deleteUnusedImageUploads } from "../services/image-service.ts";
 import { deleteStalePendingReceipts, purgeOldReceipts } from "../services/payment-service.ts";
 import { processEmailQueue, scrubEmails, type EmailQueueReport } from "../services/mailer.ts";
+import { LOGIN_ALERT_ATTEMPTS } from "../core/login-alerts.ts";
 import { maskEmail, shortName } from "../core/masking.ts";
 import { runMonthlyReportJob } from "../services/monthly-report.ts";
 import { runDailyAgendaJob, runPaymentReminderJob, runReminderJob } from "../services/notifications.ts";
@@ -386,6 +387,8 @@ export interface ScheduledTasksReport {
   unusedImagesDeleted: number | null;
   /** Cuentas caducadas de los límites de intentos, borradas. */
   rateLimitsPurged: number;
+  /** Las limpiezas que fallaron en esta pasada (spec 070): el cron siguió con lo demás. Sólo si hubo alguna. */
+  cleanupFailures?: string[];
   /**
    * El registro del cron de cada lunes: las pasadas borradas y si se devolvió su espacio (VACUUM). Sólo en la
    * primera pasada desde el lunes a las 12:00, la que borra.
@@ -418,8 +421,6 @@ export interface LoginAlert {
   attempts: number;
 }
 
-/** Intentos fallidos que hacen saltar la alerta, dentro de la última hora. */
-const LOGIN_ALERT_ATTEMPTS = 10;
 /** Intentos fallidos en la última hora, sumando todas las cuentas del equipo, que avisan (revisión 2026-11-18). */
 const TEAM_TOTAL_ALERT_ATTEMPTS = 50;
 /** Intentos fallidos en cuentas de pacientes, o cuentas puestas en espera, en la última hora que avisan. */
@@ -560,18 +561,32 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
     return null;
   });
   const whatsappPurged = await purgeOldMessages().catch(() => 0);
-  await deleteExpiredSessions();
-  await deleteExpiredPatientSessions();
-  await deleteStalePendingAttachments();
-  await deleteStalePendingReceipts();
-  await deleteStalePendingBillingReceipts();
+  // Las limpiezas no cortan la pasada (spec 070): si una falla (el almacenamiento caído, por ejemplo), se
+  // registra, el informe la nombra y el cron sigue con los avisos, la analítica y su registro. Lo que no
+  // borraron se reintenta en la próxima pasada.
+  const cleanupFailures: string[] = [];
+  const cleanup = async <T>(name: string, run: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      console.error(`[cron] Falló «${name}»; el cron sigue (${(error as { code?: string })?.code ?? "error"}).`);
+      cleanupFailures.push(name);
+      return fallback;
+    }
+  };
+  await cleanup("sesiones vencidas", deleteExpiredSessions, undefined);
+  await cleanup("sesiones vencidas de pacientes", deleteExpiredPatientSessions, undefined);
+  await cleanup("adjuntos sin terminar", deleteStalePendingAttachments, undefined);
+  await cleanup("comprobantes sin terminar", deleteStalePendingReceipts, undefined);
+  await cleanup("comprobantes de mensualidades sin terminar", deleteStalePendingBillingReceipts, undefined);
   const security = await findLoginAttacks(previous?.ranAt ?? null);
-  const purged = await one<{ deleted: number }>(pool, "select purge_audit_logs() as deleted");
-  const emailContentPurged = await purgeOldEmailContent();
-  const receiptsPurged = await purgeOldReceipts();
-  const billingReceiptsPurged = await purgeOldBillingReceipts();
-  const unusedImagesDeleted = await deleteUnusedImageUploads();
-  const rateLimitsPurged = await deleteExpiredRateLimits();
+  const purged = await cleanup("actividad vieja", () => one<{ deleted: number }>(pool, "select purge_audit_logs() as deleted"), null);
+  const emailContentPurged = await cleanup("contenido de emails viejos", purgeOldEmailContent, 0);
+  // Si fallan, 0 (null quiere decir «sin almacenamiento»): el fallo lo dice cleanupFailures.
+  const receiptsPurged = await cleanup("comprobantes viejos", purgeOldReceipts, 0);
+  const billingReceiptsPurged = await cleanup("comprobantes de mensualidades viejos", purgeOldBillingReceipts, 0);
+  const unusedImagesDeleted = await cleanup("imágenes sin usar", deleteUnusedImageUploads, 0);
+  const rateLimitsPurged = await cleanup("límites vencidos", deleteExpiredRateLimits, 0);
   // Corte en "ahora": lo enviado hasta aquí cuenta en esta ejecución y no en la siguiente.
   const totals = await one<{ at: string; pending: number; sent: number }>(
     pool,
@@ -696,6 +711,7 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
     receiptsPurged,
     unusedImagesDeleted,
     rateLimitsPurged,
+    ...(cleanupFailures.length > 0 && { cleanupFailures }),
     ...(cronLog && { cronLog }),
     durationMs: Date.now() - started,
   };

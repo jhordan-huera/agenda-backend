@@ -79,6 +79,7 @@ import { releaseImages } from "./image-service.ts";
 import { receiptPaths, removeReceiptFiles } from "./payment-service.ts";
 import { adminReferralsOf, pendingRewardsCount, setReferredByOnCreate } from "./referral-service.ts";
 import { appOrigin, PASSWORD_MASK, queueEmail } from "./notifications.ts";
+import { LOGIN_ALERT_ATTEMPTS } from "../core/login-alerts.ts";
 import { getPlatformSettings } from "../core/platform-settings.ts";
 import { assertRoleAllowed, assertUserLimit, countsForPlanSql } from "../core/plan-limits.ts";
 import { applyPlanChange } from "./subscriptions.ts";
@@ -389,9 +390,6 @@ async function emailsByDay(): Promise<PlatformStats["health"]["emailsByDay"]> {
   return rows;
 }
 
-/** Intentos fallidos de inicio de sesión de una cuenta en una hora que cuentan como alerta (como el cron). */
-const LOGIN_ALERT_ATTEMPTS = 10;
-
 /**
  * Salud del sistema (spec 006), sólo con cifras: emails de hoy (enviados, fallidos sin los descartados
  * a propósito y los que siguen en cola), el cupo de Gmail (spec 015: los envíos de 24 h y los que
@@ -417,6 +415,7 @@ async function systemHealth(): Promise<PlatformStats["health"]> {
               (select count(*) from notifications where status = 'queued')::int as queued,
               (select ran_at from cron_runs order by ran_at desc limit 1) as "cronAt",
               (select coalesce((report->>'reminderFailures')::int, 0) + coalesce((report->'emails'->>'failed')::int, 0)
+                      + coalesce(jsonb_array_length(report->'cleanupFailures'), 0)
                  from cron_runs order by ran_at desc limit 1) as "cronFailures",
               (select count(*) from audit_logs
                 where action = 'session.login_failed' and created_at > now() - interval '24 hours')::int as "failedLogins",

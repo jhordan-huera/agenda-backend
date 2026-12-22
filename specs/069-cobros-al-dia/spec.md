@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/069-cobros-al-dia` (rama de trabajo: `dev`) · **Creada**: 2026-12-22
 
-**Estado**: Aprobada por el dueño del producto e implementada en `dev` (2026-12-22), sin publicar
+**Estado**: Publicada (2026-12-22, PR backend #108 y front #102)
 
 **Repos**:
 - **agenda-backend:** la lista de cobros devuelve también los próximos cobros. Sin migración.

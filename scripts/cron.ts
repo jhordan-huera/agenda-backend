@@ -158,6 +158,8 @@ export function describeSentEmails(sent: SentEmail[], total: number): string[] {
 export function buildNotice(report: ScheduledTasksReport, options: { gmailConfigured?: boolean } = {}): Notice | null {
   const { emails } = report;
   const businessFailures = report.reminderFailures ?? 0;
+  // Spec 070: una limpieza que falla ya no corta la pasada; se avisa aquí para que no pase inadvertida.
+  const cleanupFailures = report.cleanupFailures ?? [];
   const sentDetail = describeSentEmails(report.sentEmails ?? [], report.sentSinceLastRun);
   const lines = [
     emails.retrying > 0 && `Se reintentarán más tarde (la espera crece con cada fallo): ${emails.retrying}`,
@@ -167,6 +169,8 @@ export function buildNotice(report: ScheduledTasksReport, options: { gmailConfig
     (emails.waiting ?? 0) > 0 && `Esperan el cupo diario de Gmail: ${emails.waiting} (salen en cuanto haya cupo, sin perderse)`,
     businessFailures > 0 &&
       `${plural(businessFailures, "negocio", "negocios")} con error al preparar los recordatorios (detalle en el registro de Actions); los demás siguieron`,
+    cleanupFailures.length > 0 &&
+      `Limpiezas que fallaron (se reintentan en la próxima pasada; detalle en el registro de Actions): ${cleanupFailures.join(", ")}`,
   ].filter(Boolean) as string[];
 
   if (options.gmailConfigured === false && report.pending > 0) {
@@ -181,7 +185,7 @@ export function buildNotice(report: ScheduledTasksReport, options: { gmailConfig
       tags: ["warning"],
     };
   }
-  if (emails.retrying > 0 || emails.failed > 0 || emails.errors.length > 0 || businessFailures > 0) {
+  if (emails.retrying > 0 || emails.failed > 0 || emails.errors.length > 0 || businessFailures > 0 || cleanupFailures.length > 0) {
     const problems = emails.failed + emails.retrying;
     return {
       title:
@@ -189,7 +193,9 @@ export function buildNotice(report: ScheduledTasksReport, options: { gmailConfig
           ? `Agenda360: ${plural(problems, "correo no se pudo enviar", "correos no se pudieron enviar")}`
           : emails.errors.length > 0
             ? "Agenda360: error al procesar los correos"
-            : "Agenda360: error al preparar los recordatorios",
+            : businessFailures > 0
+              ? "Agenda360: error al preparar los recordatorios"
+              : `Agenda360: ${plural(cleanupFailures.length, "limpieza del cron falló", "limpiezas del cron fallaron")}`,
       message: [
         ...lines,
         ...(emails.errors.length > 0 ? ["", "Errores:", ...emails.errors.map((error) => `• ${error}`)] : []),
@@ -598,6 +604,7 @@ async function main(): Promise<void> {
         `emails sin contenido (de antes del lunes a las 12:00): ${report.emailContentPurged}` +
         `${report.emailSpaceReclaimed === undefined ? "" : report.emailSpaceReclaimed ? " (espacio devuelto)" : " (no se pudo devolver el espacio)"} · ` +
         `comprobantes borrados (más de 3 meses): ${report.receiptsPurged ?? "sin almacenamiento"}` +
+        `${report.cleanupFailures ? ` · limpiezas que fallaron: ${report.cleanupFailures.join(", ")}` : ""}` +
         `${describeBillingLine(report)}` +
         `${describePanelLine(report)}` +
         `${describePushLine(report, config.webPushProblem ? `sin envío: ${config.webPushProblem}` : null)}` +

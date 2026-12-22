@@ -8,6 +8,7 @@ import { errorHandler, notFoundHandler } from "./core/http/errors.ts";
 import { fromFrontendProxy } from "./core/http/client-ip.ts";
 import { loadSession, requireAjaxHeader, requireSignedIn } from "./core/http/session.ts";
 import { noStore } from "./core/http/no-store.ts";
+import { sharedHealthCheck } from "./core/http/health-check.ts";
 import {
   adminRoutes,
   authRoutes,
@@ -23,7 +24,8 @@ import {
   whatsappWebhookRoutes,
 } from "./routes.ts";
 import { flushAlerts } from "./core/alerts.ts";
-import { flushErrorReports } from "./core/error-reports.ts";
+import { flushErrorReports, reportUnhandledRejection } from "./core/error-reports.ts";
+import { catchUnhandledRejections } from "./core/process-guards.ts";
 import { flushEmailDelivery } from "./services/mailer.ts";
 import { flushPushDelivery } from "./services/push-delivery.ts";
 import { flushTelegramDelivery } from "./modules/telegram/index.ts";
@@ -38,6 +40,9 @@ const helmet = (typeof helmetExport === "function" ? helmetExport : (helmetExpor
  * archivo es la entrada y cada petición llega a `app` como una función (ver README).
  */
 export const app = express();
+
+// Una promesa rechazada sin manejar se registra y se avisa a Sentry, sin tumbar la API (spec 070).
+catchUnhandledRejections(reportUnhandledRejection);
 
 // Avisos en el celular (spec 013): sin claves la API funciona igual. El registro dice qué falta, nunca un valor.
 if (config.webPushProblem) console.warn(`Avisos en el celular desactivados: ${config.webPushProblem}.`);
@@ -85,14 +90,16 @@ const jsonBody = express.json({ limit: "2mb" });
 const smallJsonBody = express.json({ limit: "100kb" });
 // Sin distinguir mayúsculas, como Express: con «/api/PUBLIC/…» el tope de 100 kB se saltaba (revisión 2026-11-18).
 const CLIENT_IMPORT_PATH = /^\/api\/businesses\/[^/]+\/clients\/import$/i;
-const SMALL_BODY_PATH = /^\/api\/(public|auth|push|patient)(\/|$)/i;
-// Sin la cookie de sesión del equipo, 100 kB en cualquier ruta: sin sesión no se lee un cuerpo de 2 MB para
-// responder 401 (la cookie se mira en la cabecera: cookie-parser va después).
+// Las rutas del equipo: con la cookie de sesión, su cuerpo se lee después de comprobar la sesión (ver más abajo).
+const TEAM_BODY_PATH = /^\/api\/(users|images|businesses|admin)(\/|$)/i;
+// La cookie se mira en la cabecera: cookie-parser va después.
 const hasTeamSession = (cookie: string | undefined) => /(?:^|;\s*)agendo_session=/.test(cookie ?? "");
+// Aquí, 100 kB en todas las rutas. Las del equipo con la cookie de sesión esperan a saber si la sesión es de verdad:
+// antes bastaba con que la cookie existiera, aunque fuera inventada, para leer 2 MB (spec 070).
 app.use((req, res, next) => {
   if (req.method === "POST" && CLIENT_IMPORT_PATH.test(req.path)) return next();
-  const small = SMALL_BODY_PATH.test(req.path) || !hasTeamSession(req.headers.cookie);
-  return (small ? smallJsonBody : jsonBody)(req, res, next);
+  if (TEAM_BODY_PATH.test(req.path) && hasTeamSession(req.headers.cookie)) return next();
+  return smallJsonBody(req, res, next);
 });
 app.use(cookieParser());
 // En AWS Lambda la ejecución se congela al responder: los emails que la petición puso en cola (y
@@ -127,15 +134,24 @@ function databaseProblem(error: unknown): string {
   return "otro";
 }
 
+/** Lo que se reutiliza una comprobación correcta de la base en /api/health (spec 070). */
+const HEALTH_CACHE_MS = 5_000;
+/** La comprobación de la base, compartida y guardada HEALTH_CACHE_MS si salió bien. */
+const checkDatabase = sharedHealthCheck(
+  () =>
+    pool.query("select 1").then(
+      () => null,
+      (error: unknown) => {
+        console.error("[health] Sin conexión a PostgreSQL:", (error as { code?: string })?.code, (error as Error)?.message);
+        return { problem: databaseProblem(error), code: (error as { code?: string })?.code ?? null };
+      },
+    ),
+  HEALTH_CACHE_MS,
+);
+
 /** Estado del servicio y de la conexión a la base de datos. */
 api.get("/health", async (_req, res) => {
-  const failure = await pool.query("select 1").then(
-    () => null,
-    (error: unknown) => {
-      console.error("[health] Sin conexión a PostgreSQL:", (error as { code?: string })?.code, (error as Error)?.message);
-      return { problem: databaseProblem(error), code: (error as { code?: string })?.code ?? null };
-    },
-  );
+  const failure = await checkDatabase();
   res.status(failure ? 503 : 200).json({
     ok: !failure,
     database: !failure,
@@ -175,6 +191,12 @@ api.use("/patient", (req, _res, next) => {
   next();
 }, patientRoutes);
 api.use(loadSession);
+// El cuerpo de las rutas del equipo que llegaron con la cookie: 2 MB sólo con una sesión válida; si no, 100 kB. Con
+// el cuerpo ya leído (las demás rutas) no hace nada. La importación de pacientes lee el suyo en su ruta.
+api.use((req, res, next) => {
+  if (req.method === "POST" && CLIENT_IMPORT_PATH.test(req.baseUrl + req.path)) return next();
+  return (req.ctx?.user ? jsonBody : smallJsonBody)(req, res, next);
+});
 api.use("/auth", authRoutes);
 // Sin sesión, 401 antes de leer o validar el cuerpo (ver requireSignedIn). /push y /auth tienen las suyas.
 api.use("/users", requireSignedIn, userRoutes);

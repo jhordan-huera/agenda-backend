@@ -10,6 +10,7 @@ import { getAvailableSlots } from "../src/shared/lib/availability.ts";
 import { addDaysISO, getZonedNow } from "../src/shared/lib/time.ts";
 import type { PublicBusinessProfile } from "../src/shared/types/index.ts";
 import { codeAt, generateSecret, timeStep } from "../src/services/totp.ts";
+import { sharedHealthCheck, type DatabaseFailure } from "../src/core/http/health-check.ts";
 
 const { ok, done } = checks();
 const latestSession = (email: string) =>
@@ -216,6 +217,61 @@ try {
   );
 } finally {
   for (const server of servers) server.stop();
+}
+
+console.log("/api/health no consulta la base en cada llamada (spec 070)");
+{
+  let queries = 0;
+  let clock = 0;
+  let answer: DatabaseFailure | null = null;
+  const check = sharedHealthCheck(
+    async () => {
+      queries++;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return answer;
+    },
+    5_000,
+    () => clock,
+  );
+  const together = await Promise.all(Array.from({ length: 20 }, () => check()));
+  ok(queries === 1 && together.every((result) => result === null), "20 llamadas a la vez: una sola consulta", queries);
+  clock = 4_999;
+  await check();
+  ok(queries === 1, "dentro de los 5 s, la reutiliza", queries);
+  clock = 5_000;
+  answer = { problem: "red", code: "ECONNREFUSED" };
+  ok((await check())?.problem === "red" && queries === 2, "pasados 5 s, vuelve a comprobar", queries);
+  await check();
+  ok(queries === 3, "un fallo no se guarda: la llamada siguiente comprueba otra vez", queries);
+}
+
+console.log("Lambda: el pool y la clave corta del bot (spec 070)");
+{
+  const { DATABASE_POOL_MAX: _poolMax, ...base } = process.env;
+  const lambda = {
+    ...base,
+    AWS_LAMBDA_FUNCTION_NAME: "agenda-pruebas",
+    TURNSTILE_SITE_KEY: "clave-del-sitio",
+    TURNSTILE_SECRET_KEY: "clave-secreta",
+    TWO_FACTOR_KEY: "clave-de-pruebas-del-cifrado-de-la-verificacion",
+  };
+  const configOf = (env: Record<string, string | undefined>) => {
+    const out = spawnSync(
+      process.execPath,
+      ["--input-type=module", "-e", "const { config } = await import('./src/core/config.ts'); console.log(JSON.stringify({ pool: config.databasePoolMax, telegram: Boolean(config.telegram) }));"],
+      { env, encoding: "utf8", timeout: 15_000 },
+    );
+    return { value: JSON.parse(out.stdout.trim().split("\n").at(-1) || "null"), warning: out.stderr };
+  };
+  ok(configOf(lambda).value?.pool === 2, "en Lambda sin DATABASE_POOL_MAX, 2 conexiones", configOf(lambda));
+  ok(configOf({ ...lambda, DATABASE_POOL_MAX: "4" }).value?.pool === 4, "con la variable puesta, manda la variable");
+  ok(configOf(base).value?.pool === 10, "en un equipo propio, 10");
+  const bot = { TELEGRAM_BOT_TOKEN: `123456:${"a".repeat(35)}`, TELEGRAM_BOT_USERNAME: "agenda_pruebas_bot" };
+  const short = configOf({ ...base, ...bot, TELEGRAM_WEBHOOK_SECRET: "corta-123" });
+  ok(short.value?.telegram === true && /TELEGRAM_WEBHOOK_SECRET tiene menos de 32 caracteres/.test(short.warning) && !short.warning.includes("corta-123"),
+    "una clave del bot corta: avisa sin mostrarla y el bot sigue", short);
+  const long = configOf({ ...base, ...bot, TELEGRAM_WEBHOOK_SECRET: "x".repeat(40) });
+  ok(long.value?.telegram === true && !/menos de 32/.test(long.warning), "con 32 o más, sin aviso", long.warning.slice(0, 200));
 }
 
 done("del endurecimiento de seguridad");

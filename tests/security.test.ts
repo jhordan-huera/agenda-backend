@@ -264,6 +264,20 @@ const bigUpper = await agent()("POST", `/PUBLIC/businesses/no-existe/bookings`, 
 ok(bigUpper.status === 400 && /demasiado grandes/.test(bigUpper.body?.error?.message ?? ""), "ni escribiendo la ruta en mayúsculas", bigUpper.body);
 const bigNoSession = await agent()("POST", `/businesses/${"0".repeat(8)}-0000-0000-0000-${"0".repeat(12)}/clients`, { notes: "x".repeat(200_000) });
 ok(bigNoSession.status === 400 && /demasiado grandes/.test(bigNoSession.body?.error?.message ?? ""), "y sin sesión, ninguna ruta lee más de 100 kB", bigNoSession.body);
+// Con una cookie de sesión inventada, tampoco (spec 070): antes bastaba con que la cookie existiera para leer 2 MB.
+const fakeCookie = await fetch(`${BASE}/businesses/${"0".repeat(8)}-0000-0000-0000-${"0".repeat(12)}/clients`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-Requested-With": "fetch", Cookie: "agendo_session=inventada", ...fromIp(nextIp()) },
+  body: JSON.stringify({ notes: "x".repeat(200_000) }),
+});
+const fakeCookieBody = await fakeCookie.json();
+ok(fakeCookie.status === 400 && /demasiado grandes/.test(fakeCookieBody?.error?.message ?? ""), "con una cookie de sesión inventada, tampoco", fakeCookieBody);
+const bigWithSession = await owner("POST", `${ownerBusiness}/clients`, { name: "x".repeat(200_000) });
+ok(
+  bigWithSession.status === 400 && !/demasiado grandes/.test(bigWithSession.body?.error?.message ?? ""),
+  "con una sesión de verdad, el panel sigue leyendo más de 100 kB (y valida lo que llega)",
+  bigWithSession.body,
+);
 
 console.log("La dirección de la visita a domicilio, sin enlaces (2026-11-15)");
 const visit = (address: string, reference = "") => ({ address, reference, lat: -0.18, lng: -78.48 });
