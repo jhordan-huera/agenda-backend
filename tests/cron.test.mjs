@@ -1,6 +1,8 @@
 // Cron de recordatorios (scripts/cron.ts, directo contra la base, sin Vercel), aviso de ntfy e IP real por el proxy.
 import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
+import { join } from "node:path";
 import { buildBookingNotices, buildNotice, buildPushNotice, describeBillingLine, describePushLine, describeSentEmails } from "../scripts/cron.ts";
 import { cedulaFor } from "./helpers/cedula.mjs";
 import { viaProxy as signedProxy } from "./helpers/proxy.mjs";
@@ -183,6 +185,41 @@ ok(
 );
 await runScript();
 ok(lastRun().report.cronLog === undefined, "la pasada siguiente no borra nada ni vuelve a hacer VACUUM", lastRun().report.cronLog);
+
+console.log("Una limpieza que falla no corta la pasada (spec 070)");
+// El archivo de un comprobante de hace 4 meses es una carpeta: borrarlo falla, como con el almacenamiento caído.
+const brokenPath = `demo/cron-falla-${Date.now()}`;
+const brokenDir = join(process.env.LOCAL_STORAGE_DIR, "comprobantes", brokenPath);
+mkdirSync(brokenDir, { recursive: true });
+const oldReceipt = sql(
+  `with a as (insert into appointments (business_id, client_id, service_id, professional_id, date, start_time, end_time, status, price)
+     select b.id,
+            (select id from clients where business_id = b.id order by name limit 1),
+            (select id from services where business_id = b.id order by name limit 1),
+            (select id from professionals where business_id = b.id and display_name = 'Agenda del cron'),
+            ((now() - interval '4 months') at time zone '${noonZone}')::date, '10:00', '10:30', 'confirmed', 0
+       from businesses b where b.slug = 'jhordan' returning id, business_id)
+   insert into payment_receipts (business_id, appointment_id, file_name, content_type, size_bytes, storage_path, status)
+   select business_id, id, 'viejo.png', 'image/png', 10, '${brokenPath}', 'ready' from a returning id`,
+).split("\n")[0];
+const runsBefore = Number(sql("select count(*) from cron_runs"));
+run = await runScript();
+const broken = lastRun().report;
+ok(run.code === 0 && Number(sql("select count(*) from cron_runs")) === runsBefore + 1, "con una limpieza fallando, la pasada termina y guarda su registro", run.output.slice(-600));
+ok(
+  broken.cleanupFailures?.length === 1 && broken.cleanupFailures[0] === "comprobantes viejos" && broken.analytics && broken.push && broken.databaseStats,
+  "el informe nombra la limpieza que falló y el cron siguió con los avisos, la analítica y la foto de la base",
+  broken.cleanupFailures,
+);
+ok(/limpiezas que fallaron: comprobantes viejos/.test(run.output), "la línea del cron la nombra", run.output.slice(-600));
+ok(sql(`select count(*) from payment_receipts where id = '${oldReceipt}'`) === "1", "el comprobante queda para la próxima pasada");
+rmSync(brokenDir, { recursive: true, force: true });
+run = await runScript();
+ok(
+  run.code === 0 && sql(`select count(*) from payment_receipts where id = '${oldReceipt}'`) === "0" && lastRun().report.cleanupFailures === undefined,
+  "en la pasada siguiente, ya sin la falla, se borra y no hay limpiezas fallidas",
+  lastRun().report.cleanupFailures,
+);
 
 console.log("Alerta de intentos fallidos");
 received.length = 0;

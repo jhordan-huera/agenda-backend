@@ -79,6 +79,7 @@ import { releaseImages } from "./image-service.ts";
 import { receiptPaths, removeReceiptFiles } from "./payment-service.ts";
 import { adminReferralsOf, pendingRewardsCount, setReferredByOnCreate } from "./referral-service.ts";
 import { appOrigin, PASSWORD_MASK, queueEmail } from "./notifications.ts";
+import { LOGIN_ALERT_ATTEMPTS } from "../core/login-alerts.ts";
 import { getPlatformSettings } from "../core/platform-settings.ts";
 import { assertRoleAllowed, assertUserLimit, countsForPlanSql } from "../core/plan-limits.ts";
 import { applyPlanChange } from "./subscriptions.ts";
@@ -388,9 +389,6 @@ async function emailsByDay(): Promise<PlatformStats["health"]["emailsByDay"]> {
   );
   return rows;
 }
-
-/** Intentos fallidos de inicio de sesión de una cuenta en una hora que cuentan como alerta (como el cron). */
-const LOGIN_ALERT_ATTEMPTS = 10;
 
 /**
  * Salud del sistema (spec 006), sólo con cifras: emails de hoy (enviados, fallidos sin los descartados

@@ -10,6 +10,7 @@ import { getAvailableSlots } from "../src/shared/lib/availability.ts";
 import { addDaysISO, getZonedNow } from "../src/shared/lib/time.ts";
 import type { PublicBusinessProfile } from "../src/shared/types/index.ts";
 import { codeAt, generateSecret, timeStep } from "../src/services/totp.ts";
+import { sharedHealthCheck, type DatabaseFailure } from "../src/core/http/health-check.ts";
 
 const { ok, done } = checks();
 const latestSession = (email: string) =>
@@ -216,6 +217,32 @@ try {
   );
 } finally {
   for (const server of servers) server.stop();
+}
+
+console.log("/api/health no consulta la base en cada llamada (spec 070)");
+{
+  let queries = 0;
+  let clock = 0;
+  let answer: DatabaseFailure | null = null;
+  const check = sharedHealthCheck(
+    async () => {
+      queries++;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return answer;
+    },
+    5_000,
+    () => clock,
+  );
+  const together = await Promise.all(Array.from({ length: 20 }, () => check()));
+  ok(queries === 1 && together.every((result) => result === null), "20 llamadas a la vez: una sola consulta", queries);
+  clock = 4_999;
+  await check();
+  ok(queries === 1, "dentro de los 5 s, la reutiliza", queries);
+  clock = 5_000;
+  answer = { problem: "red", code: "ECONNREFUSED" };
+  ok((await check())?.problem === "red" && queries === 2, "pasados 5 s, vuelve a comprobar", queries);
+  await check();
+  ok(queries === 3, "un fallo no se guarda: la llamada siguiente comprueba otra vez", queries);
 }
 
 done("del endurecimiento de seguridad");

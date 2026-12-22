@@ -8,6 +8,7 @@
 // El Telegram es uno falso en 127.0.0.1 (scripts/test.ts): nunca el de verdad. Datos ficticios.
 import { createHash } from "node:crypto";
 import { cedulaFor } from "./helpers/cedula.mjs";
+import { viaProxy } from "./helpers/proxy.mjs";
 import { BASE, agent, checks, count, fakeNtfy, login, runCron, sleep, sql, startApi } from "./helpers/harness.ts";
 import { getAvailableSlots, scopeToProfessional } from "../src/shared/lib/availability.ts";
 import { addDaysISO, getZonedNow } from "../src/shared/lib/time.ts";
@@ -271,6 +272,22 @@ let res = await webhook({ message: { message_id: 1, chat: { id: 1, type: "privat
 ok(res.status === 401, "sin la cabecera X-Telegram-Bot-Api-Secret-Token → 401", res.status);
 res = await webhook({ message: { message_id: 1, chat: { id: 1, type: "private" }, text: "/hoy" } }, `${SECRET.slice(0, -2)}xx`);
 ok(res.status === 401, "con otra clave → 401", res.status);
+// Los intentos con la clave equivocada, por IP (spec 070): 20 cada 15 minutos. La de verdad nunca cuenta.
+const fromIp = (ip: string, secret: string) =>
+  fetch(`${BASE}/telegram/webhook`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Telegram-Bot-Api-Secret-Token": secret, ...viaProxy(ip) },
+    body: JSON.stringify({ update_id: updateSeq++, edited_message: { message_id: 9 } }),
+  }).then((reply) => reply.status);
+const wrongStatuses: number[] = [];
+for (let i = 0; i < 21; i++) wrongStatuses.push(await fromIp("198.18.71.5", i % 2 ? "corta" : `${SECRET}x`));
+ok(
+  wrongStatuses.slice(0, 20).every((status) => status === 401) && wrongStatuses[20] === 429,
+  "20 claves equivocadas (largas o cortas) desde una IP → 401; la 21 → 429",
+  wrongStatuses,
+);
+ok((await fromIp("198.18.71.5", SECRET)) === 200, "desde esa misma IP, la clave de verdad sigue entrando");
+ok((await fromIp("198.18.71.6", "otra")) === 401, "y otra IP no queda frenada");
 const stranger = newChat();
 let calls = await newCalls(async () => (res = await say(stranger, "hola")));
 ok(

@@ -598,6 +598,7 @@ async function main(): Promise<void> {
         `emails sin contenido (de antes del lunes a las 12:00): ${report.emailContentPurged}` +
         `${report.emailSpaceReclaimed === undefined ? "" : report.emailSpaceReclaimed ? " (espacio devuelto)" : " (no se pudo devolver el espacio)"} · ` +
         `comprobantes borrados (más de 3 meses): ${report.receiptsPurged ?? "sin almacenamiento"}` +
+        `${report.cleanupFailures ? ` · limpiezas que fallaron: ${report.cleanupFailures.join(", ")}` : ""}` +
         `${describeBillingLine(report)}` +
         `${describePanelLine(report)}` +
         `${describePushLine(report, config.webPushProblem ? `sin envío: ${config.webPushProblem}` : null)}` +
