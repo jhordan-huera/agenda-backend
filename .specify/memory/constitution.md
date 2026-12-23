@@ -238,8 +238,8 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   negocio. Quien entra sin el suyo, o el propietario con el negocio sin teléfono, ve sólo «Agrega tu
   teléfono» hasta guardarlo; el modo soporte no lo pide (2026-12-22).
 - Lo que envía el WhatsApp del equipo se ve en /admin → WhatsApp como un chat: los profesionales a la
-  izquierda y su conversación a la derecha, sólo para ver y con los colores del panel. Se guardan las
-  respuestas de los profesionales de negocios habilitados, nunca las de desconocidos (2026-12-23).
+  izquierda y su conversación a la derecha, sólo para ver. El recuadro del chat lleva los colores de
+  WhatsApp, en claro y en oscuro; el resto de la página, los del panel. Se guardan las respuestas de los profesionales de negocios habilitados, nunca las de desconocidos (2026-12-23).
 - Todo cambio de estado de una cita se le avisa al paciente por email (con copia al profesional) y
   el panel ofrece el WhatsApp ya escrito. La ficha de la cita tiene la casilla «Avisar al paciente»
   (marcada) para no avisar al corregir un error. «Atendida» y «No asistió» van con el interruptor
@@ -573,4 +573,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.67.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23
+**Versión**: 1.68.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23

@@ -9,8 +9,8 @@ import type { WhatsAppTeamTarget } from "../../core/config.ts";
  * (nunca cierra la sesión, salvo al desvincular). Baileys se carga sólo aquí, al conectar: la API no lo usa.
  *
  * En las pruebas, un WhatsApp falso en una carpeta (WHATSAPP_TEAM_FAKE_DIR): lo enviado queda en `enviados.jsonl`, lo
- * recibido se lee de `entrantes.json`, `modo` simula fallos («vence», «desvinculado», «caido», «falla-envio»,
- * «se-cae») y `emparejar` es el código escrito en el celular.
+ * recibido se lee de `entrantes.json`, `modo` simula fallos («vence», «desvinculado», «bloqueado», «caido», «falla-envio»,
+ * «restringido», «se-cae») y `emparejar` es el código escrito en el celular.
  */
 
 /** Un mensaje que llegó al chip: el número que lo mandó (null si no se pudo saber) y su texto ("" si no es texto). */
@@ -36,7 +36,28 @@ export interface TeamConnection {
   logout(): Promise<void>;
 }
 
-export type OpenResult = { ok: true; connection: TeamConnection } | { ok: false; reason: "logged_out" | "unreachable" };
+/** `code`: el motivo que da WhatsApp al rechazar la conexión (null si no respondió). */
+export type OpenResult =
+  | { ok: true; connection: TeamConnection }
+  | { ok: false; reason: "logged_out" | "blocked" | "unreachable"; code: number | null };
+
+/**
+ * WhatsApp no deja entrar a la cuenta: suspendida por un tiempo (402), bloqueada en el celular (403) o dada de baja (406).
+ * Un bloqueo también puede llegar como sesión cerrada (401).
+ */
+const BLOCKED_CODES = new Set([402, 403, 406]);
+/** El rechazo de un mensaje porque la cuenta está restringida: no puede empezar chats nuevos. */
+const RESTRICTED_CODE = "463";
+
+/** WhatsApp recibió el mensaje y lo rechazó. `restricted`: por una restricción de la cuenta (no se reintenta). */
+export class SendRejected extends Error {
+  readonly restricted: boolean;
+  constructor(code: string) {
+    super("send_rejected");
+    this.name = `SendRejected ${code}`;
+    this.restricted = code === RESTRICTED_CODE;
+  }
+}
 
 /** La vinculación no terminó: «codigo_vencido», «sin_conexion»… (sin datos). */
 export class LinkFailed extends Error {
@@ -91,8 +112,9 @@ function fakeTransport(dir: string): TeamTransport {
     },
     async open(session) {
       const current = await mode();
-      if (current === "desvinculado") return { ok: false, reason: "logged_out" };
-      if (current === "caido") return { ok: false, reason: "unreachable" };
+      if (current === "desvinculado") return { ok: false, reason: "logged_out", code: 401 };
+      if (current === "bloqueado") return { ok: false, reason: "blocked", code: 403 };
+      if (current === "caido") return { ok: false, reason: "unreachable", code: null };
       const state = JSON.parse(session) as { passes: number };
       state.passes++;
       const written = JSON.parse((await read("entrantes.json")) || "[]") as (Partial<IncomingMessage> & { text: string })[];
@@ -109,6 +131,7 @@ function fakeTransport(dir: string): TeamTransport {
           send: async (address, text) => {
             if ((await mode()) === "falla-envio") throw new Error("envío falso fallido");
             if ((await mode()) === "se-cae") throw new ConnectionClosed();
+            if ((await mode()) === "restringido") throw new SendRejected(RESTRICTED_CODE);
             await appendFile(file("enviados.jsonl"), `${JSON.stringify({ phone: address, text })}\n`);
           },
           session: () => JSON.stringify(state),
@@ -308,9 +331,12 @@ function baileysTransport(): TeamTransport {
     async open(session, { deadline }) {
       const baileys = await import("baileys");
       const store = sessionStore(baileys, session);
-      if (!store.data.creds.registered) return { ok: false, reason: "logged_out" };
+      if (!store.data.creds.registered) return { ok: false, reason: "logged_out", code: null };
       const { sock, received, open, code } = await connect(baileys, store, { deadline: Math.min(deadline, Date.now() + 30_000) });
-      if (!open) return { ok: false, reason: code === baileys.DisconnectReason.loggedOut ? "logged_out" : "unreachable" };
+      if (!open) {
+        if (code === baileys.DisconnectReason.loggedOut) return { ok: false, reason: "logged_out", code };
+        return { ok: false, reason: code !== null && BLOCKED_CODES.has(code) ? "blocked" : "unreachable", code };
+      }
       let closed = false;
       sock.ev.on("connection.update", (update) => {
         if (update.connection === "close") closed = true;
@@ -328,20 +354,26 @@ function baileysTransport(): TeamTransport {
             if (closed) throw new ConnectionClosed();
             const message = await sock.sendMessage(address, { text });
             store.remember(message);
-            // Se espera la confirmación del servidor (como mucho unos segundos): así el siguiente no se adelanta.
-            await new Promise<void>((resolve) => {
-              const done = () => {
+            // Se espera la confirmación del servidor (como mucho unos segundos): así el siguiente no se adelanta. Si lo
+            // rechaza, no salió.
+            const { ERROR, SERVER_ACK } = baileys.proto.WebMessageInfo.Status;
+            await new Promise<void>((resolve, reject) => {
+              const done = (rejectedWith?: string) => {
                 clearTimeout(timer);
                 sock.ev.off("messages.update", onUpdate);
-                resolve();
+                if (rejectedWith === undefined) resolve();
+                else reject(new SendRejected(rejectedWith));
               };
-              const onUpdate = (updates: { key: { id?: string | null }; update: { status?: number | null } }[]) => {
-                const acked = updates.some(
-                  (item) => item.key.id === message?.key.id && (item.update.status ?? 0) >= baileys.proto.WebMessageInfo.Status.SERVER_ACK,
-                );
-                if (acked) done();
+              const onUpdate = (
+                updates: { key: { id?: string | null }; update: { status?: number | null; messageStubParameters?: string[] | null } }[],
+              ) => {
+                for (const { key, update } of updates) {
+                  if (key.id !== message?.key.id || update.status == null) continue;
+                  if (update.status === ERROR) return done(update.messageStubParameters?.[0] ?? "");
+                  if (update.status >= SERVER_ACK) return done();
+                }
               };
-              const timer = setTimeout(done, ACK_MS);
+              const timer = setTimeout(() => done(), ACK_MS);
               sock.ev.on("messages.update", onUpdate);
             });
           },

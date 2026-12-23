@@ -73,3 +73,15 @@ y cambios en los dos repos.
 4. **Vincular el chip** desde /admin → Configuración → «WhatsApp del equipo».
 5. **Habilitar** el negocio del dueño en su ficha → Ajustes.
 6. **Después:** quitar en el chip el dispositivo del prototipo, en «Dispositivos vinculados», que ya no hace falta.
+
+## Ampliación (2026-12-23): avisar si WhatsApp bloquea el número
+
+**Estado**: Implementada en dev, sin publicar · **Migración**: No
+
+- **Backend:** `markBlocked`, `SendRejected`, `noteOffline` y los cuatro avisos de `WHATSAPP_TEAM_ALERTS` (bloqueado,
+  restringido, horas sin conectar y volvió a funcionar). El de «se desvinculó» ahora dice que revise si la cuenta está
+  bloqueada, porque un bloqueo también puede llegar así.
+- **Front:** «Bloqueado por WhatsApp» en la tarjeta del chip y el motivo sobre el chat (`whatsapp-team-errors.ts`).
+- **Comprobación:** 15 casos nuevos en `whatsapp-team.test.ts` y el panel con un bloqueo simulado.
+- **Límite:** un bloqueo de verdad no se puede provocar. Los códigos 402, 403 y 406 salen de cómo los nombran las
+  bibliotecas de WhatsApp Web; si llegara con otro, lo cubre el aviso de 2 horas sin conectar.

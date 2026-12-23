@@ -4,12 +4,12 @@ import { many, one, pool } from "../../core/db/pool.ts";
 import { DEFAULT_TIMEZONE } from "../../shared/lib/constants/app.ts";
 import { getZonedNow } from "../../shared/lib/time.ts";
 import { agendaMessage, noticeStateFor, outsideAgendaWindow, type NoticeData, type NoticeKind } from "../telegram/index.ts";
-import { LINK_BUDGET_MS, linkDevice, markLoggedOut, unlinkDevice } from "./team-link.ts";
+import { LINK_BUDGET_MS, linkDevice, markBlocked, markLoggedOut, unlinkDevice } from "./team-link.ts";
 import { maskPhone, normalizePhone } from "./team-phone.ts";
 import { queueTeamAgendas, queueTeamReminders } from "./team-queue.ts";
-import { openSession, releaseLease, sealSession, takeLease, updateDevice } from "./team-session.ts";
+import { openSession, releaseLease, sealSession, takeLease, updateDevice, type DeviceRow } from "./team-session.ts";
 import { REPLY_TEXTS, replyKindOf, teamAgendaText, teamNoticeText, teamReminderText, type ReplyKind } from "./team-text.ts";
-import { ConnectionClosed, teamTransport, type IncomingMessage, type TeamConnection } from "./team-transport.ts";
+import { ConnectionClosed, SendRejected, teamTransport, type IncomingMessage, type TeamConnection } from "./team-transport.ts";
 
 /**
  * La pasada del WhatsApp del equipo en el cron (spec 071, RF-003): toma el cerrojo; vincula o desvincula si lo pidió
@@ -23,6 +23,10 @@ export const TEAM_PER_PASS = 200;
 export const TEAM_DAILY_LIMIT = 1000;
 /** Sin nada que enviar, se conecta igual cada media hora: lee las BAJA y mantiene vivo el dispositivo. */
 const IDLE_CONNECT_MINUTES = 30;
+/** Con el número bloqueado, se vuelve a probar cada hora: insistir en cada pasada no ayuda. */
+const BLOCKED_RETRY_MINUTES = 60;
+/** Sin poder conectarse por más de este tiempo, se avisa una vez: puede ser un bloqueo que WhatsApp no explica. */
+const OFFLINE_ALERT_MINUTES = 120;
 /** Un aviso que lleva más de un día en cola ya no sirve (p. ej., el chip estuvo desvinculado). */
 const MAX_AGE_HOURS = 24;
 /** Días que se guardan los mensajes (con cualquier estado). */
@@ -40,8 +44,16 @@ export interface WhatsAppTeamReport {
   link?: string;
   /** WhatsApp cerró la sesión en esta pasada (aviso por ntfy). */
   loggedOut?: boolean;
+  /** WhatsApp no deja entrar a la cuenta del chip: el código que dio (0 si ninguno). */
+  blocked?: number;
+  /** Rechazó un mensaje porque el número está restringido. */
+  restricted?: boolean;
+  /** Lo que hay que avisar por ntfy en esta pasada (una vez por problema, y cuando se arregla). */
+  alert?: "blocked" | "restricted" | "offline" | "recovered";
   /** No se pudo conectar (WhatsApp no respondió): lo pendiente sale en la próxima. */
   unreachable?: boolean;
+  /** El código que dio WhatsApp al no dejar conectar, si dio uno. */
+  code?: number;
   /** Otra pasada tenía la sesión. */
   busy?: boolean;
   agendas: number;
@@ -68,6 +80,15 @@ const failedStep = (step: string) => (error: unknown) => {
   console.error(`[whatsapp-equipo] Falló «${step}» (${(error as { code?: string })?.code ?? "error"}).`);
   return 0;
 };
+
+const minutesSince = (at: string | null) => (at ? (Date.now() - new Date(at).getTime()) / 60_000 : Infinity);
+
+/** No se pudo conectar: lo anota y, si lleva horas así, lo avisa una sola vez. */
+async function noteOffline(device: DeviceRow, reason: "sin_conexion" | "error", report: WhatsAppTeamReport): Promise<void> {
+  const long = device.status === "linked" && device.lastPassAt !== null && minutesSince(device.lastPassAt) >= OFFLINE_ALERT_MINUTES;
+  await updateDevice({ last_error: long ? "sin_conexion_larga" : reason });
+  if (long && device.lastError !== "sin_conexion_larga") report.alert = "offline";
+}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -107,8 +128,9 @@ export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): P
       return { ...report, status: "logged_out", loggedOut: true };
     }
     const pending = await one<{ count: number }>(pool, "select count(*)::int as count from whatsapp_team_messages where status = 'pending'");
-    const idle = !device.lastPassAt || Date.now() - new Date(device.lastPassAt).getTime() >= IDLE_CONNECT_MINUTES * 60_000;
-    if (!pending?.count && !idle) return report;
+    const since = minutesSince(device.lastPassAt);
+    const wasBlocked = device.lastError === "bloqueado";
+    if (wasBlocked ? since < BLOCKED_RETRY_MINUTES : !pending?.count && since < IDLE_CONNECT_MINUTES) return report;
     const sendDeadline = Math.min(deadline, Date.now() + SEND_BUDGET_MS);
     const opened = await transport.open(session, { deadline: sendDeadline });
     if (!opened.ok) {
@@ -116,9 +138,14 @@ export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): P
         await markLoggedOut(device);
         return { ...report, status: "logged_out", loggedOut: true };
       }
-      await updateDevice({ last_error: "sin_conexion" });
-      return { ...report, unreachable: true };
+      if (opened.reason === "blocked") {
+        await markBlocked(device, opened.code);
+        return { ...report, blocked: opened.code ?? 0, ...(!wasBlocked && { alert: "blocked" as const }) };
+      }
+      await noteOffline(device, "sin_conexion", report);
+      return { ...report, unreachable: true, ...(opened.code !== null && { code: opened.code }) };
     }
+    if (wasBlocked || device.lastError === "sin_conexion_larga") report.alert = "recovered";
     const connection = opened.connection;
     try {
       report.received = await handleReceived(connection.takeReceived());
@@ -127,12 +154,17 @@ export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): P
       report.received += await handleReceived(connection.takeReceived());
     } finally {
       await connection.close().catch(() => undefined);
-      await updateDevice({ session: sealSession(connection.session(), target.sessionKey), last_pass_at: new Date(), last_error: null });
+      if (report.restricted && device.lastError !== "restringido") report.alert = "restricted";
+      await updateDevice({
+        session: sealSession(connection.session(), target.sessionKey),
+        last_pass_at: new Date(),
+        last_error: report.restricted ? "restringido" : null,
+      });
     }
     return report;
   } catch (error) {
     console.error(`[whatsapp-equipo] Falló la pasada (${(error as { code?: string; name?: string })?.code ?? (error as Error)?.name ?? "error"}).`);
-    await updateDevice({ last_error: "error" }).catch(() => undefined);
+    await noteOffline(device, "error", report).catch(() => undefined);
     return report;
   } finally {
     report.purged = await purgeOldTeamMessages().catch(failedStep("limpieza"));
@@ -368,10 +400,13 @@ async function sendPending(
   );
   const optedOut = new Set((await many<{ phone: string }>(pool, "select phone from whatsapp_team_opt_outs")).map((row) => row.phone));
   const addresses = new Map<string, string | null>();
+  // Con el número restringido, a quien ya lo rechazó no se le insiste: empeora la restricción.
+  const rejected = new Set<string>();
   let sentThisPass = 0;
   for (const message of queued) {
     if (Date.now() > deadline - CLOSE_MARGIN_MS) return;
     let text: string | null = null;
+    let phone = "";
     try {
       const prepared = await prepare(message);
       if (typeof prepared === "string") {
@@ -385,7 +420,11 @@ async function sendPending(
         continue;
       }
       // Fuera de producción, todo al teléfono de prueba.
-      const phone = redirectTo ?? prepared.phone;
+      phone = redirectTo ?? prepared.phone;
+      if (rejected.has(phone)) {
+        await finish(message, "failed", "restringido", report, text);
+        continue;
+      }
       if (!addresses.has(phone)) addresses.set(phone, await connection.addressOf(phone));
       const address = addresses.get(phone);
       if (!address) {
@@ -400,6 +439,12 @@ async function sendPending(
       if (error instanceof ConnectionClosed) {
         console.error("[whatsapp-equipo] Se cerró la conexión: lo que queda sale en la próxima pasada.");
         return;
+      }
+      if (error instanceof SendRejected && error.restricted) {
+        report.restricted = true;
+        rejected.add(phone);
+        await finish(message, "failed", "restringido", report, text);
+        continue;
       }
       console.error(`[whatsapp-equipo] No salió el mensaje ${message.kind} ${message.id} (${(error as Error)?.name ?? "error"}).`);
       if (message.attempts + 1 >= MAX_ATTEMPTS) await finish(message, "failed", "error", report, text);
