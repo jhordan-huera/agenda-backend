@@ -102,7 +102,7 @@ export async function saveStatusChange(
     changes: diffChanges(await appointmentForAudit(db, before), await appointmentForAudit(db, appointment), APPOINTMENT_FIELDS),
   });
   // Completada es pagada (spec 065): el pago se pone o se quita después de la entrada del cambio de estado.
-  return syncCompletionPayment(db, actor, before, appointment, origin?.actorName);
+  return syncCompletionPayment(db, actor, before, appointment, origin?.actorName, origin?.unpaid);
 }
 
 /**
@@ -140,10 +140,14 @@ export async function changeAppointmentStatus(
   );
 }
 
-/** Un cambio de estado que llega desde fuera del panel: «(por Telegram)» en el resumen y el autor sin usuario. */
+/**
+ * Un cambio de estado que llega desde fuera del panel: «(por Telegram)» o «(por WhatsApp)» en el resumen y el autor sin
+ * usuario. `unpaid`: el paciente asistió pero no pagó (spec 077), así que completarla no la deja pagada.
+ */
 export interface StatusChangeOrigin {
   summaryNote: string;
   actorName?: string;
+  unpaid?: boolean;
 }
 
 /** Autor de lo que hace el paciente desde «Tu cita», el enlace de sus emails (spec 010). */

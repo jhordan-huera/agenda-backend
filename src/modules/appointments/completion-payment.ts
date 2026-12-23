@@ -13,7 +13,8 @@ import type { Appointment } from "../../shared/types/index.ts";
  * Sólo cuenta el paso de un estado a otro: guardar una cita que ya estaba Completada no vuelve a poner un pago que
  * alguien quitó con «Quitar el pago». La llaman, después de su entrada en la actividad, los tres caminos que cambian
  * el estado: saveStatusChange (la ficha, «Por cerrar», «Corregir estado», «Escanear» y Telegram), la creación y la
- * edición. Devuelve la cita al día. `actorName`: el autor sin usuario (Telegram), como en saveStatusChange.
+ * edición. Devuelve la cita al día. `actorName`: el autor sin usuario (Telegram), como en saveStatusChange. `unpaid`:
+ * «Asistió, no pagó» del cierre del día por WhatsApp (spec 077): queda completada y por cobrar.
  */
 export async function syncCompletionPayment(
   db: Db,
@@ -21,11 +22,12 @@ export async function syncCompletionPayment(
   before: Appointment | null,
   appointment: Appointment,
   actorName?: string,
+  unpaid = false,
 ): Promise<Appointment> {
   const entered = appointment.status === "completed" && before?.status !== "completed";
   const left = before?.status === "completed" && appointment.status !== "completed";
 
-  if (entered && appointment.paidAt === null) {
+  if (entered && appointment.paidAt === null && !unpaid) {
     const paid = await updatePayment(db, appointment.id, "paid_at = now(), paid_origin = 'completion'");
     await logAudit(db, {
       businessId: appointment.businessId,

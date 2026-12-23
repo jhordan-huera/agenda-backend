@@ -55,6 +55,8 @@ export interface StatusChangeOrigin {
   summaryNote: string;
   /** El autor cuando no hay usuario. */
   actorName?: string;
+  /** Asistió, pero no pagó (spec 077): completarla no la deja pagada. */
+  unpaid?: boolean;
 }
 
 /**

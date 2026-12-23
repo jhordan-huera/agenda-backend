@@ -139,10 +139,14 @@ export async function fakeNtfy() {
  * Una pasada del cron de GitHub (scripts/cron.ts) contra la base de prueba, con el ntfy de mentira.
  * `env`: variables de más (p. ej. las claves VAPID de las pruebas, spec 013).
  */
-export function runCron(ntfyUrl: string, env: Record<string, string | undefined> = {}): Promise<{ code: number | null; output: string }> {
+export function runCron(
+  ntfyUrl: string,
+  env: Record<string, string | undefined> = {},
+  script = "scripts/cron.ts",
+): Promise<{ code: number | null; output: string }> {
   return new Promise((resolve) => {
     let output = "";
-    const child = spawn(process.execPath, ["scripts/cron.ts"], {
+    const child = spawn(process.execPath, [script], {
       env: {
         PATH: process.env.PATH,
         HOME: process.env.HOME,

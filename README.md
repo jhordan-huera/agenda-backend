@@ -1018,7 +1018,7 @@ Sin las tres primeras no sale nada por Telegram y el panel lo muestra sin config
 Mal escritas, la API avisa en el registro (sin el valor) y deja Telegram apagado. Sin `TELEGRAM_SUPPORT_CHAT_ID`, el
 bot le responde al profesional que el soporte por Telegram todavía no está disponible.
 
-## Avisos por WhatsApp al equipo (spec 071)
+## Avisos por WhatsApp al equipo (specs 071 y 077)
 
 Los profesionales pueden recibir por WhatsApp los avisos de su agenda desde un chip aparte de Agenda360, vinculado
 como dispositivo («Dispositivos vinculados»), sin Meta y sin servidor encendido. El código está en
@@ -1028,7 +1028,8 @@ como dispositivo («Dispositivos vinculados»), sin Meta y sin servidor encendid
   - los mismos avisos que por Telegram, con el mismo texto en el formato de WhatsApp y el enlace a la cita;
   - con «Enviarle su agenda cada mañana», su agenda del día entre las 6:00 y las 11:00;
   - un recordatorio 1 hora antes de cada cita pendiente o confirmada. No sale si la cita se creó con menos de 1 hora
-    de margen.
+    de margen;
+  - el cierre del día: al terminar su jornada, sus citas de hoy sin marcar, con botones.
 
   Nunca le llega lo que hizo él mismo. El paciente va a medias.
 - **A qué número:** el celular del usuario de la agenda. Si la agenda no tiene usuario o el usuario no tiene celular,
@@ -1046,6 +1047,11 @@ como dispositivo («Dispositivos vinculados»), sin Meta y sin servidor encendid
   Sin nada que enviar, igual se conecta cada media hora. La cola (`whatsapp_team_messages`) guarda los ids, no el
   texto. Descarta lo que ya no sirve (la cita se movió, se canceló o el aviso tiene más de un día) y borra a los 30
   días.
+- **El cierre del día:** sale a la hora de cierre del profesional o al terminar su última cita, lo que sea más tarde. Cada
+  cita lleva «Asistió» (completada y pagada), «Asistió, no pagó» (completada, con el pago pendiente) y «No asistió». Si los
+  botones no se ven, vale responder al mensaje «sí», «no pagó» o «no». Después de cada pasada, `scripts/whatsapp-cierre.ts`
+  deja el chip conectado mientras falten respuestas (hasta 2 horas después del envío), sin pasar de 8,5 minutos desde el
+  inicio del trabajo de GitHub. Más tarde, las respuestas se leen en la pasada siguiente.
 - **BAJA / ALTA:** «BAJA» corta los avisos a ese número y «ALTA» los vuelve a activar; las dos van a la actividad. Lo
   demás recibe una respuesta automática, una vez al día por número.
 - **Vincular:**
