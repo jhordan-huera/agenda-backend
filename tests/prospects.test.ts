@@ -62,9 +62,9 @@ const kept = readdirSync(folder);
 ok(kept.length === 20 && kept.includes(current.slice("excel/".length)), "quedan las 20 últimas, con la actual", kept.length);
 ok(audits() === 0, "guardar no deja nada en la actividad", audits());
 ok(
-  sql("select string_agg(table_name || '.' || column_name, ' ' order by ordinal_position) from information_schema.columns where table_name like '%prospect%'") ===
+  sql("select string_agg(table_name || '.' || column_name, ' ' order by ordinal_position) from information_schema.columns where table_name like '%prospect%' and table_name <> 'prospects_options'") ===
     "prospects_sheet.id prospects_sheet.pending_key prospects_sheet.key prospects_sheet.url prospects_sheet.connected_at prospects_sheet.updated_at",
-  "y en la base sólo cabe la conexión con Google (spec 076), nada de los contactos",
+  "y en la base sólo cabe la conexión con Google (spec 076) y lo configurado (spec 078), nada de los contactos",
 );
 
 console.log("Nada en Actividad, tampoco lo de antes");

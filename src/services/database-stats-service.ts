@@ -142,6 +142,7 @@ export const TABLE_INFO: Record<string, { label: string; retention: string }> = 
   whatsapp_device: { label: "WhatsApp del equipo (el chip vinculado)", retention: "Nunca (una sola fila)" },
   whatsapp_team_messages: { label: "Avisos por WhatsApp al equipo (cola e historial)", retention: "Hasta empezar el mes siguiente" },
   whatsapp_team_opt_outs: { label: "Números que pidieron BAJA del WhatsApp del equipo", retention: "Hasta que escriben ALTA" },
+  prospects_options: { label: "Estados, prioridades y mensajes de los prospectos", retention: "Siempre: es la configuración" },
   prospects_sheet: { label: "Conexión con la hoja de Google de los prospectos", retention: "Hasta que se desconecta" },
   loyalty_programs: { label: "Tarjetas de fidelización de los negocios", retention: "Nunca (una por negocio)" },
   loyalty_benefits: { label: "Beneficios de las tarjetas de fidelización", retention: "Nunca (los ganados se archivan)" },

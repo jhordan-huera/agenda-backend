@@ -3051,6 +3051,8 @@ export interface ProspectsSheet {
   source: "sheet";
   /** Para abrirla en Google. */
   url: string;
+  /** Tiene pegado un código anterior: funciona, pero su lista de estados no cambia sola (spec 078). */
+  outdated: boolean;
   tabs: { type: string; prospects: ProspectValues[] }[];
   history: { date: string; name: string; what: string; detail: string }[];
 }
@@ -3063,6 +3065,34 @@ export type ProspectOp =
   | { op: "add"; type: string; values: ProspectValues }
   | { op: "set"; type: string; name: string; values: Partial<Pick<ProspectValues, "status" | "nextStep" | "nextDate" | "notes">> }
   | { op: "log"; date: ISODate; name: string; what: string; detail: string };
+
+/** Un estado de los prospectos (spec 078). Van en el orden en que avanza un negocio: un contacto nunca lo hace retroceder. */
+export interface ProspectStatusOption {
+  name: string;
+  /** El color de su celda en la hoja y en el Excel («#dbeafe»); null: sin color. */
+  color: string | null;
+  /** Se resalta en la lista del panel. */
+  highlighted: boolean;
+  /** Ya no hay nada que hacer con ellos: van al final y sus fechas no avisan. */
+  closed: boolean;
+  /** Lo que sigue y en cuántos días: se pone solo. null: nada. */
+  followUp: { step: string; days: number } | null;
+}
+
+/** Lo que el dueño configura de los prospectos (spec 078). Está en la base; el código no trae ninguna lista. */
+export interface ProspectOptions {
+  statuses: ProspectStatusOption[];
+  /** El de quien entra a la lista. */
+  initialStatus: string;
+  /** Al escribirle por WhatsApp: cómo se anota y a qué estado avanza. */
+  wrote: { name: string; status: string };
+  /** «Qué pasó» al anotar algo, y a qué estado avanza; null: sólo se anota. */
+  noteKinds: { name: string; status: string | null }[];
+  /** De la que más importa a la que menos. */
+  priorities: string[];
+  /** El primer mensaje. Vale el primero cuya especialidad contiene una de sus palabras; el que no tiene palabras, para las demás. */
+  messages: { name: string; words: string[]; text: string }[];
+}
 
 /** Lo que ve el propietario en sus ajustes de avisos. */
 export interface WhatsAppSummary {
