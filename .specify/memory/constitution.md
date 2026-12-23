@@ -244,7 +244,7 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   almacenamiento privado o, si el dueño la conecta, en su hoja de Google, con una pestaña por especialidad para
   que varias personas cambien el estado (2026-12-23). Ni tablas, ni nombres en la actividad, ni en los
   repositorios: en la base sólo va la conexión, cifrada. Los mensajes los envía el dueño desde su WhatsApp,
-  nunca el chip.
+  nunca el chip. Sus cambios salen sólo en la pestaña «Prospectos» de Actividad, para no tapar lo demás.
 - Todo cambio de estado de una cita se le avisa al paciente por email (con copia al profesional) y
   el panel ofrece el WhatsApp ya escrito. La ficha de la cita tiene la casilla «Avisar al paciente»
   (marcada) para no avisar al corregir un error. «Atendida» y «No asistió» van con el interruptor
@@ -578,4 +578,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.70.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23
+**Versión**: 1.71.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23
