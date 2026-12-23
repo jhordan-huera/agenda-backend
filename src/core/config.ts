@@ -133,6 +133,8 @@ const envSchema = z.object({
   WHATSAPP_SESSION_KEY: z.string().trim().optional(),
   // Sólo para las pruebas: en lugar de WhatsApp, una carpeta de este equipo (lo enviado y lo recibido en archivos).
   WHATSAPP_TEAM_FAKE_DIR: z.string().trim().optional(),
+  /** Sólo en las pruebas: el Google falso de los prospectos (spec 076). */
+  GOOGLE_SCRIPT_TEST_URL: z.string().trim().optional(),
 })
   // Las reservas, de menor a mayor y por debajo del cupo: el equipo puede más que el paciente, y el
   // paciente más que el negocio (ver EMAIL_PRIORITY en src/services/email-limits.ts).
@@ -488,6 +490,8 @@ export const config = {
   telegram: telegramBot(appUrl),
   /** Avisos por WhatsApp al equipo (spec 071). null: el cron no vincula ni envía (sin WHATSAPP_SESSION_KEY). */
   whatsappTeam: whatsappTeamTarget(),
+  /** El origen del Google falso de las pruebas (spec 076); null con datos reales, aunque la variable esté puesta. */
+  googleScriptTestUrl: isProduction || hosted || productionDbFromHere ? null : (env.GOOGLE_SCRIPT_TEST_URL ?? null),
   /** El tope diario de WhatsApp, también sin el servidor configurado (lo muestra el panel del super admin). */
   whatsappDailyLimit: env.WHATSAPP_DAILY_LIMIT,
   /** Avisos por ntfy desde la API (null: sólo en el registro). */

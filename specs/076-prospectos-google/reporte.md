@@ -1,0 +1,57 @@
+# Reporte final: los prospectos en una hoja de Google, por especialidad
+
+**Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
+
+**Estado**: Implementada en dev, sin publicar · **Fecha**: 2026-12-23 · **Repos**: los dos · **Migración**: 070
+
+## Resumen
+
+/admin → Prospectos se puede conectar con una hoja de Google del dueño, con una pestaña por especialidad, para que varias
+personas cambien los estados sin tener cuenta en Agenda360. El panel sigue igual y trabaja sobre la hoja. Sin conectar, sigue
+el Excel del sistema, ahora con filtro por especialidad y con «agregar sólo los nuevos» al subir otro.
+
+## Qué se entrega
+
+| Historia | Prioridad | Estado |
+|---|---|---|
+| H1 – Varias personas en la misma lista | P1 | Hecha |
+| H2 – Por especialidad | P1 | Hecha |
+| H3 – Conectarla y desconectarla | P1 | Hecha |
+| H4 – Sumar contactos de un Excel | P2 | Hecha |
+
+- **agenda-backend:** migración 070 (sólo la conexión, cifrada), el código de la hoja (`google-script.ts`), la llamada a
+  Google (`google-sheet.ts`) y cuatro rutas.
+- **agenda-front:** los cambios por significado (`ProspectOp`), conectar, desconectar, el filtro y agregar desde un Excel.
+- **Constitución:** 1.70.0 en los dos repos.
+
+## Comprobación
+
+| Requisito o criterio | Resultado | Cómo se comprobó |
+|---|---|---|
+| RF-001 – Sólo el super admin | Cumple | 403 al propietario en las cuatro rutas |
+| RF-002 – En la base, sólo la conexión cifrada | Cumple | La prueba mira las columnas y que ni la clave ni el enlace estén en claro |
+| RF-003 – La hoja pide la clave | Cumple | Con otra clave no responde nada; cada conexión estrena una |
+| RF-004 – Sólo direcciones de Google Apps Script | Cumple | Cinco enlaces que no lo son: 400, sin llamarlos |
+| RF-005, CE-003 – Por nombre, con la hoja movida | Cumple | Con filas insertadas y ordenadas y una columna de más, cambia el negocio correcto; si uno falta, no cambia ninguno |
+| RF-006 – La actividad, sin nombres | Cumple | La prueba los busca |
+| CE-001 – Lo de la hoja se ve en el panel | Cumple | Recarga cada 45 segundos y al volver a la página |
+| CE-002 – No se pierde nada al conectar ni al desconectar | Cumple | `check:prospects` pasa un libro entero de ida y vuelta; el recorrido, con estado e historial |
+| Errores de Google | Cumple | Sin permiso, una página en vez de la respuesta, un enlace que no existe y el código de otra conexión: dice qué revisar |
+
+El código de la hoja se ejecutó en una hoja falsa que imita a Google (fórmulas, fechas, apóstrofos y la redirección). **Recorrido
+en local** con Playwright, sin errores en la consola; las capturas quedaron fuera del repo.
+
+**Pruebas automáticas:** backend, todas las suites, `typecheck` y `check:modules`; front, `tsc -b`, oxlint, los `check:*` y el
+build.
+
+## Pendientes y riesgos
+
+- **Falta probarlo con el Google de verdad:** se hace con el dueño al conectarla, porque pide su cuenta.
+- Quien puede editar la hoja puede borrar filas. Google guarda las versiones (Archivo → Historial de versiones).
+- Guardar tarda de 1 a 3 segundos: es lo que demora Google.
+
+## Cómo publicarlo
+
+1. Aplicar la migración 070 (`npm run db:migrate`).
+2. PR `dev` → `main`, primero en agenda-backend y después en agenda-front.
+3. En /admin → Prospectos, «Conectar Google Sheets» y seguir los cuatro pasos.

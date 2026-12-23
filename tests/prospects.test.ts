@@ -62,6 +62,10 @@ const kept = readdirSync(folder);
 ok(kept.length === 20 && kept.includes(current.slice("excel/".length)), "quedan las 20 últimas, con la actual", kept.length);
 ok(audits() >= 24, "cada guardado va a la actividad", audits());
 ok(count(`select count(*) from audit_logs where action = 'platform.prospects_updated' and (summary not in ('Subió el Excel de los prospectos', 'Actualizó los prospectos') or changes is not null)`) === 0, "sin nombres ni detalles");
-ok(sql("select count(*) from information_schema.tables where table_name like '%prospect%'") === "0", "y no hay ninguna tabla de prospectos");
+ok(
+  sql("select string_agg(table_name || '.' || column_name, ' ' order by ordinal_position) from information_schema.columns where table_name like '%prospect%'") ===
+    "prospects_sheet.id prospects_sheet.pending_key prospects_sheet.key prospects_sheet.url prospects_sheet.connected_at prospects_sheet.updated_at",
+  "y en la base sólo cabe la conexión con Google (spec 076), nada de los contactos",
+);
 
 done("del Excel de los prospectos");
