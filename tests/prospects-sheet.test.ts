@@ -1,6 +1,6 @@
 // Los prospectos en una hoja de Google (spec 076): el código que se pega en la hoja, ejecutado con una falsa (pestañas por
 // especialidad, filas movidas, columnas en otro orden, fórmulas, cambios a mano), y la conexión de punta a punta: la clave,
-// los errores de Google en palabras, la actividad sin nombres y la base sin contactos. Datos inventados.
+// los errores de Google en palabras, nada en la actividad y la base sin contactos. Datos inventados.
 import { checks, count, login, sql, startApi } from "./helpers/harness.ts";
 import { FakeBook, fakeGoogle, installScript, SCRIPT_PATH } from "./helpers/fake-google-sheet.ts";
 import { googleScript } from "../src/modules/prospects/google-script.ts";
@@ -132,11 +132,10 @@ reply = await admin("POST", `${P}/sheet`, { url, ops: start });
 ok(reply.status === 200 && (reply.body as ProspectsSheet).history.length === 1 && live.rows("Odontología").length === 1, "volver a conectar la misma hoja no repite nada", reply.body);
 
 console.log("La base, la actividad y desconectar");
-const trace = sql("select coalesce(string_agg(summary || coalesce(changes::text, ''), ' '), '') from audit_logs where action like 'platform.prospects%'");
-ok(!trace.includes("Ejemplo") && trace.includes("Conectó los prospectos con una hoja de Google"), "la actividad dice que se conectó, sin nombres", trace);
 ok(count(`select count(*) from information_schema.columns where table_name = 'prospects_sheet'`) === 6 && !api.output().includes(SECRET) && !api.output().includes(key), "ni la base ni el registro llevan contactos ni la clave");
 reply = await admin("DELETE", `${P}/sheet`);
 ok(reply.status < 300 && sql("select count(*) from prospects_sheet") === "0" && live.rows("Odontología").length === 1, "desconectar olvida la clave y no toca la hoja", reply.status);
+ok(count("select count(*) from audit_logs where action like 'platform.prospects%'") === 0, "conectar, cambiar y desconectar no dejan nada en la actividad");
 reply = await admin("GET", P);
 ok(reply.status === 200 && (reply.body === null || reply.body.source === "excel"), "y vuelve el Excel del sistema", reply.body);
 ok((await admin("POST", `${P}/changes`, { ops: [add("Odontología", "x")] })).status === 409, "un cambio después de desconectar: 409");

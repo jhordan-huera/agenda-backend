@@ -1045,8 +1045,8 @@ como dispositivo («Dispositivos vinculados»), sin Meta y sin servidor encendid
   5. guarda la sesión y se desconecta.
 
   Sin nada que enviar, igual se conecta cada media hora. La cola (`whatsapp_team_messages`) guarda los ids, no el
-  texto. Descarta lo que ya no sirve (la cita se movió, se canceló o el aviso tiene más de un día) y borra a los 30
-  días.
+  texto. Descarta lo que ya no sirve (la cita se movió, se canceló o el aviso tiene más de un día) y, al
+  empezar cada mes, borra los mensajes del anterior.
 - **El cierre del día:** sale a la hora de cierre del profesional o al terminar su última cita, lo que sea más tarde. Cada
   cita lleva «Asistió» (completada y pagada), «Asistió, no pagó» (completada, con el pago pendiente) y «No asistió». Si los
   botones no se ven, vale responder al mensaje «sí», «no pagó» o «no». Después de cada pasada, `scripts/whatsapp-cierre.ts`

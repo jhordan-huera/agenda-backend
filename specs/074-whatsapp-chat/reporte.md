@@ -33,7 +33,7 @@ izquierda y la conversación a la derecha; en el celular, primero la lista. Es s
 | RF-003, CE-003 – Sólo las respuestas de los profesionales | Cumple | Guardada una vez aunque llegue dos, con la hora en que se escribió; la de un desconocido y la de un negocio apagado, no |
 | RF-004 – Sólo para ver | Cumple | La página lo dice y no tiene dónde escribir |
 | RF-005 – Número tapado, pacientes a medias | Cumple | Las respuestas de la API no traen el número ni el apellido |
-| RF-006 – 30 días | Cumple | La misma limpieza de la cola |
+| RF-006 – Se borran al empezar el mes (cambiado el 2026-12-23) | Cumple | `whatsapp-team.test.ts`, con fechas fijas: el 31 siguen; el 1 se borran, menos las últimas 24 horas; el 2, todos |
 | RF-007 – El registro del cron, sin textos ni números | Cumple | La prueba lo busca en el registro |
 | RF-008 – No va a la actividad | Cumple | La actividad queda igual |
 | H1 – En cola, no enviado y anteriores | Cumple | Con el texto que saldría; con su motivo; «su texto no se guardó» |
@@ -57,7 +57,7 @@ build.
 
 - **Las respuestas reales se comprueban al publicar:** las pruebas usan un WhatsApp falso. El id y la hora de cada mensaje
   salen de Baileys.
-- Un profesional puede escribir datos de un paciente: sólo lo ve el super admin y se borra a los 30 días.
+- Un profesional puede escribir datos de un paciente: sólo lo ve el super admin y se borra al empezar el mes siguiente.
 
 ## Cómo publicarlo
 

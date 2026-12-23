@@ -65,7 +65,7 @@ tocarlo, los mensajes con el mismo texto que le llegó.
 - Varias agendas que reciben en el teléfono del negocio: cada agenda tiene su chat; una respuesta va al de la agenda a
   la que se le envió lo último.
 - El mismo mensaje recibido dos veces (WhatsApp lo reenvía): se guarda una sola vez.
-- Un negocio que se apagó: sus chats siguen mientras tengan mensajes (30 días).
+- Un negocio que se apagó: sus chats siguen mientras tengan mensajes (hasta fin de mes).
 
 ## Requisitos *(obligatorio)*
 
@@ -74,7 +74,9 @@ tocarlo, los mensajes con el mismo texto que le llegó.
 - **RF-003**: Se guardan las respuestas sólo de los números de las agendas activas de negocios encendidos.
 - **RF-004**: Es sólo para ver: no se escribe desde ahí, y la página lo dice.
 - **RF-005**: El número del profesional va tapado (`+593•••••••30`); los pacientes, a medias, como en el mensaje.
-- **RF-006**: Todo se borra a los 30 días, como hoy.
+- **RF-006** (cambiado el 2026-12-23): Al empezar cada mes, en la hora de Ecuador, se borran los chats del anterior; antes, a los
+  30 días. El dueño: «los chats de whatsap al inicio del mes quiero que se borren». Lo de las últimas 24 horas se queda hasta
+  cumplirlas: sin eso, el cierre del último día saldría dos veces y sus botones no harían nada.
 - **RF-007**: El registro del cron sigue sin textos ni números.
 - **RF-008**: Verla es una consulta: no va a la actividad.
 - **RF-009**: El recuadro del chat, con los colores de WhatsApp en claro y en oscuro; el resto de la página, con los del
@@ -83,7 +85,7 @@ tocarlo, los mensajes con el mismo texto que le llegó.
 ### Entidades clave
 
 - **Mensaje** (`whatsapp_team_messages`): suma `body` (el texto) y el tipo y estado `received` (lo que llegó).
-- **Chat**: una agenda con sus mensajes de los últimos 30 días.
+- **Chat**: una agenda con sus mensajes del mes.
 
 ## Criterios de éxito *(obligatorio)*
 
@@ -99,5 +101,5 @@ tocarlo, los mensajes con el mismo texto que le llegó.
 
 ## Supuestos
 
-- Un profesional puede escribir datos de un paciente en su respuesta: por eso sólo la ve el super admin y se borra a los
-  30 días.
+- Un profesional puede escribir datos de un paciente en su respuesta: por eso sólo la ve el super admin y se borra al
+  empezar el mes siguiente.

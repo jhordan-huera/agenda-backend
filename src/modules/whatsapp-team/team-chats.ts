@@ -7,7 +7,7 @@ import { maskPhone, normalizePhone } from "./team-phone.ts";
 
 /**
  * Los mensajes del WhatsApp del equipo como un chat (spec 074), en /admin → WhatsApp: cada agenda con lo que se le envió
- * y lo que respondió en los últimos 30 días (la limpieza de la pasada). Sólo lectura y sólo el super admin; el número,
+ * y lo que respondió este mes (la limpieza de la pasada borra lo del anterior). Sólo lectura y sólo el super admin; el número,
  * tapado. Los pacientes van a medias, como en el mensaje.
  */
 
