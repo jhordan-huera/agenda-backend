@@ -24,6 +24,9 @@ el Excel del sistema, ahora con filtro por especialidad y con «agregar sólo lo
 - **agenda-front:** los cambios por significado (`ProspectOp`), conectar, desconectar, el filtro y agregar desde un Excel.
 - **Constitución:** 1.70.0 en los dos repos.
 
+**Ampliación del 2026-12-23** (sin migración, con su propia publicación): la pestaña «Prospectos» en /admin → Actividad
+(`?ver=prospectos`, alcance `prospects` de `GET /admin/audit-logs`), también para lo que ya estaba guardado. Constitución 1.71.0.
+
 ## Comprobación
 
 | Requisito o criterio | Resultado | Cómo se comprobó |
@@ -34,6 +37,7 @@ el Excel del sistema, ahora con filtro por especialidad y con «agregar sólo lo
 | RF-004 – Sólo direcciones de Google Apps Script | Cumple | Cinco enlaces que no lo son: 400, sin llamarlos |
 | RF-005, CE-003 – Por nombre, con la hoja movida | Cumple | Con filas insertadas y ordenadas y una columna de más, cambia el negocio correcto; si uno falta, no cambia ninguno |
 | RF-006 – La actividad, sin nombres | Cumple | La prueba los busca |
+| RF-007 – Su pestaña en Actividad (ampliación) | Cumple | `prospects.test.ts`: salen todos en la suya y ninguno en las demás ni en la ficha; `check:admin-activity` y recorrido |
 | CE-001 – Lo de la hoja se ve en el panel | Cumple | Recarga cada 45 segundos y al volver a la página |
 | CE-002 – No se pierde nada al conectar ni al desconectar | Cumple | `check:prospects` pasa un libro entero de ida y vuelta; el recorrido, con estado e historial |
 | Errores de Google | Cumple | Sin permiso, una página en vez de la respuesta, un enlace que no existe y el código de otra conexión: dice qué revisar |
