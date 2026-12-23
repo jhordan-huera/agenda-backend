@@ -39,7 +39,7 @@ const isWorkbook = (data: Buffer) => data.subarray(0, 4).equals(Buffer.from("PK\
 export async function readProspects(ctx: RequestContext): Promise<ProspectsSheet | ProspectsFile | null> {
   authorizeSuperAdmin(ctx);
   const connection = await sheetConnection();
-  if (connection) return callSheet(connection, null);
+  if (connection) return callSheet(connection, { accion: "leer" });
   const files = storage();
   const version = (await versions(files)).at(-1);
   if (!version) return null;

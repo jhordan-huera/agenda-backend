@@ -2,7 +2,7 @@ import { z } from "zod";
 import { config } from "../../core/config.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { ProspectOp, ProspectsSheet } from "../../shared/types/index.ts";
-import { SCRIPT_VERSION } from "./google-script.ts";
+import { OLDEST_SCRIPT_VERSION, SCRIPT_VERSION } from "./google-script.ts";
 
 /**
  * La llamada al código de la hoja de Google (spec 076). Sólo a direcciones de Google Apps Script: el enlace lo escribe una
@@ -47,7 +47,7 @@ const REVIEW = "Revisa que en la implementación diga «Ejecutar como: Yo» y «
 const ERRORS: Record<string, string> = {
   clave: "La hoja tiene el código de otra conexión. Pega el código nuevo en Apps Script y publícalo otra vez.",
   ocupada: "La hoja está ocupada con otro cambio. Inténtalo de nuevo en unos segundos.",
-  pedido: "El código de la hoja no es el de ahora. Pega el nuevo en Apps Script y publícalo otra vez.",
+  pedido: "La hoja tiene el código anterior. Pega el nuevo en Apps Script y publícalo otra vez.",
   falla: "La hoja no pudo hacer el cambio. Inténtalo de nuevo; si sigue igual, revisa que no esté protegida.",
 };
 
@@ -75,9 +75,13 @@ async function request(url: string, body: string): Promise<string> {
   }
 }
 
-/** Lee la hoja, o le hace unos cambios y la lee después. */
-export async function callSheet(connection: { url: string; key: string }, ops: ProspectOp[] | null): Promise<ProspectsSheet> {
-  const answer = await request(connection.url, JSON.stringify({ clave: connection.key, ...(ops ? { accion: "cambiar", cambios: ops } : { accion: "leer" }) }));
+/** Los estados con su color, para la lista de la celda. */
+type SheetStatuses = [name: string, color: string | null][];
+export type SheetRequest = { accion: "leer" } | { accion: "cambiar"; cambios: ProspectOp[]; estados: SheetStatuses } | { accion: "estados"; estados: SheetStatuses };
+
+/** Hace lo que se pide en la hoja y la lee después. */
+export async function callSheet(connection: { url: string; key: string }, what: SheetRequest): Promise<ProspectsSheet> {
+  const answer = await request(connection.url, JSON.stringify({ clave: connection.key, ...what }));
   let data: unknown;
   try {
     data = JSON.parse(answer);
@@ -93,7 +97,13 @@ export async function callSheet(connection: { url: string; key: string }, ops: P
     throw unavailable(ERRORS[error] ?? ERRORS.falla);
   }
   const parsed = answerSchema.safeParse(data);
-  if (!parsed.success || parsed.data.version !== SCRIPT_VERSION) throw unavailable(ERRORS.pedido);
-  const { url, tabs, history } = parsed.data;
-  return { source: "sheet", url: /^https:\/\/docs\.google\.com\//.test(url) ? url : "https://docs.google.com/spreadsheets/", tabs, history };
+  if (!parsed.success || parsed.data.version < OLDEST_SCRIPT_VERSION || parsed.data.version > SCRIPT_VERSION) throw unavailable(ERRORS.pedido);
+  const { url, version, tabs, history } = parsed.data;
+  return {
+    source: "sheet",
+    url: /^https:\/\/docs\.google\.com\//.test(url) ? url : "https://docs.google.com/spreadsheets/",
+    outdated: version < SCRIPT_VERSION,
+    tabs,
+    history,
+  };
 }

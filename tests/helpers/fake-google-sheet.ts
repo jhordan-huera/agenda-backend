@@ -8,9 +8,16 @@ import vm from "node:vm";
 const TIMEZONE_OFFSET = "-05:00"; // America/Guayaquil
 type Cell = string | number | Date | { formula: string };
 
+/** Una lista de celda o una regla de color: lo que se le puso, por el nombre de cada función. */
+type FakeRule = Record<string, any>;
+/** Una regla de color puesta a mano en otra columna. */
+export const ownRule = (column: number, columns = 1): FakeRule => ({ own: true, getRanges: () => [{ getColumn: () => column, getNumColumns: () => columns }] });
+
 export class FakeSheet {
   cells: Cell[][] = [];
-  rules: unknown[] = [];
+  rules: FakeRule[] = [];
+  /** La lista de la celda, por columna. */
+  lists = new Map<number, string[]>();
   formats = new Map<number, string>();
   name: string;
   private book: FakeBook;
@@ -25,7 +32,8 @@ export class FakeSheet {
   getLastColumn = () => Math.max(0, ...this.cells.map((row) => (row ?? []).findLastIndex((cell) => cell !== "" && cell !== undefined) + 1));
   setFrozenRows = () => this;
   setColumnWidth = () => this;
-  setConditionalFormatRules = (rules: unknown[]) => void (this.rules = rules);
+  getConditionalFormatRules = () => [...this.rules];
+  setConditionalFormatRules = (rules: FakeRule[]) => void (this.rules = rules);
   getRange = (row: number, column: number, rows = 1, columns = 1) => {
     if (!(row > 0 && column > 0 && rows > 0 && columns > 0)) throw new Error("Las coordenadas del intervalo están fuera de las dimensiones de la hoja.");
     const sheet = this;
@@ -58,8 +66,12 @@ export class FakeSheet {
         for (let c = 0; c < columns; c++) sheet.formats.set(column + c, format);
         return range;
       },
+      setDataValidation: (rule: FakeRule) => {
+        for (let c = 0; c < columns; c++) sheet.lists.set(column + c, rule.requireValueInList);
+        return range;
+      },
     } as Record<string, any>;
-    for (const name of ["setFontWeight", "setFontColor", "setBackground", "setVerticalAlignment", "setWrap", "setDataValidation"]) range[name] = () => range;
+    for (const name of ["setFontWeight", "setFontColor", "setBackground", "setVerticalAlignment", "setWrap"]) range[name] = () => range;
     return range;
   };
 }
@@ -86,8 +98,14 @@ const pad = (value: number) => String(value).padStart(2, "0");
 /** El código pegado en una hoja: `post` es lo que hace la aplicación web y `edit`, cambiar una celda a mano. */
 export function installScript(code: string, book: FakeBook) {
   const rule = () => {
-    const builder: Record<string, any> = {};
-    for (const name of ["requireValueInList", "setAllowInvalid", "whenTextEqualTo", "setBackground", "setRanges", "build"]) builder[name] = () => builder;
+    const made: FakeRule = { getRanges: () => made.setRanges };
+    const builder: Record<string, any> = { build: () => made };
+    for (const name of ["requireValueInList", "setAllowInvalid", "whenTextEqualTo", "setBackground", "setRanges"]) {
+      builder[name] = (value: unknown) => {
+        made[name] = value;
+        return builder;
+      };
+    }
     return builder;
   };
   const context = vm.createContext({

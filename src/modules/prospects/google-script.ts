@@ -4,9 +4,11 @@
  * mismas columnas; se buscan por su título y los negocios por su nombre, así que se puede ordenar, mover filas y columnas, y
  * agregar otras. Las pruebas lo ejecutan con una hoja falsa (tests/prospects-sheet.test.ts).
  *
- * `VERSION` cambia si cambia lo que el backend le pide: con un código viejo, la página pide pegar el nuevo.
+ * `VERSION` cambia si cambia lo que el backend le pide. Con el 1 todo sigue funcionando menos la acción `estados` (spec 078): la
+ * página ofrece pegar el nuevo.
  */
-export const SCRIPT_VERSION = 1;
+export const SCRIPT_VERSION = 2;
+export const OLDEST_SCRIPT_VERSION = 1;
 
 const SCRIPT = String.raw`/**
  * Agenda360 · Prospectos. Este código conecta tu hoja con el panel.
@@ -18,9 +20,8 @@ const HISTORIAL = 'Historial';
 const COLUMNAS = { name: 'Negocio', zone: 'Zona', phone: 'Celular', website: 'Página', status: 'Estado', nextStep: 'Próximo paso', nextDate: 'Fecha del próximo paso', notes: 'Notas' };
 const DEL_HISTORIAL = { date: 'Fecha', name: 'Negocio', what: 'Qué pasó', detail: 'Detalle' };
 const ANCHOS = { name: 230, zone: 260, phone: 110, website: 260, status: 120, nextStep: 200, nextDate: 130, notes: 330, date: 100, what: 120, detail: 560 };
-const ESTADOS = [['Por contactar', null], ['Contactado', '#dbeafe'], ['Respondió', '#fef3c7'], ['Interesado', '#fde68a'], ['Cliente', '#d1fae5'], ['No le interesa', '#e5e7eb']];
 
-/** Lo que pide el panel. Sin la clave no responde nada de la hoja. */
+/** Lo que pide el panel. Sin la clave no responde nada de la hoja. Los estados y sus colores los manda el panel. */
 function doPost(e) {
   let pedido;
   try {
@@ -33,7 +34,8 @@ function doPost(e) {
   if (!candado.tryLock(15000)) return responder({ ok: false, error: 'ocupada' });
   try {
     const libro = SpreadsheetApp.getActiveSpreadsheet();
-    if (pedido.accion === 'cambiar') cambiar(libro, pedido.cambios);
+    if (pedido.accion === 'cambiar') cambiar(libro, pedido.cambios, pedido.estados);
+    else if (pedido.accion === 'estados') pestanas(libro).forEach(function (una) { ponerEstados(una, pedido.estados); });
     else if (pedido.accion !== 'leer') return responder({ ok: false, error: 'pedido' });
     SpreadsheetApp.flush();
     return responder(Object.assign({ ok: true, version: VERSION }, leer(libro)));
@@ -176,7 +178,7 @@ function anotar(libro, lineas) {
 }
 
 /** Todo o nada: primero se busca cada negocio y sólo después se escribe. */
-function cambiar(libro, cambios) {
+function cambiar(libro, cambios, estados) {
   const todas = pestanas(libro);
   const lugar = {};
   const nombres = {};
@@ -211,13 +213,30 @@ function cambiar(libro, cambios) {
   });
   Object.keys(nuevos).forEach(function (tipo) {
     const una = todas.filter(function (otra) { return igual(otra.hoja.getName()) === igual(tipo); })[0] || nueva(libro, tipo, COLUMNAS);
+    if (todas.indexOf(una) < 0) ponerEstados(una, estados);
     agregarFilas(una, nuevos[tipo]);
   });
   anotar(libro, lineas);
   quitarVacia(libro);
 }
 
-/** Una pestaña con sus títulos, formatos, la lista de estados y sus colores. */
+/** La lista de estados de una pestaña y sus colores. Las otras reglas de colores que tenga no se tocan. */
+function ponerEstados(una, estados) {
+  const alto = una.hoja.getMaxRows() - 1;
+  if (!Array.isArray(estados) || !estados.length || alto < 1) return;
+  const lugar = una.donde.status;
+  const columna = una.hoja.getRange(2, lugar, alto, 1);
+  const nombres = estados.map(function (estado) { return estado[0]; });
+  columna.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(nombres, true).setAllowInvalid(true).build());
+  const otras = una.hoja.getConditionalFormatRules().filter(function (regla) {
+    return regla.getRanges().some(function (rango) { return rango.getColumn() !== lugar || rango.getNumColumns() !== 1; });
+  });
+  una.hoja.setConditionalFormatRules(otras.concat(estados.filter(function (estado) { return estado[1]; }).map(function (estado) {
+    return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(estado[0]).setBackground(estado[1]).setRanges([columna]).build();
+  })));
+}
+
+/** Una pestaña con sus títulos y formatos. */
 function nueva(libro, nombre, titulos) {
   const campos = Object.keys(titulos);
   const hoja = libro.insertSheet(nombre, nombre === HISTORIAL ? libro.getSheets().length : pestanas(libro).length);
@@ -230,11 +249,6 @@ function nueva(libro, nombre, titulos) {
     columna.setVerticalAlignment('top').setWrap(campo !== 'website');
     columna.setNumberFormat(campo === 'nextDate' || campo === 'date' ? 'dd/mm/yyyy' : '@');
     hoja.setColumnWidth(indice + 1, ANCHOS[campo]);
-    if (campo !== 'status') return;
-    columna.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(ESTADOS.map(function (estado) { return estado[0]; }), true).setAllowInvalid(true).build());
-    hoja.setConditionalFormatRules(ESTADOS.filter(function (estado) { return estado[1]; }).map(function (estado) {
-      return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(estado[0]).setBackground(estado[1]).setRanges([columna]).build();
-    }));
   });
   return { hoja: hoja, donde: columnas(hoja, titulos) };
 }
