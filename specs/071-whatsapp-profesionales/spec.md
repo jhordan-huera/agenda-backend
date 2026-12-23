@@ -142,3 +142,15 @@ aviso en la pasada siguiente, a los 10 minutos como mucho.
   otro chip.
 - **No se ha probado** que la sesión aguante días, ni conectarse desde las redes de GitHub. Se verá con su propio
   negocio antes de abrirlo a otros.
+
+## Ampliación (2026-12-23): avisar si WhatsApp bloquea el número
+
+Pedido del dueño, con el chip ya funcionando: «avisame si el numero de whatsapp se bloquea». Hasta aquí un bloqueo contaba
+como «sin conexión» y no se avisaba, y un mensaje rechazado por WhatsApp quedaba como enviado.
+
+- **RF-009**: Si WhatsApp no deja entrar a la cuenta (códigos 402, 403 y 406), ntfy urgente, actividad y el panel lo dicen.
+  La sesión se conserva y se vuelve a probar cada hora.
+- **RF-010**: Si rechaza un mensaje, no queda como enviado. Si es por una restricción del número (463), no se reintenta y se
+  avisa.
+- **RF-011**: Más de 2 horas sin poder conectar también se avisa: puede ser un bloqueo sin explicación.
+- **RF-012**: Cada problema se avisa una vez, y cuando se arregla. Ningún aviso lleva números ni nombres.
