@@ -9,7 +9,7 @@ import { maskPhone, normalizePhone } from "./team-phone.ts";
 import { queueTeamAgendas, queueTeamReminders } from "./team-queue.ts";
 import { openSession, releaseLease, sealSession, takeLease, updateDevice } from "./team-session.ts";
 import { REPLY_TEXTS, replyKindOf, teamAgendaText, teamNoticeText, teamReminderText, type ReplyKind } from "./team-text.ts";
-import { teamTransport, type IncomingMessage, type TeamConnection } from "./team-transport.ts";
+import { ConnectionClosed, teamTransport, type IncomingMessage, type TeamConnection } from "./team-transport.ts";
 
 /**
  * La pasada del WhatsApp del equipo en el cron (spec 071, RF-003): toma el cerrojo; vincula o desvincula si lo pidió
@@ -337,6 +337,10 @@ async function sendPending(
       sentThisPass++;
       await finish(message, "sent", null, report);
     } catch (error) {
+      if (error instanceof ConnectionClosed) {
+        console.error("[whatsapp-equipo] Se cerró la conexión: lo que queda sale en la próxima pasada.");
+        return;
+      }
       console.error(`[whatsapp-equipo] No salió el mensaje ${message.kind} ${message.id} (${(error as Error)?.name ?? "error"}).`);
       if (message.attempts + 1 >= MAX_ATTEMPTS) await finish(message, "failed", "error", report);
       else await pool.query("update whatsapp_team_messages set attempts = attempts + 1, reason = 'error' where id = $1", [message.id]);
