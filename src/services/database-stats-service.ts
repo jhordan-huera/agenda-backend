@@ -88,7 +88,7 @@ export const QUERY_TEXT_MAX = 160;
  * - whatsapp_messages: WHATSAPP_KEEP_DAYS = 180 los que ya no están en cola (purgeOldMessages, spec 060).
  * - telegram_messages: TELEGRAM_MESSAGE_DAYS = 30 (purgeOldTelegramMessages); telegram_link_codes: al vencer (15
  *   minutos); telegram_support_messages: 30 días (spec 062 y 063, runTelegramJobs).
- * - whatsapp_team_messages: TEAM_MESSAGE_DAYS = 30 (runWhatsAppTeamPass, spec 071).
+ * - whatsapp_team_messages: al empezar cada mes, los del anterior (purgeOldTeamMessages, spec 074).
  * Las que no están aquí salen con su nombre técnico y sin regla.
  */
 export const TABLE_INFO: Record<string, { label: string; retention: string }> = {
@@ -140,7 +140,7 @@ export const TABLE_INFO: Record<string, { label: string; retention: string }> = 
   telegram_messages: { label: "Avisos por Telegram (cola e historial)", retention: "30 días" },
   telegram_support_messages: { label: "Soporte por Telegram (qué mensaje es de quién)", retention: "30 días" },
   whatsapp_device: { label: "WhatsApp del equipo (el chip vinculado)", retention: "Nunca (una sola fila)" },
-  whatsapp_team_messages: { label: "Avisos por WhatsApp al equipo (cola e historial)", retention: "30 días" },
+  whatsapp_team_messages: { label: "Avisos por WhatsApp al equipo (cola e historial)", retention: "Hasta empezar el mes siguiente" },
   whatsapp_team_opt_outs: { label: "Números que pidieron BAJA del WhatsApp del equipo", retention: "Hasta que escriben ALTA" },
   prospects_sheet: { label: "Conexión con la hoja de Google de los prospectos", retention: "Hasta que se desconecta" },
   loyalty_programs: { label: "Tarjetas de fidelización de los negocios", retention: "Nunca (una por negocio)" },

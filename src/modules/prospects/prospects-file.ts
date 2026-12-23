@@ -1,8 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { logAudit } from "../../core/audit.ts";
 import { authorizeSuperAdmin, parseInput, type RequestContext } from "../../core/context.ts";
-import { pool } from "../../core/db/pool.ts";
 import { prospectsStorage, PROSPECTS_MAX_BYTES, XLSX_TYPE, type FileStorage } from "../../core/file-storage.ts";
 import { AppError } from "../../core/http/errors.ts";
 import type { ProspectsFile, ProspectsSheet } from "../../shared/types/index.ts";
@@ -50,9 +48,9 @@ export async function readProspects(ctx: RequestContext): Promise<ProspectsSheet
   return { source: "excel", version, content: data.toString("base64") };
 }
 
-/** Guarda una versión nueva si nadie guardó otra después de `base`. En la actividad, sólo que se actualizó. */
+/** Guarda una versión nueva si nadie guardó otra después de `base`. No va a la actividad (pedido del dueño, 2026-12-23). */
 export async function saveProspects(ctx: RequestContext, input: unknown): Promise<{ version: string }> {
-  const actor = authorizeSuperAdmin(ctx);
+  authorizeSuperAdmin(ctx);
   const { base, content } = parseInput(saveSchema, input);
   const data = Buffer.from(content, "base64");
   if (data.length > PROSPECTS_MAX_BYTES) throw new AppError("validation", "El Excel pesa más de 1 MB.");
@@ -70,14 +68,6 @@ export async function saveProspects(ctx: RequestContext, input: unknown): Promis
     await files.remove([version]);
     throw new AppError("conflict", CONFLICT);
   }
-  await logAudit(pool, {
-    businessId: null,
-    actor,
-    action: "platform.prospects_updated",
-    entityType: "platform",
-    entityId: null,
-    summary: base === null ? "Subió el Excel de los prospectos" : "Actualizó los prospectos",
-  });
   const old = after.slice(0, -KEEP_VERSIONS);
   if (old.length) await files.remove(old).catch(() => console.error("[prospectos] No se pudieron borrar las versiones viejas."));
   return { version };

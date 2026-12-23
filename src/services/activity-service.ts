@@ -141,12 +141,6 @@ export const auditLogService = {
   },
 };
 
-/**
- * Lo de /admin → Prospectos (specs 075 y 076): son muchos cambios seguidos y taparían el resto, así que sólo sale en su
- * pestaña de Actividad, no en «Super admin», «Todo» ni en la ficha de la cuenta (2026-12-23).
- */
-export const PROSPECTS_AUDIT_SQL = "starts_with(l.action, 'platform.prospects_')";
-
 /** Columnas de la vista del super admin: con el negocio y, en las sesiones, desde dónde. */
 export const ADMIN_AUDIT_QUERY = {
   select: `${auditLogColumns("l")}, ${auditLogConnectionColumns("l")}, b.name as "businessName"`,
