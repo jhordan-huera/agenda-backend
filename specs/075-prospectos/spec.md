@@ -60,7 +60,7 @@ del sistema, prepara la spec y prográmalo».
 
 - **RF-001**: Sólo el super admin (403 a los demás).
 - **RF-002**: Los contactos, los estados y el historial están sólo en el Excel: ninguna tabla nueva, ni datos de ellos en la
-  actividad, que sólo dice «Actualizó los prospectos».
+  actividad, que desde el 2026-12-23 no anota nada de los prospectos (spec 076, RF-006).
 - **RF-003**: El archivo está en el almacenamiento privado, con las 20 últimas versiones.
 - **RF-004**: Guardar sobre una versión vieja se rechaza (409).
 - **RF-005**: El panel sólo cambia las celdas que tocó.

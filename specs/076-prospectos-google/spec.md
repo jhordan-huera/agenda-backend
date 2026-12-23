@@ -65,10 +65,10 @@ Se le explicó cómo sería y qué tendría que hacer él. Respondió:
 - **RF-003**: La hoja sólo responde a quien tiene la clave, que se genera para cada conexión.
 - **RF-004**: El sistema sólo llama a direcciones de Google Apps Script.
 - **RF-005**: Los cambios van de uno en uno (con el candado de Google) y se buscan por nombre.
-- **RF-006**: Conectar, desconectar y cada cambio van a la actividad, sin nombres de negocios.
-- **RF-007** (ampliación del 2026-12-23): En /admin → Actividad, lo de los prospectos sale sólo en su pestaña «Prospectos». No
-  sale en «Super admin», en «Todo» ni en la ficha de la cuenta. El dueño vio la lista llena de «Actualizó los prospectos» y pidió
-  «que salgan en otro lado y no en todo».
+- **RF-006** (cambiado el 2026-12-23): Nada de los prospectos va a la actividad: ni conectar, ni desconectar, ni los cambios.
+  El dueño: «no registremos las auditorias de prospectos no me gusta eso asi que no quiero que se guarde nada». Lo que se
+  había anotado se borra (migración 072).
+- **RF-007** (retirado el 2026-12-23): la pestaña «Prospectos» de /admin → Actividad se quita, porque ya no se anota nada.
 - **RF-008** (ampliación del 2026-12-23): El próximo paso y su fecha («Cuándo») salen solos y se pueden cambiar: al escribirle,
   llamarle o hacerle una demostración, «Volver a escribirle» en 3 días; si respondió, «Contestarle» hoy; interesado,
   «Mostrarle la agenda» mañana; cliente o no le interesa, nada. Si cae domingo, el lunes. No pisa lo que escribió alguien. A

@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { logAudit } from "../../core/audit.ts";
 import { authorizeSuperAdmin, parseInput, type RequestContext } from "../../core/context.ts";
 import { one, pool } from "../../core/db/pool.ts";
 import { AppError } from "../../core/http/errors.ts";
@@ -44,9 +43,6 @@ export async function sheetConnection(): Promise<{ url: string; key: string } | 
   return row ? { url: openSecret(row.url), key: openSecret(row.key) } : null;
 }
 
-const audit = (ctx: RequestContext, action: string, summary: string) =>
-  logAudit(pool, { businessId: null, actor: authorizeSuperAdmin(ctx), action, entityType: "platform", entityId: null, summary });
-
 /**
  * El código para pegar. Mientras no se conecte es siempre el mismo: se puede cerrar la ventana a mitad de los pasos y volver. La
  * conexión que hubiera sigue hasta que se conecte la nueva.
@@ -77,7 +73,6 @@ export async function connectSheet(ctx: RequestContext, input: unknown): Promise
   const missing = sheet.history.length ? ops.filter((op) => op.op !== "log") : ops;
   if (missing.length) sheet = await callSheet(connection, missing);
   await pool.query("update prospects_sheet set key = pending_key, pending_key = null, url = $1, connected_at = now(), updated_at = now()", [sealSecret(url)]);
-  await audit(ctx, "platform.prospects_sheet_connected", "Conectó los prospectos con una hoja de Google");
   return sheet;
 }
 
@@ -87,14 +82,11 @@ export async function changeSheet(ctx: RequestContext, input: unknown): Promise<
   const { ops } = parseInput(z.strictObject({ ops: opsSchema.min(1) }), input);
   const connection = await sheetConnection();
   if (!connection) throw new AppError("conflict", "Los prospectos ya no están conectados a una hoja de Google. Recarga la página.");
-  const sheet = await callSheet(connection, ops);
-  await audit(ctx, "platform.prospects_updated", "Actualizó los prospectos");
-  return sheet;
+  return callSheet(connection, ops);
 }
 
 /** Olvida la clave y el enlace. La hoja queda como está, en la cuenta del dueño. */
 export async function disconnectSheet(ctx: RequestContext): Promise<void> {
   authorizeSuperAdmin(ctx);
-  const result = await pool.query("delete from prospects_sheet where key is not null");
-  if (result.rowCount) await audit(ctx, "platform.prospects_sheet_disconnected", "Desconectó los prospectos de la hoja de Google");
+  await pool.query("delete from prospects_sheet where key is not null");
 }

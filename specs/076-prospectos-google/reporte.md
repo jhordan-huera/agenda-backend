@@ -49,8 +49,8 @@ simulada que tarda 3 segundos, el cambio se ve en unos 50 ms, tres seguidos lleg
 | RF-003 – La hoja pide la clave | Cumple | Con otra clave no responde nada; cada conexión estrena una |
 | RF-004 – Sólo direcciones de Google Apps Script | Cumple | Cinco enlaces que no lo son: 400, sin llamarlos |
 | RF-005, CE-003 – Por nombre, con la hoja movida | Cumple | Con filas insertadas y ordenadas y una columna de más, cambia el negocio correcto; si uno falta, no cambia ninguno |
-| RF-006 – La actividad, sin nombres | Cumple | La prueba los busca |
-| RF-007 – Su pestaña en Actividad (ampliación) | Cumple | `prospects.test.ts`: salen todos en la suya y ninguno en las demás ni en la ficha; `check:admin-activity` y recorrido |
+| RF-006 – Nada en la actividad (cambiado el 2026-12-23) | Cumple | `prospects.test.ts` y `prospects-sheet.test.ts`: ni una entrada; la limpieza borra las de antes y deja lo demás |
+| RF-007 – La pestaña en Actividad | Retirado | `check:admin-activity`: «?ver=prospectos» abre la de siempre |
 | CE-001 – Lo de la hoja se ve en el panel | Cumple | Recarga cada 45 segundos y al volver a la página |
 | CE-002 – No se pierde nada al conectar ni al desconectar | Cumple | `check:prospects` pasa un libro entero de ida y vuelta; el recorrido, con estado e historial |
 | Errores de Google | Cumple | Sin permiso, una página en vez de la respuesta, un enlace que no existe y el código de otra conexión: dice qué revisar |

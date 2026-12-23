@@ -240,12 +240,13 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
 - Lo que envía el WhatsApp del equipo se ve en /admin → WhatsApp como un chat: los profesionales a la
   izquierda y su conversación a la derecha, sólo para ver. El recuadro del chat lleva los colores de
   WhatsApp, en claro y en oscuro; el resto de la página, los del panel. Se guardan las respuestas de los profesionales de negocios habilitados, nunca las de desconocidos,
-  a quienes tampoco se les contesta: sólo se confirma BAJA o ALTA (2026-12-23).
+  a quienes tampoco se les contesta: sólo se confirma BAJA o ALTA (2026-12-23). Al empezar cada mes se borran los
+  chats del anterior (2026-12-23).
 - Los negocios a quienes se ofrece Agenda360 están en /admin → Prospectos, y sus datos sólo en un Excel del
   almacenamiento privado o, si el dueño la conecta, en su hoja de Google, con una pestaña por especialidad para
-  que varias personas cambien el estado (2026-12-23). Ni tablas, ni nombres en la actividad, ni en los
+  que varias personas cambien el estado (2026-12-23). Ni tablas ni nombres en los
   repositorios: en la base sólo va la conexión, cifrada. Los mensajes los envía el dueño desde su WhatsApp,
-  nunca el chip. Sus cambios salen sólo en la pestaña «Prospectos» de Actividad, para no tapar lo demás. El próximo
+  nunca el chip. Nada de lo que se hace ahí va a la actividad, por decisión del dueño (2026-12-23). El próximo
   paso y su fecha se ponen solos al escribirle, anotar o cambiar el estado, sin pisar lo que puso alguien. La
   prioridad (alta, media o baja) va al inicio de las notas, no en una columna aparte de la hoja.
 - Todo cambio de estado de una cita se le avisa al paciente por email (con copia al profesional) y
@@ -312,7 +313,7 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   tarde», una vez cada 4 horas; nada se cierra solo, y cerrar desde esa lista no le escribe al paciente
   salvo que se marque (2026-10-15). Las de un mes anterior bloquean sin «Más tarde» hasta cerrarlas,
   para que los datos de cada mes sean reales; el modo soporte no se bloquea (2026-10-17).
-- Todo lo que cambia datos queda en la actividad, con quién, qué y cuándo: lo que hace el equipo en
+- Todo lo que cambia datos, menos los prospectos, queda en la actividad, con quién, qué y cuándo: lo que hace el equipo en
   el panel, lo que hace el paciente desde su enlace, las importaciones, las series y los avisos en
   el celular (activarlos en un aparato, cambiar sus tipos, desactivarlos y el aviso de prueba). Lo
   que pasa solo (la puesta al día del aparato al abrir el panel, la pausa al cerrar sesión, los
@@ -587,4 +588,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.75.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23
+**Versión**: 1.76.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23

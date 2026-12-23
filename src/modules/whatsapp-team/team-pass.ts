@@ -2,7 +2,7 @@ import { logAudit } from "../../core/audit.ts";
 import { config } from "../../core/config.ts";
 import { many, one, pool } from "../../core/db/pool.ts";
 import { DEFAULT_TIMEZONE } from "../../shared/lib/constants/app.ts";
-import { getZonedNow } from "../../shared/lib/time.ts";
+import { getZonedNow, startOfMonthISO } from "../../shared/lib/time.ts";
 import { agendaMessage, noticeStateFor, outsideAgendaWindow, type NoticeData, type NoticeKind } from "../telegram/index.ts";
 import { answerClosing, prepareClosing, queueTeamClosings, waitingClosings, type ClosingDeps } from "./team-closing.ts";
 import { LINK_BUDGET_MS, linkDevice, markBlocked, markLoggedOut, unlinkDevice } from "./team-link.ts";
@@ -34,8 +34,6 @@ const BLOCKED_RETRY_MINUTES = 60;
 const OFFLINE_ALERT_MINUTES = 120;
 /** Un aviso que lleva más de un día en cola ya no sirve (p. ej., el chip estuvo desvinculado). */
 const MAX_AGE_HOURS = 24;
-/** Días que se guardan los mensajes (con cualquier estado). */
-export const TEAM_MESSAGE_DAYS = 30;
 /** Lo que puede durar el envío de una pasada (el cron reserva como mucho 3 minutos a WhatsApp). */
 const SEND_BUDGET_MS = 3 * 60_000;
 /** Lo que se deja antes del final de la pasada para guardar la sesión y desconectar. */
@@ -548,10 +546,17 @@ async function sendPending(
   }
 }
 
-/** Limpieza: los mensajes de más de 30 días. */
-export async function purgeOldTeamMessages(): Promise<number> {
-  const result = await pool.query("delete from whatsapp_team_messages where created_at < now() - make_interval(days => $1)", [
-    TEAM_MESSAGE_DAYS,
-  ]);
+/**
+ * Limpieza (pedido del dueño, 2026-12-23): al empezar cada mes, en la hora de Ecuador, los chats del anterior. Lo de las
+ * últimas 24 horas se queda hasta cumplirlas: sin esas filas, el cierre del último día saldría dos veces y sus botones no
+ * harían nada.
+ */
+export async function purgeOldTeamMessages(at: Date = new Date()): Promise<number> {
+  const month = startOfMonthISO(getZonedNow(DEFAULT_TIMEZONE, at).date);
+  const result = await pool.query(
+    `delete from whatsapp_team_messages
+      where created_at < least($1::date::timestamp at time zone $2, $3::timestamptz - interval '24 hours')`,
+    [month, DEFAULT_TIMEZONE, at],
+  );
   return result.rowCount ?? 0;
 }

@@ -420,11 +420,11 @@ pass = await cronPass();
 ok(pass.output.includes("WhatsApp del equipo: otra pasada lo está usando") && rows(whileBusy.id).every((row) => row.status === "pending"), "con otra pasada usando la sesión, espera", pass.output.slice(-300));
 sql(`update whatsapp_device set lease_until = null`);
 const oldRow = sql(
-  `insert into whatsapp_team_messages (kind, notice, phone, status, created_at) values ('reply', 'auto', '${STRANGER}', 'sent', now() - interval '31 days') returning id`,
+  `insert into whatsapp_team_messages (kind, notice, phone, status, created_at) values ('reply', 'auto', '${STRANGER}', 'sent', date_trunc('month', now()) - interval '3 days') returning id`,
 ).split("\n")[0];
 pass = await cronPass();
 ok(rows(whileBusy.id).every((row) => row.status === "sent"), "en la pasada siguiente sale", rows(whileBusy.id));
-ok(count(`select count(*) from whatsapp_team_messages where id = '${oldRow}'`) === 0, "los mensajes de más de 30 días se borran");
+ok(count(`select count(*) from whatsapp_team_messages where id = '${oldRow}'`) === 0, "los del mes anterior se borran");
 
 /* ================================================================================================ */
 console.log("Los mensajes como un chat (spec 074)");
@@ -577,6 +577,28 @@ ok(state.state === "unlinked" && existsSync(join(dir, "cerrada")) && sql("select
 r = await admin("POST", "/admin/whatsapp-team/link", { phone: "0994060930" });
 r = await admin("POST", "/admin/whatsapp-team/unlink");
 ok(r.status === 200 && r.body.state === "unlinked", "un pedido de vincular que no empezó se cancela al momento", r.body);
+
+/* ================================================================================================ */
+console.log("Al empezar cada mes, los chats del anterior se borran");
+
+const { purgeOldTeamMessages } = await import("../src/modules/whatsapp-team/team-pass.ts");
+const { pool } = await import("../src/core/db/pool.ts");
+sql("delete from whatsapp_team_messages");
+// Horas UTC: en Ecuador son 5 menos.
+for (const [name, at] of [["primero", "2027-01-01T06:00:00Z"], ["treinta", "2027-01-30T20:00:00Z"], ["ultima-noche", "2027-02-01T01:00:00Z"], ["febrero", "2027-02-01T05:10:00Z"]]) {
+  sql(`insert into whatsapp_team_messages (kind, notice, phone, status, created_at, dedupe_key) values ('reply', 'auto', '${STRANGER}', 'sent', '${at}', 'mes:${name}')`);
+}
+const keptAt = async (at: string) => {
+  await purgeOldTeamMessages(new Date(at));
+  return sql("select coalesce(string_agg(replace(dedupe_key, 'mes:', ''), ' ' order by created_at), '') from whatsapp_team_messages");
+};
+let left = await keptAt("2027-02-01T04:50:00Z");
+ok(left === "primero treinta ultima-noche febrero", "el 31 a las 23:50 de Ecuador siguen todos, también los del día 1", left);
+left = await keptAt("2027-02-01T05:20:00Z");
+ok(left === "ultima-noche febrero", "el 1 se borran los del mes anterior, menos los de las últimas 24 horas", left);
+left = await keptAt("2027-02-02T01:10:00Z");
+ok(left === "febrero", "y ésos, al cumplirlas: sólo queda el mes nuevo", left);
+await pool.end();
 
 rmSync(dir, { recursive: true, force: true });
 ntfy.close();
