@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/078-prospectos-configurables` (rama de trabajo: `dev`) · **Creada**: 2026-12-23
 
-**Estado**: Hecha en `dev`; falta publicarla
+**Estado**: Publicada el 2026-12-23 (PR back #119, front #115)
 
 **Repos**:
 - **agenda-backend:** dónde se guarda la configuración, sus reglas y la hoja de Google. Migración 073.
