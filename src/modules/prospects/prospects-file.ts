@@ -5,7 +5,9 @@ import { authorizeSuperAdmin, parseInput, type RequestContext } from "../../core
 import { pool } from "../../core/db/pool.ts";
 import { prospectsStorage, PROSPECTS_MAX_BYTES, XLSX_TYPE, type FileStorage } from "../../core/file-storage.ts";
 import { AppError } from "../../core/http/errors.ts";
-import type { ProspectsFile } from "../../shared/types/index.ts";
+import type { ProspectsFile, ProspectsSheet } from "../../shared/types/index.ts";
+import { callSheet } from "./google-sheet.ts";
+import { sheetConnection } from "./sheet-connection.ts";
 
 /**
  * El archivo de los prospectos (spec 075). Cada guardado es un archivo nuevo, `excel/<fecha>-<azar>.xlsx`: el actual es el
@@ -35,15 +37,17 @@ const versions = async (files: FileStorage) => (await files.list(FOLDER)).filter
 /** Un .xlsx de verdad: un zip con el libro adentro (los nombres van sin comprimir). */
 const isWorkbook = (data: Buffer) => data.subarray(0, 4).equals(Buffer.from("PK\x03\x04", "latin1")) && data.includes("xl/workbook.xml");
 
-/** El Excel actual, o null si todavía no se subió ninguno. */
-export async function readProspects(ctx: RequestContext): Promise<ProspectsFile | null> {
+/** La hoja de Google si está conectada (spec 076); si no, el Excel actual, o null si todavía no se subió ninguno. */
+export async function readProspects(ctx: RequestContext): Promise<ProspectsSheet | ProspectsFile | null> {
   authorizeSuperAdmin(ctx);
+  const connection = await sheetConnection();
+  if (connection) return callSheet(connection, null);
   const files = storage();
   const version = (await versions(files)).at(-1);
   if (!version) return null;
   const data = await files.readHead(version, PROSPECTS_MAX_BYTES);
   if (!data) throw new AppError("conflict", CONFLICT);
-  return { version, content: data.toString("base64") };
+  return { source: "excel", version, content: data.toString("base64") };
 }
 
 /** Guarda una versión nueva si nadie guardó otra después de `base`. En la actividad, sólo que se actualizó. */
@@ -53,6 +57,7 @@ export async function saveProspects(ctx: RequestContext, input: unknown): Promis
   const data = Buffer.from(content, "base64");
   if (data.length > PROSPECTS_MAX_BYTES) throw new AppError("validation", "El Excel pesa más de 1 MB.");
   if (!isWorkbook(data)) throw new AppError("validation", "Ese archivo no es un Excel (.xlsx).");
+  if (await sheetConnection()) throw new AppError("conflict", "Los prospectos están en la hoja de Google. Recarga la página.");
   const files = storage();
   const before = await versions(files);
   if ((before.at(-1) ?? null) !== base) throw new AppError("conflict", CONFLICT);

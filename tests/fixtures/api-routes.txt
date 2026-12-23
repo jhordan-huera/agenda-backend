@@ -1,5 +1,6 @@
 DELETE /api/admin/businesses/:businessId
 DELETE /api/admin/categories/:categoryId
+DELETE /api/admin/prospects/sheet
 DELETE /api/businesses/:businessId/blocked-times/:blockedTimeId
 DELETE /api/businesses/:businessId/clients/:clientId
 DELETE /api/businesses/:businessId/loyalty/benefits/:benefitId
@@ -137,6 +138,9 @@ POST /api/admin/notices/read-all
 POST /api/admin/plan-requests/:requestId/approve
 POST /api/admin/plan-requests/:requestId/reject
 POST /api/admin/platform-admins
+POST /api/admin/prospects/changes
+POST /api/admin/prospects/sheet
+POST /api/admin/prospects/sheet/code
 POST /api/admin/referral-rewards/:businessId/apply
 POST /api/admin/whatsapp-team/link
 POST /api/admin/whatsapp-team/unlink

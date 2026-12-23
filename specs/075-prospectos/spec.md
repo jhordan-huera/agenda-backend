@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/075-prospectos` (rama de trabajo: `dev`) · **Creada**: 2026-12-23
 
-**Estado**: Aprobada por el dueño del producto (2026-12-23); implementada en dev, sin publicar
+**Estado**: Publicada (2026-12-23, PR backend #113 y front #108)
 
 **Repos**:
 - **agenda-backend:** guarda y entrega el archivo, en el almacenamiento privado. Sin migración ni tablas.
