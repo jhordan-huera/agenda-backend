@@ -27,6 +27,10 @@ el Excel del sistema, ahora con filtro por especialidad y con «agregar sólo lo
 **Ampliación del 2026-12-23** (sin migración, con su propia publicación): la pestaña «Prospectos» en /admin → Actividad
 (`?ver=prospectos`, alcance `prospects` de `GET /admin/audit-logs`), también para lo que ya estaba guardado. Constitución 1.71.0.
 
+**Segunda ampliación del 2026-12-23** (sólo el front, sin migración): el próximo paso y su fecha salen solos (RF-008).
+Comprobado con `check:prospects` y un recorrido local. Quien cambia el estado en la hoja de Google ve la fecha en el panel; en la
+hoja se escribe con el siguiente cambio desde el panel. Constitución 1.72.0.
+
 ## Comprobación
 
 | Requisito o criterio | Resultado | Cómo se comprobó |
