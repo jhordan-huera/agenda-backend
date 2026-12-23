@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/074-whatsapp-chat` (rama de trabajo: `dev`) · **Creada**: 2026-12-23
 
-**Estado**: Aprobada por el dueño del producto (2026-12-23); implementada en dev, sin publicar
+**Estado**: Publicada (2026-12-23, PR backend #111 y front #105). Los colores de WhatsApp, en dev, sin publicar
 
 **Repos**:
 - **agenda-backend:** guarda el texto de lo enviado y las respuestas de los profesionales, y dos rutas para leerlos.
@@ -76,7 +76,8 @@ tocarlo, los mensajes con el mismo texto que le llegó.
 - **RF-006**: Todo se borra a los 30 días, como hoy.
 - **RF-007**: El registro del cron sigue sin textos ni números.
 - **RF-008**: Verla es una consulta: no va a la actividad.
-- **RF-009**: Los colores del panel (la marca y grises), no los de WhatsApp.
+- **RF-009**: El recuadro del chat, con los colores de WhatsApp en claro y en oscuro; el resto de la página, con los del
+  panel. Empezó con los del panel; el dueño lo cambió al verlo publicado: «le puedes poner con los colores de whatsap».
 
 ### Entidades clave
 
