@@ -2063,6 +2063,19 @@ export interface AdminAuditLog extends AuditLog {
   userAgent: string | null;
 }
 
+/** La ficha de una cuenta en /admin → Usuarios (spec 072). */
+export interface AdminUserDetail extends AdminUserSummary {
+  /** El inicio de sesión más reciente o el último uso de una sesión abierta (null si nunca entró). */
+  lastSignInAt: ISODateTime | null;
+  /** Sesiones sin vencer. */
+  openSessions: number;
+  twoFactorEnabled: boolean;
+  /** Entró con una contraseña temporal y aún no la cambió (spec 054). */
+  passwordChangeRequired: boolean;
+  /** Sus 5 acciones más recientes, sin los inicios de sesión ni la historia clínica. */
+  recentActivity: AdminAuditLog[];
+}
+
 /** Inicio de sesión con la verificación en dos pasos activada: la contraseña es correcta y falta el código. */
 export interface TwoFactorChallenge {
   twoFactorRequired: true;
