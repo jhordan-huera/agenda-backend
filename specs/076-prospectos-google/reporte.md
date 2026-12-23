@@ -36,6 +36,10 @@ en el buscador, la prioridad en las notas, los filtros en dos líneas y la lista
 `check:prospects` y dos recorridos locales, con el Excel y con la hoja falsa de Google: escritorio, 820, 390 y 360 px, claro y
 oscuro. Constitución 1.73.0.
 
+**Cuarta ampliación del 2026-12-23** (sólo el front, sin migración): el primer mensaje explica más (RF-012) y guardar se ve al
+momento (RF-013). `check:prospects` compara cada cambio adelantado con lo que devolvería la hoja; en un recorrido local con una hoja
+simulada que tarda 3 segundos, el cambio se ve en unos 50 ms, tres seguidos llegan en orden y un fallo se deshace y se reintenta.
+
 ## Comprobación
 
 | Requisito o criterio | Resultado | Cómo se comprobó |

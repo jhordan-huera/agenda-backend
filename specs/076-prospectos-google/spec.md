@@ -82,6 +82,11 @@ Se le explicó cómo sería y qué tendría que hacer él. Respondió:
 - **RF-011** (ampliación del 2026-12-23): La lista va por partes: para hoy, más adelante, sin próximo paso (la prioridad alta
   primero) y cerrados. Una fecha sin próximo paso que no pasa de la última anotación es el día en que se le escribió: se sugiere
   lo que sigue.
+- **RF-012** (ampliación del 2026-12-23): El primer mensaje explica qué es Agenda360, tres formas en que ayuda según la
+  especialidad y propone mostrarlo en 10 minutos. Sólo dice lo que el sistema hace. Saluda por el nombre, sin la especialidad.
+- **RF-013** (ampliación del 2026-12-23): Con la hoja de Google, lo que se guarda se ve al momento y se escribe detrás; un aviso dice
+  si sigue guardando, si ya está o si falló, con «Reintentar». Si falla, la lista vuelve a lo último que confirmó la hoja. El
+  dueño: «por qué se demora tanto en guardar». Google tarda unos segundos en contestar.
 
 ## Criterios de éxito *(obligatorio)*
 
