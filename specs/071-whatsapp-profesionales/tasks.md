@@ -69,7 +69,8 @@
 
 - [X] T016 [US3] En la pasada, leer lo recibido:
   - BAJA y ALTA, con respuesta y actividad;
-  - cualquier otro mensaje recibe la respuesta automática una vez al día por número.
+  - cualquier otro mensaje recibe la respuesta automática una vez al día por número (desde el 2026-12-23, sólo
+    si es de un profesional de un negocio habilitado).
 
 ## Fase 6: Historia 4, habilitar el negocio (P1)
 
