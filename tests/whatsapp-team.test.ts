@@ -11,7 +11,7 @@ import { cedulaFor } from "./helpers/cedula.mjs";
 import { agent, checks, count, fakeNtfy, login, runCron, sleep, sql } from "./helpers/harness.ts";
 import { getAvailableSlots, scopeToProfessional } from "../src/shared/lib/availability.ts";
 import { addDaysISO, getZonedNow } from "../src/shared/lib/time.ts";
-import type { Business, PublicBusinessProfile, WhatsAppTeamStatus } from "../src/shared/types/index.ts";
+import type { Business, PublicBusinessProfile, WhatsAppTeamChat, WhatsAppTeamConversation, WhatsAppTeamStatus } from "../src/shared/types/index.ts";
 
 const { ok, done } = checks();
 const ntfy = await fakeNtfy();
@@ -67,7 +67,7 @@ const allSent = (): Sent[] =>
     ? readFileSync(join(dir, "enviados.jsonl"), "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as Sent)
     : [];
 const setMode = (mode: string) => writeFileSync(join(dir, "modo"), mode);
-const receive = (messages: { phone: string | null; text: string }[]) => writeFileSync(join(dir, "entrantes.json"), JSON.stringify(messages));
+const receive = (messages: { phone: string | null; text: string; id?: string; at?: number }[]) => writeFileSync(join(dir, "entrantes.json"), JSON.stringify(messages));
 /** Lo que salió por WhatsApp mientras corría una pasada del cron, y su registro. */
 async function cronPass(env: Record<string, string> = teamEnv): Promise<{ sent: Sent[]; output: string; code: number | null }> {
   const from = allSent().length;
@@ -324,6 +324,8 @@ ok(!pass.sent.some((item) => item.text.includes("⏰")), "el recordatorio no se 
 const morningZone = zoneAt(8);
 sql(`update businesses set timezone = '${morningZone}' where id = '${businessId}'`);
 const morning = getZonedNow(morningZone).date;
+// Si la prueba corre entre las 6 y las 11 de Ecuador, la agenda de hoy ya salió en una pasada de arriba.
+sql(`update whatsapp_team_messages set dedupe_key = dedupe_key || ':antes' where kind = 'agenda'`);
 r = await elena("POST", `${B}/appointments`, input({ date: morning, startTime: "21:00" }));
 sql(`update whatsapp_device set last_pass_at = now() - interval '1 hour'`);
 pass = await cronPass();
@@ -336,7 +338,7 @@ ok(
 pass = await cronPass();
 ok(
   !pass.sent.some((item) => item.text.startsWith("☀️")) &&
-    count(`select count(*) from whatsapp_team_messages where kind = 'agenda' and professional_id = '${VALERIA}'`) === 1,
+    count(`select count(*) from whatsapp_team_messages where kind = 'agenda' and professional_id = '${VALERIA}' and dedupe_key not like '%:antes'`) === 1,
   "la agenda de la mañana sale una sola vez por día",
 );
 
@@ -414,6 +416,73 @@ const oldRow = sql(
 pass = await cronPass();
 ok(rows(whileBusy.id).every((row) => row.status === "sent"), "en la pasada siguiente sale", rows(whileBusy.id));
 ok(count(`select count(*) from whatsapp_team_messages where id = '${oldRow}'`) === 0, "los mensajes de más de 30 días se borran");
+
+/* ================================================================================================ */
+console.log("Los mensajes como un chat (spec 074)");
+
+const CHATS = "/admin/whatsapp-team/chats";
+const chats = async () => (await admin("GET", CHATS)).body as WhatsAppTeamChat[];
+const chatOf = async (id: string) => (await admin("GET", `${CHATS}/${id}`)).body as WhatsAppTeamConversation;
+ok((await ricardo("GET", CHATS)).status === 403 && (await ricardo("GET", `${CHATS}/${VALERIA}`)).status === 403, "sólo el super admin (403 al propietario)");
+ok(
+  (await admin("GET", `${CHATS}/no-es-un-id`)).status === 404 && (await admin("GET", `${CHATS}/00000000-0000-4000-8000-000000000000`)).status === 404,
+  "un chat que no existe: 404",
+);
+const auditsBefore = count("select count(*) from audit_logs");
+let list = await chats();
+let talk = await chatOf(VALERIA);
+const valeriaChat = list.find((chat) => chat.professionalId === VALERIA);
+ok(valeriaChat?.phone === "+593•••••••33" && valeriaChat.enabled && !valeriaChat.toBusinessPhone, "el chat de Valeria, con su número tapado", valeriaChat);
+ok(list.find((chat) => chat.professionalId === ANDRES)?.toBusinessPhone === true, "el de Andrés dice que va al teléfono del negocio");
+ok(!JSON.stringify([list, talk]).includes(VALERIA_PHONE) && !JSON.stringify([list, talk]).includes("Zambrano"), "sin el número entero ni el apellido del paciente");
+ok(count("select count(*) from audit_logs") === auditsBefore, "verlos no va a la actividad");
+const sentTexts = allSent().filter((item) => item.phone === VALERIA_PHONE).map((item) => item.text);
+const shownTexts = talk.messages.filter((message) => message.status === "sent" && message.text !== null).map((message) => message.text);
+ok(sentTexts.length > 5 && JSON.stringify([...shownTexts].sort()) === JSON.stringify([...sentTexts].sort()), "el texto que se ve es el que le llegó, todos y sin cambios", [shownTexts.length, sentTexts.length]);
+ok(talk.messages.every((message, i) => i === 0 || message.at >= talk.messages[i - 1].at), "del más viejo al más nuevo");
+ok(
+  talk.messages.some((message) => message.status === "failed" && message.reason === "sin_whatsapp" && message.text?.includes("Nueva cita")),
+  "el que no salió, con su texto y su motivo",
+);
+ok(talk.messages.some((message) => message.direction === "in" && message.text === "Baja 🙏") && talk.messages.some((message) => message.text === "alta."), "sus «Baja» y «alta» están en su chat");
+ok(count(`select count(*) from whatsapp_team_messages where phone = '${STRANGER}' and (kind = 'received' or professional_id is not null)`) === 0, "lo de un desconocido no se guarda");
+
+const wroteAt = Math.floor(Date.now() / 1000) - 600;
+sql(`update whatsapp_device set last_pass_at = now() - interval '1 hour'`);
+sql(`delete from whatsapp_team_messages where kind = 'reply'`);
+receive([
+  { phone: VALERIA_PHONE, id: "WA-1", at: wroteAt, text: "Gracias, ya la vi" },
+  { phone: VALERIA_PHONE, id: "WA-1", at: wroteAt, text: "Gracias, ya la vi" },
+  { phone: VALERIA_PHONE, id: "WA-2", at: wroteAt + 5, text: "" },
+  { phone: BUSINESS_PHONE, id: "WA-3", at: wroteAt, text: "Somos la clínica" },
+]);
+pass = await cronPass();
+talk = await chatOf(VALERIA);
+const thanks = talk.messages.filter((message) => message.text === "Gracias, ya la vi");
+ok(thanks.length === 1 && thanks[0].status === "received" && thanks[0].at === new Date(wroteAt * 1000).toISOString(), "su respuesta, una sola vez y con la hora en que la escribió", thanks);
+ok(talk.messages.some((message) => message.direction === "in" && message.notice === "media" && message.text === null), "de una foto, sólo que llegó");
+ok(talk.messages.some((message) => message.kind === "reply" && message.status === "sent" && message.text?.startsWith("Este número sólo envía")), "y la respuesta automática, en el mismo chat");
+const andresTalk = await chatOf(ANDRES);
+ok(andresTalk.messages.some((message) => message.text === "Somos la clínica"), "lo que escribe el teléfono del negocio, en el chat de la agenda que recibe ahí", andresTalk.messages.slice(-3));
+ok(!pass.output.includes("Gracias") && !pass.output.includes("Somos la clínica") && !pass.output.includes(VALERIA_PHONE), "el registro del cron sigue sin textos ni números");
+
+r = await elena("POST", `${B}/appointments`, input());
+talk = await chatOf(VALERIA);
+const queuedMessage = talk.messages.at(-1);
+ok(queuedMessage?.status === "pending" && queuedMessage.text?.startsWith("📅 *Nueva cita*"), "el que está en cola, al final y con el texto que saldría", queuedMessage);
+list = await chats();
+ok(list[0].professionalId === VALERIA && list[0].last?.status === "pending", "su chat pasa a ser el primero de la lista", list[0]);
+sql(`insert into whatsapp_team_opt_outs (phone) values ('${VALERIA_PHONE}')`);
+ok((await chatOf(VALERIA)).chat.optedOut === true, "si pidió BAJA, el chat lo dice");
+sql(`delete from whatsapp_team_opt_outs where phone = '${VALERIA_PHONE}'`);
+sql(`update businesses set whatsapp_team = false where id = '${businessId}'`);
+list = await chats();
+ok(list.find((chat) => chat.professionalId === VALERIA)?.enabled === false, "con el negocio apagado, el chat sigue mientras tenga mensajes");
+sql(`update whatsapp_device set last_pass_at = now() - interval '1 hour'`);
+receive([{ phone: VALERIA_PHONE, id: "WA-4", text: "¿Sigue activo?" }]);
+await cronPass();
+ok(count("select count(*) from whatsapp_team_messages where body = '¿Sigue activo?'") === 0, "y lo que escriba ya no se guarda");
+sql(`update businesses set whatsapp_team = true where id = '${businessId}'`);
 
 /* ================================================================================================ */
 console.log("WhatsApp desvincula el chip, y desvincular desde el panel");

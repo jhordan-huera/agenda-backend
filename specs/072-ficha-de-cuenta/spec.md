@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/072-ficha-de-cuenta` (rama de trabajo: `dev`) · **Creada**: 2026-12-22
 
-**Estado**: Aprobada por el dueño del producto (2026-12-22); implementada en dev, sin publicar
+**Estado**: Publicada (2026-12-23, PR backend #110 y front #104)
 
 **Repos**:
 - **agenda-backend:** una ruta nueva que devuelve los datos de una cuenta. Sin migración.

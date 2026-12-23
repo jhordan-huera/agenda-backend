@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/071-whatsapp-profesionales` (rama de trabajo: `dev`) · **Creada**: 2026-12-22
 
-**Estado**: Pedida por el dueño del producto el 2026-12-22; aprobación delegada («dejo todo el control… puedes agregar»)
+**Estado**: Publicada (2026-12-23, PR backend #110 y front #104)
 
 **Repos**:
 - **agenda-backend:** el envío, la cola, la vinculación y una migración.

@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/073-telefono-obligatorio` (rama de trabajo: `dev`) · **Creada**: 2026-12-22
 
-**Estado**: Aprobada por el dueño del producto (2026-12-22); implementada en dev, sin publicar
+**Estado**: Publicada (2026-12-23, PR backend #110 y front #104)
 
 **Repos**:
 - **agenda-backend:** los formularios rechazan el teléfono vacío, la sesión dice qué teléfono falta y hay una ruta
