@@ -8,8 +8,8 @@ import type { WhatsAppTeamTarget } from "../../core/config.ts";
  * (nunca cierra la sesión, salvo al desvincular). Baileys se carga sólo aquí, al conectar: la API no lo usa.
  *
  * En las pruebas, un WhatsApp falso en una carpeta (WHATSAPP_TEAM_FAKE_DIR): lo enviado queda en `enviados.jsonl`, lo
- * recibido se lee de `entrantes.json`, `modo` simula fallos («vence», «desvinculado», «caido») y `emparejar` es el
- * código escrito en el celular.
+ * recibido se lee de `entrantes.json`, `modo` simula fallos («vence», «desvinculado», «caido», «falla-envio»,
+ * «se-cae») y `emparejar` es el código escrito en el celular.
  */
 
 /** Un mensaje que llegó al chip: el número que lo mandó (null si no se pudo saber) y su texto ("" si no es texto). */
@@ -39,6 +39,13 @@ export class LinkFailed extends Error {
   constructor(reason: string) {
     super(reason);
     this.reason = reason;
+  }
+}
+
+/** La conexión se cerró a mitad de la pasada: lo que queda sale en la próxima, sin gastar intentos. */
+export class ConnectionClosed extends Error {
+  constructor() {
+    super("conexión cerrada");
   }
 }
 
@@ -93,6 +100,7 @@ function fakeTransport(dir: string): TeamTransport {
           addressOf: async (phone) => (without.includes(phone) ? null : phone),
           send: async (address, text) => {
             if ((await mode()) === "falla-envio") throw new Error("envío falso fallido");
+            if ((await mode()) === "se-cae") throw new ConnectionClosed();
             await appendFile(file("enviados.jsonl"), `${JSON.stringify({ phone: address, text })}\n`);
           },
           session: () => JSON.stringify(state),
@@ -309,21 +317,24 @@ function baileysTransport(): TeamTransport {
             return result?.exists ? result.jid : null;
           },
           async send(address, text) {
-            if (closed) throw new Error("conexión cerrada");
+            if (closed) throw new ConnectionClosed();
             const message = await sock.sendMessage(address, { text });
             store.remember(message);
             // Se espera la confirmación del servidor (como mucho unos segundos): así el siguiente no se adelanta.
             await new Promise<void>((resolve) => {
-              const timer = setTimeout(resolve, ACK_MS);
-              sock.ev.on("messages.update", (updates) => {
+              const done = () => {
+                clearTimeout(timer);
+                sock.ev.off("messages.update", onUpdate);
+                resolve();
+              };
+              const onUpdate = (updates: { key: { id?: string | null }; update: { status?: number | null } }[]) => {
                 const acked = updates.some(
                   (item) => item.key.id === message?.key.id && (item.update.status ?? 0) >= baileys.proto.WebMessageInfo.Status.SERVER_ACK,
                 );
-                if (acked) {
-                  clearTimeout(timer);
-                  resolve();
-                }
-              });
+                if (acked) done();
+              };
+              const timer = setTimeout(done, ACK_MS);
+              sock.ev.on("messages.update", onUpdate);
             });
           },
           session: () => store.serialize(),

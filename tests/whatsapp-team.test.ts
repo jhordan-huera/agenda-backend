@@ -388,6 +388,20 @@ pass = await cronPass();
 ok(rows(noWhatsApp.id).every((row) => row.status === "failed" && row.reason === "sin_whatsapp"), "a un número sin WhatsApp no sale, y lo anota", rows(noWhatsApp.id));
 rmSync(join(dir, "sin-whatsapp"), { force: true });
 
+setMode("se-cae");
+r = await elena("POST", `${B}/appointments`, input());
+const whileDropped = r.body;
+pass = await cronPass();
+ok(
+  rows(whileDropped.id).every((row) => row.status === "pending") &&
+    count(`select coalesce(max(attempts), 0) from whatsapp_team_messages where appointment_id = '${whileDropped.id}'`) === 0,
+  "si la conexión se cae a mitad de la pasada, lo que queda espera sin gastar intentos",
+  rows(whileDropped.id),
+);
+rmSync(join(dir, "modo"), { force: true });
+pass = await cronPass();
+ok(rows(whileDropped.id).every((row) => row.status === "sent"), "y sale en la pasada siguiente", rows(whileDropped.id));
+
 sql(`update whatsapp_device set lease_until = now() + interval '5 minutes'`);
 r = await elena("POST", `${B}/appointments`, input());
 const whileBusy = r.body;
