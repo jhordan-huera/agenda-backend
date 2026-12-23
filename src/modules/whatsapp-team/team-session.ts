@@ -45,6 +45,7 @@ export interface DeviceRow {
   session: string | null;
   requestedBy: string | null;
   lastPassAt: string | null;
+  lastError: string | null;
 }
 
 /**
@@ -56,7 +57,8 @@ export async function takeLease(minutes: number): Promise<DeviceRow | null> {
     pool,
     `update whatsapp_device set lease_until = now() + make_interval(mins => $1)
       where id = 1 and (lease_until is null or lease_until < now())
-      returning status, phone, session, requested_by as "requestedBy", last_pass_at as "lastPassAt"`,
+      returning status, phone, session, requested_by as "requestedBy", last_pass_at as "lastPassAt",
+                last_error as "lastError"`,
     [minutes],
   );
 }

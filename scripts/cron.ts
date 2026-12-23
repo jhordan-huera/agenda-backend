@@ -447,9 +447,47 @@ export function describeWhatsAppLine(report: ScheduledTasksReport): string {
   );
 }
 
+/** Los problemas del chip (spec 071, 2026-12-23): cada uno se avisa una vez, y cuando se arregla. */
+const WHATSAPP_TEAM_ALERTS: Record<NonNullable<NonNullable<ScheduledTasksReport["whatsappTeam"]>["alert"]>, Notice> = {
+  blocked: {
+    title: "Agenda360: WhatsApp bloqueó el número del equipo",
+    message:
+      "WhatsApp no deja entrar a la cuenta del chip. Abre WhatsApp en ese celular: ahí dice el motivo y se pide la revisión. " +
+      "Los avisos al equipo por WhatsApp quedan en espera (los de más de un día ya no salen); los emails siguen igual.",
+    priority: 5,
+    tags: ["rotating_light"],
+    click: "/admin/whatsapp",
+  },
+  restricted: {
+    title: "Agenda360: WhatsApp restringió el número del equipo",
+    message:
+      "WhatsApp rechazó un aviso: por ahora el chip no puede escribir a alguien nuevo. Pide a los profesionales que guarden el " +
+      "número y le escriban primero. En WhatsApp, en el panel, se ve a quién no le llegó.",
+    priority: 5,
+    tags: ["rotating_light"],
+    click: "/admin/whatsapp",
+  },
+  offline: {
+    title: "Agenda360: el WhatsApp del equipo lleva horas sin conectar",
+    message:
+      "El chip no se puede conectar desde hace más de 2 horas. Abre WhatsApp en ese celular y revisa que tenga internet y que " +
+      "la cuenta no esté bloqueada. Los avisos al equipo quedan en espera.",
+    priority: 4,
+    tags: ["warning"],
+    click: "/admin/whatsapp",
+  },
+  recovered: {
+    title: "Agenda360: el WhatsApp del equipo volvió a funcionar",
+    message: "El chip se conectó otra vez. Los avisos salen de nuevo.",
+    priority: 3,
+    tags: ["white_check_mark"],
+    click: "/admin/whatsapp",
+  },
+};
+
 /**
  * WhatsApp del equipo (spec 071): un aviso cuando WhatsApp desvincula el chip (los avisos quedan en espera), cuando
- * queda vinculado y cuando el código para vincular venció. Sólo cifras: ni números ni nombres.
+ * lo bloquea, lo restringe o no deja conectar por horas, cuando queda vinculado y cuando el código para vincular venció. Sólo cifras: ni números ni nombres.
  */
 export function buildWhatsAppTeamNotices(report: ScheduledTasksReport): Notice[] {
   const team = report.whatsappTeam;
@@ -459,13 +497,15 @@ export function buildWhatsAppTeamNotices(report: ScheduledTasksReport): Notice[]
     notices.push({
       title: "Agenda360: se desvinculó el WhatsApp del equipo",
       message:
-        "WhatsApp cerró la sesión del chip (o se quitó desde «Dispositivos vinculados»). Los avisos al equipo quedan en " +
-        "espera: vuelve a vincularlo desde Configuración en el panel del super admin.",
+        "WhatsApp cerró la sesión del chip (o se quitó desde «Dispositivos vinculados»). Abre WhatsApp en el celular del chip: " +
+        "si dice que la cuenta está bloqueada, pide la revisión desde ahí. Si no, vuelve a vincularlo desde Configuración en " +
+        "el panel del super admin. Los avisos al equipo quedan en espera.",
       priority: 4,
       tags: ["warning"],
       click: "/admin/settings",
     });
   }
+  if (team.alert) notices.push(WHATSAPP_TEAM_ALERTS[team.alert]);
   if (team.link === "linked") {
     notices.push({
       title: "Agenda360: WhatsApp del equipo vinculado",
@@ -503,8 +543,16 @@ export function describeWhatsAppTeamLine(report: ScheduledTasksReport): string {
       unlink_requested: "desvinculación pedida",
       logged_out: "desvinculado por WhatsApp",
     }[team.status] ?? team.status;
+  const problem =
+    team.blocked !== undefined
+      ? ` · bloqueado por WhatsApp${team.blocked ? ` (código ${team.blocked})` : ""}`
+      : team.unreachable
+        ? ` · sin conexión${team.code ? ` (código ${team.code})` : ""}`
+        : team.restricted
+          ? " · número restringido"
+          : "";
   return (
-    ` · WhatsApp del equipo: ${state}${team.link ? ` (vincular: ${team.link})` : ""}${team.unreachable ? " · sin conexión" : ""} · ` +
+    ` · WhatsApp del equipo: ${state}${team.link ? ` (vincular: ${team.link})` : ""}${problem} · ` +
     `agendas ${team.agendas} · recordatorios ${team.reminders} · recibidos ${team.received} · enviados ${team.sent} · ` +
     `descartados ${team.skipped} · fallidos ${team.failed} · borrados ${team.purged}`
   );

@@ -485,6 +485,58 @@ ok(count("select count(*) from whatsapp_team_messages where body = '¿Sigue acti
 sql(`update businesses set whatsapp_team = true where id = '${businessId}'`);
 
 /* ================================================================================================ */
+console.log("WhatsApp bloquea o restringe el número, o no deja conectar");
+
+const alerts = (title: string) => ntfy.received.filter((n: { title: string }) => n.title === `Agenda360: ${title}`) as { title: string; priority: number; message: string }[];
+const BLOCKED = "WhatsApp bloqueó el número del equipo";
+const lastPassAgo = (interval: string) => sql(`update whatsapp_device set last_pass_at = now() - interval '${interval}'`);
+setMode("bloqueado");
+r = await elena("POST", `${B}/appointments`, input());
+const whileBlocked = r.body;
+pass = await cronPass();
+state = await status();
+ok(alerts(BLOCKED).length === 1 && alerts(BLOCKED)[0].priority === 5, "un bloqueo se avisa por ntfy, como urgente", ntfy.received.at(-1));
+ok(pass.output.includes("bloqueado por WhatsApp (código 403)"), "y queda en el registro con su código", pass.output.slice(-400));
+ok(state.state === "linked" && state.lastError === "bloqueado" && sql("select session is not null from whatsapp_device") === "t", "la sesión se conserva, por si vuelve", state);
+ok(rows(whileBlocked.id).every((row) => row.status === "pending"), "los avisos esperan");
+ok(lastAudit("platform.whatsapp_team_blocked").endsWith("WhatsApp bloqueó el número del chip del equipo (+593•••••••30, código 403)"), "y va a la actividad", lastAudit("platform.whatsapp_team_blocked"));
+rmSync(join(dir, "modo"), { force: true });
+pass = await cronPass();
+ok(rows(whileBlocked.id).every((row) => row.status === "pending") && pass.sent.length === 0, "no insiste en la pasada siguiente");
+setMode("bloqueado");
+lastPassAgo("61 minutes");
+await cronPass();
+ok(alerts(BLOCKED).length === 1 && count("select count(*) from audit_logs where action = 'platform.whatsapp_team_blocked'") === 1, "a la hora prueba otra vez, sin repetir el aviso");
+rmSync(join(dir, "modo"), { force: true });
+lastPassAgo("61 minutes");
+await cronPass();
+ok(alerts("el WhatsApp del equipo volvió a funcionar").length === 1 && rows(whileBlocked.id).every((row) => row.status === "sent"), "si vuelve, avisa y sale lo que esperaba", rows(whileBlocked.id));
+ok((await status()).lastError === null, "y el panel ya no muestra el problema");
+
+setMode("restringido");
+r = await elena("POST", `${B}/appointments`, input());
+const restricted = r.body;
+await elena("POST", `${B}/appointments`, input());
+pass = await cronPass();
+ok(rows(restricted.id).every((row) => row.status === "failed" && row.reason === "restringido"), "un mensaje rechazado no queda como enviado", rows(restricted.id));
+ok(alerts("WhatsApp restringió el número del equipo").length === 1 && (await status()).lastError === "restringido", "y avisa la restricción una vez, con dos mensajes rechazados");
+rmSync(join(dir, "modo"), { force: true });
+
+setMode("caido");
+lastPassAgo("40 minutes");
+await cronPass();
+const OFFLINE = "el WhatsApp del equipo lleva horas sin conectar";
+ok(alerts(OFFLINE).length === 0 && (await status()).lastError === "sin_conexion", "un corte corto no molesta");
+lastPassAgo("3 hours");
+await cronPass();
+await cronPass();
+ok(alerts(OFFLINE).length === 1, "más de 2 horas sin conectar se avisa, una sola vez", alerts(OFFLINE).length);
+rmSync(join(dir, "modo"), { force: true });
+await cronPass();
+ok(alerts("el WhatsApp del equipo volvió a funcionar").length === 2, "y cuando vuelve también");
+ok(!JSON.stringify(ntfy.received).includes("994060930"), "ningún aviso lleva el número");
+
+/* ================================================================================================ */
 console.log("WhatsApp desvincula el chip, y desvincular desde el panel");
 
 setMode("desvinculado");

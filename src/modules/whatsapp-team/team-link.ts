@@ -80,3 +80,21 @@ export async function markLoggedOut(device: DeviceRow): Promise<void> {
     summary: `WhatsApp desvinculó el chip del equipo (${maskPhone(device.phone)}): hay que volver a vincularlo`,
   });
 }
+
+/**
+ * WhatsApp no deja entrar a la cuenta del chip. La sesión se conserva: si es por un tiempo o se resuelve en el celular,
+ * vuelve sola. `last_pass_at` marca el intento, para no insistir en cada pasada.
+ */
+export async function markBlocked(device: DeviceRow, code: number | null): Promise<void> {
+  await updateDevice({ last_error: "bloqueado", last_pass_at: new Date() });
+  if (device.lastError === "bloqueado") return;
+  await logAudit(pool, {
+    businessId: null,
+    actor: null,
+    ...AS_ACTOR,
+    action: "platform.whatsapp_team_blocked",
+    entityType: "platform",
+    entityId: null,
+    summary: `WhatsApp bloqueó el número del chip del equipo (${maskPhone(device.phone)}${code ? `, código ${code}` : ""})`,
+  });
+}
