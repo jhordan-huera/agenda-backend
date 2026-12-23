@@ -31,6 +31,11 @@ el Excel del sistema, ahora con filtro por especialidad y con «agregar sólo lo
 Comprobado con `check:prospects` y un recorrido local. Quien cambia el estado en la hoja de Google ve la fecha en el panel; en la
 hoja se escribe con el siguiente cambio desde el panel. Constitución 1.72.0.
 
+**Tercera ampliación del 2026-12-23** (sólo el front, sin migración ni cambios en el código de la hoja): el celular en la lista y
+en el buscador, la prioridad en las notas, los filtros en dos líneas y la lista por partes (RF-009 a RF-011). Comprobado con
+`check:prospects` y dos recorridos locales, con el Excel y con la hoja falsa de Google: escritorio, 820, 390 y 360 px, claro y
+oscuro. Constitución 1.73.0.
+
 ## Comprobación
 
 | Requisito o criterio | Resultado | Cómo se comprobó |
