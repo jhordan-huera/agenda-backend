@@ -232,7 +232,8 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   pacientes, se avisa sin bloquear (2026-10-13).
 - El panel del super admin va en tarjetas, con botón para pasar a lista en Negocios y Usuarios, y
   la ficha de cada negocio en pestañas. Cada super admin elige los colores de su panel en su cuenta:
-  no se aplican a los negocios ni a otros super admins (2026-10-14).
+  no se aplican a los negocios ni a otros super admins (2026-10-14). En Usuarios, tocar una cuenta
+  abre su ficha en una ventana centrada con el fondo difuminado, no en un panel lateral (2026-12-22).
 - Todo cambio de estado de una cita se le avisa al paciente por email (con copia al profesional) y
   el panel ofrece el WhatsApp ya escrito. La ficha de la cita tiene la casilla «Avisar al paciente»
   (marcada) para no avisar al corregir un error. «Atendida» y «No asistió» van con el interruptor
@@ -566,4 +567,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.64.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-22
+**Versión**: 1.65.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-22

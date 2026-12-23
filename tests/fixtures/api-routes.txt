@@ -33,6 +33,7 @@ GET /api/admin/platform-admins
 GET /api/admin/referral-rewards
 GET /api/admin/stats
 GET /api/admin/users
+GET /api/admin/users/:userId
 GET /api/admin/whatsapp
 GET /api/admin/whatsapp-team
 GET /api/auth/session

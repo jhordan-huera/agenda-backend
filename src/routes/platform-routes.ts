@@ -448,6 +448,10 @@ adminRoutes.get(
   "/users",
   handle((req) => adminService.listUsers(req.ctx)),
 );
+adminRoutes.get(
+  "/users/:userId",
+  handle((req) => adminService.getUser(req.ctx, req.params.userId)),
+);
 adminRoutes.patch(
   "/users/:userId/active",
   handle((req) => adminService.setUserActive(req.ctx, req.params.userId, req.body?.isActive)),
