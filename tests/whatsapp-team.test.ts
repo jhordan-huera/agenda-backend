@@ -356,17 +356,16 @@ pass = await cronPass();
 ok(count(`select count(*) from whatsapp_team_opt_outs where phone = '${VALERIA_PHONE}'`) === 1, "«Baja» guarda la baja de ese número");
 ok(
   pass.sent.some((item) => item.phone === VALERIA_PHONE && item.text.startsWith("Listo, ya no recibirás avisos")) &&
-    pass.sent.some((item) => item.phone === STRANGER && item.text.startsWith("Este número sólo envía")),
-  "se le confirma la baja, y al otro número le llega la respuesta automática",
+    !pass.sent.some((item) => item.phone === STRANGER) &&
+    count(`select count(*) from whatsapp_team_messages where phone = '${STRANGER}'`) === 0,
+  "se le confirma la baja; a un desconocido no se le contesta nada ni queda en la cola",
   pass.sent,
 );
 ok(lastAudit("platform.whatsapp_team_preference").endsWith("Un número dejó de recibir los avisos por WhatsApp (respondió BAJA)"), "la baja va a la actividad");
 r = await elena("POST", `${B}/appointments`, input());
 const afterBaja = r.body;
-receive([{ phone: STRANGER, text: "¿Hola?" }]);
 pass = await cronPass();
 ok(rows(afterBaja.id).every((row) => row.status === "skipped" && row.reason === "baja"), "con la baja, a Valeria no le llega nada", rows(afterBaja.id));
-ok(!pass.sent.some((item) => item.phone === STRANGER), "la respuesta automática, una vez al día por número", pass.sent);
 sql(`update whatsapp_device set last_pass_at = now() - interval '1 hour'`);
 receive([{ phone: VALERIA_PHONE, text: "alta." }]);
 pass = await cronPass();
@@ -376,6 +375,16 @@ ok(
   "«alta» la quita y se le confirma",
   pass.sent,
 );
+sql(`update whatsapp_device set last_pass_at = now() - interval '1 hour'`);
+receive([{ phone: STRANGER, text: "BAJA" }]);
+pass = await cronPass();
+ok(
+  count(`select count(*) from whatsapp_team_opt_outs where phone = '${STRANGER}'`) === 1 &&
+    pass.sent.some((item) => item.phone === STRANGER && item.text.startsWith("Listo, ya no recibirás avisos")),
+  "«BAJA» se confirma también a un desconocido",
+  pass.sent,
+);
+sql(`delete from whatsapp_team_opt_outs where phone = '${STRANGER}'`);
 r = await elena("POST", `${B}/appointments`, input());
 pass = await cronPass();
 ok(pass.sent.some((item) => item.phone === VALERIA_PHONE && item.text.startsWith("📅 *Nueva cita*")), "y vuelven a llegarle los avisos");
@@ -461,7 +470,7 @@ talk = await chatOf(VALERIA);
 const thanks = talk.messages.filter((message) => message.text === "Gracias, ya la vi");
 ok(thanks.length === 1 && thanks[0].status === "received" && thanks[0].at === new Date(wroteAt * 1000).toISOString(), "su respuesta, una sola vez y con la hora en que la escribió", thanks);
 ok(talk.messages.some((message) => message.direction === "in" && message.notice === "media" && message.text === null), "de una foto, sólo que llegó");
-ok(talk.messages.some((message) => message.kind === "reply" && message.status === "sent" && message.text?.startsWith("Este número sólo envía")), "y la respuesta automática, en el mismo chat");
+ok(talk.messages.filter((message) => message.kind === "reply" && message.status === "sent" && message.text?.startsWith("Este número sólo envía")).length === 1, "y la respuesta automática, una sola vez y en el mismo chat");
 const andresTalk = await chatOf(ANDRES);
 ok(andresTalk.messages.some((message) => message.text === "Somos la clínica"), "lo que escribe el teléfono del negocio, en el chat de la agenda que recibe ahí", andresTalk.messages.slice(-3));
 ok(!pass.output.includes("Gracias") && !pass.output.includes("Somos la clínica") && !pass.output.includes(VALERIA_PHONE), "el registro del cron sigue sin textos ni números");
