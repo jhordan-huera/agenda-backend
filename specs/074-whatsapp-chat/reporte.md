@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Implementada en dev, sin publicar · **Fecha**: 2026-12-23
+**Estado**: Publicada (2026-12-23, PR backend #111 y front #105). Los colores de WhatsApp, en dev, sin publicar · **Fecha**: 2026-12-23
 
 **Repos**: los dos · **Migración**: 069
 
@@ -47,6 +47,8 @@ build.
 
 ## Cambios respecto al plan
 
+- **Los colores de WhatsApp en el recuadro** (pedido del dueño ya publicada): `whatsapp-colors.css`, sólo en el front. Los
+  grises, el azul de los enlaces y el rojo van un poco más marcados para que se lean: `check:whatsapp-chat` mide 4,5:1.
 - **Los enlaces de los mensajes se ven pero no se abren:** llevan al panel del negocio, donde el super admin no entra así.
 - **La prueba de la agenda de la mañana (spec 071)** fallaba de 6:00 a 11:00 de Ecuador, también con el código publicado:
   la agenda ya había salido en un paso anterior. Corregida.
