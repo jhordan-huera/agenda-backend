@@ -98,7 +98,7 @@ r = await admin("POST", "/admin/businesses", { ...input, name: "Otro" });
 ok(r.status === 409 && /enlace/.test(r.body.error.message), "enlace repetido → 409", r.body);
 
 console.log("Agregar el propietario después");
-const ownerInput = { firstName: "Nicole", lastName: "Andrade", email: "nicole@example.com", password: "NicoleClave2026" };
+const ownerInput = { firstName: "Nicole", lastName: "Andrade", email: "nicole@example.com", phone: "0990000000", password: "NicoleClave2026" };
 r = await owner("POST", `/admin/businesses/${business.id}/owner`, ownerInput);
 ok(r.status === 403, "sólo el super admin", r.status);
 r = await admin("POST", `/admin/businesses/${business.id}/owner`, { ...ownerInput, password: "corta" });
@@ -128,7 +128,7 @@ r = await admin("POST", `/businesses/${multi.id}/professionals`, {
   allServices: true, serviceIds: [], notifyNewAppointments: true, dailyAgenda: true, isActive: true,
 });
 ok(r.status === 200, "el super admin agrega otra agenda antes del propietario", r.body);
-r = await admin("POST", `/admin/businesses/${multi.id}/owner`, { firstName: "Laura", lastName: "Centro", email: "laura.centro@example.com", password: "LauraClave2026" });
+r = await admin("POST", `/admin/businesses/${multi.id}/owner`, { firstName: "Laura", lastName: "Centro", email: "laura.centro@example.com", phone: "0990000000", password: "LauraClave2026" });
 ok(r.status === 200, "propietario agregado", r.body);
 const agendas = (await admin("GET", `/businesses/${multi.id}/professionals`)).body;
 ok(agendas.every((p) => p.userId === null) && agendas.some((p) => p.id === firstAgenda.id && p.displayName === "Centro Varias"), "las agendas siguen sin usuario (se vinculan en Profesionales)", agendas);

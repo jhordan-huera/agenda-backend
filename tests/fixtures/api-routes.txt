@@ -226,6 +226,7 @@ PUT /api/admin/panel-colors
 PUT /api/admin/plan-prices
 PUT /api/admin/settings
 PUT /api/admin/users/:userId/password
+PUT /api/auth/required-phones
 PUT /api/auth/theme-mode
 PUT /api/businesses/:businessId/appointments/:appointmentId
 PUT /api/businesses/:businessId/clients/:clientId

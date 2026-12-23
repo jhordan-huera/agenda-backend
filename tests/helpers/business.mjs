@@ -18,7 +18,7 @@ export const businessInput = (fields) => ({
   category: "beauty",
   description: "",
   timezone: "America/Guayaquil",
-  phone: "",
+  phone: "0987654321",
   email: "",
   address: "",
   plan: "free",
@@ -31,7 +31,8 @@ export const businessInput = (fields) => ({
 export async function createBusinessWithOwner(admin, fields, owner) {
   const created = await admin("POST", "/admin/businesses", businessInput(fields));
   if (created.status !== 200) return created;
-  const assigned = await admin("POST", `/admin/businesses/${created.body.business.id}/owner`, owner);
+  // El teléfono es obligatorio (spec 073): uno de prueba si la suite no trae el suyo.
+  const assigned = await admin("POST", `/admin/businesses/${created.body.business.id}/owner`, owner && { phone: "0991230000", ...owner });
   if (assigned.status !== 200) return assigned;
   if (owner?.email) acceptSupportPassword(owner.email);
   return { status: 200, body: { business: created.body.business, owner: assigned.body } };

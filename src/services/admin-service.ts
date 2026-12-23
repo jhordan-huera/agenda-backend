@@ -702,6 +702,8 @@ export const adminService = {
         ]);
         await db.query("delete from sessions where user_id = $1", [existing.id]);
         await discardTemporaryPasswords(db, existing.id);
+        // El teléfono (spec 073): se le pone el escrito sólo si no tenía; el suyo no se pisa.
+        await db.query("update users set phone = $2 where id = $1 and trim(phone) = ''", [existing.id, data.phone]);
       }
       const owner = existing ?? (await createUserAccount(db, data));
 

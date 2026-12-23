@@ -84,9 +84,9 @@ ok(r.body?.[0]?.name === "Consulta veterinaria" && r.body[0].durationMinutes ===
 r = await admin("POST", "/admin/businesses", businessInput({ name: "Mal", slug: "mal", category: "nope" }));
 ok(r.status === 400, "alta con categoría inexistente → 400", r.body);
 const newUser = agent();
-await newUser("POST", "/auth/register", { firstName: "Luz", lastName: "Nueva", email: "luz@example.com", password: "LuzClave2026", confirmPassword: "LuzClave2026" });
+await newUser("POST", "/auth/register", { firstName: "Luz", lastName: "Nueva", email: "luz@example.com", phone: "0990000000", password: "LuzClave2026", confirmPassword: "LuzClave2026" });
 r = await newUser("POST", "/businesses", {
-  name: "Dental Luz", category: "dentistry", timezone: "America/Guayaquil", phone: "", email: "", address: "", description: "",
+  name: "Dental Luz", category: "dentistry", timezone: "America/Guayaquil", phone: "0990000000", email: "", address: "", description: "",
   schedules: [1, 2, 3, 4, 5].map((d) => ({ dayOfWeek: d, isActive: true, intervals: [{ start: "09:00", end: "17:00" }] })),
   firstService: { name: "Limpieza", description: "", durationMinutes: 45, price: 30, isActive: true },
 });

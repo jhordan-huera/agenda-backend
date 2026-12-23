@@ -102,6 +102,14 @@ authRoutes.put(
   handle((req) => authService.setThemeMode(req.ctx, req.body)),
 );
 
+// «Agrega tu teléfono» (spec 073): el de la cuenta y, si es el propietario, el del negocio. Con una contraseña
+// temporal, primero la nueva.
+authRoutes.put(
+  "/required-phones",
+  requirePasswordChanged,
+  handle((req) => authService.completePhones(req.ctx, req.body)),
+);
+
 /* Verificación en dos pasos de la propia cuenta (hoy, sólo el super admin). Con una temporal, primero la contraseña. */
 authRoutes.get(
   "/two-factor",

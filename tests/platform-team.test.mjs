@@ -47,7 +47,7 @@ ok(ownerSession.platformRole === "super_admin" && ownerSession.platformOwner ===
 console.log("Agregar");
 let r = await owner("GET", "/admin/platform-admins");
 ok(r.status === 200 && r.body.length === 1 && r.body[0].user.platformOwner && r.body[0].twoFactorEnabled === false, "lista del equipo (el principal primero)", r.body);
-const helper = { firstName: "Sofía", lastName: "Soporte", email: "sofia.soporte@example.com", password: "Soporte-2026" };
+const helper = { firstName: "Sofía", lastName: "Soporte", email: "sofia.soporte@example.com", phone: "0990000000", password: "Soporte-2026" };
 r = await owner("POST", "/admin/platform-admins", helper);
 ok(r.status === 200 && r.body.user.platformRole === "super_admin" && r.body.user.platformOwner === false, "el principal agrega un super admin", r.body);
 const helperId = r.body.user.id;

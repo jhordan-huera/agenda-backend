@@ -568,12 +568,12 @@ sql(
 const second = await as(`segundo.${tag}@demo.com`);
 ok((await unreadAt(admin, adminPath)) === 0 && (await unreadAt(second, adminPath)) === 0, "los super admin empiezan sin avisos");
 const signup = visitor();
-await signup("POST", "/auth/register", { firstName: "Irene", lastName: "Registro", email: `irene.${tag}@correo.ec`, password: "Clave12345", confirmPassword: "Clave12345" });
+await signup("POST", "/auth/register", { firstName: "Irene", lastName: "Registro", email: `irene.${tag}@correo.ec`, phone: "0990000000", password: "Clave12345", confirmPassword: "Clave12345" });
 r = await signup("POST", "/businesses", {
   name: `Mente Abierta ${tag}`,
   category: "psychology",
   timezone: "America/Guayaquil",
-  phone: "",
+  phone: "0990000000",
   email: "",
   address: "",
   description: "",
