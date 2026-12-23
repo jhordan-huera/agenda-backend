@@ -47,7 +47,7 @@ const REVIEW = "Revisa que en la implementación diga «Ejecutar como: Yo» y «
 const ERRORS: Record<string, string> = {
   clave: "La hoja tiene el código de otra conexión. Pega el código nuevo en Apps Script y publícalo otra vez.",
   ocupada: "La hoja está ocupada con otro cambio. Inténtalo de nuevo en unos segundos.",
-  pedido: "La hoja tiene el código anterior. Pega el nuevo en Apps Script y publícalo otra vez.",
+  pedido: "El enlace de tu hoja sigue con el código anterior. Pega el nuevo y publícalo con el lápiz, eligiendo «Nueva versión»: con «Nueva implementación» sale otro enlace.",
   falla: "La hoja no pudo hacer el cambio. Inténtalo de nuevo; si sigue igual, revisa que no esté protegida.",
 };
 
@@ -64,7 +64,7 @@ async function request(url: string, body: string): Promise<string> {
       if (next.hostname !== ANSWER_HOST && next.origin !== config.googleScriptTestUrl) throw unavailable(`Google pide iniciar sesión para usar la hoja. ${REVIEW}`);
       response = await fetch(next, { redirect: "error", signal });
     }
-    if (response.status === 404) throw unavailable("Google no encuentra ese enlace. Cópialo otra vez de Implementar → Gestionar implementaciones.");
+    if (response.status === 404) throw unavailable("Google no encuentra ese enlace. Cópialo otra vez de Implementar → Administrar las implementaciones.");
     if (response.status === 401 || response.status === 403) throw unavailable(`Google no deja usar la hoja. ${REVIEW}`);
     const answer = await response.text();
     if (!response.ok || answer.length > MAX_RESPONSE_CHARS) throw unavailable("Google no respondió bien. Inténtalo de nuevo en un momento.");
