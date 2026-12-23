@@ -52,7 +52,7 @@ y cambios en los dos repos.
 | RF-003 | Con otra pasada usando la sesión (el cerrojo), esta espera y lo pendiente sale en la siguiente. A un número sin WhatsApp no le sale nada y queda anotado. |
 | RF-008 | El registro del cron no lleva el número, el nombre del paciente ni la clave. Las respuestas de la API y la actividad llevan el número enmascarado (`+593•••••••30`). |
 | La ruta real | Una pasada local con la sesión del prototipo y el transporte de verdad: conectó en 5,5 s, envió un mensaje de prueba al celular del dueño en 0,6 s (con confirmación del servidor) y guardó la sesión (187 KB). La vinculación real con código ya se había probado en el prototipo. |
-| Lo demás | Las suites `whatsapp-team` (64 comprobaciones), `telegram`, `cron`, `appointment-series`, `payments`, `pending-payments` y `booking-notice` pasaron. `api-routes` se actualizó con las 4 rutas nuevas. `typecheck` OK. `check:modules` sin nada nuevo. Front: `tsc -b`, los 23 `check:*`, `check:icons` y el build, todos OK. |
+| Lo demás | Las suites `whatsapp-team` (64 comprobaciones), `telegram`, `cron`, `appointment-series`, `payments`, `pending-payments` y `booking-notice` pasaron. `api-routes` se actualizó con las 4 rutas nuevas. La suite completa (91 suites) pasó. `typecheck` OK. `check:modules` sin nada nuevo. Front: `tsc -b`, los 23 `check:*`, `check:icons` y el build, todos OK. |
 
 ## Cambios respecto al plan
 
@@ -61,6 +61,9 @@ y cambios en los dos repos.
 - **Si `WHATSAPP_SESSION_KEY` es corta, el cron no se detiene.** Avisa y deja WhatsApp apagado: una configuración mal
   puesta no corta los emails.
 - **Si una vinculación se corta a medias** (un `pairing` que quedó colgado), la pasada siguiente la da por vencida.
+- **Si la conexión se cae mientras envía**, el aviso queda pendiente sin gastar uno de sus 3 intentos y sale en la
+  pasada siguiente (`ConnectionClosed`; la prueba usa el modo «se-cae» del transporte falso).
+- **Las 3 tablas nuevas están en «Base de datos»** (`TABLE_INFO`), con su plazo de borrado.
 
 ## Pasos para publicar
 
