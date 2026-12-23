@@ -69,6 +69,10 @@ Se le explicó cómo sería y qué tendría que hacer él. Respondió:
 - **RF-007** (ampliación del 2026-12-23): En /admin → Actividad, lo de los prospectos sale sólo en su pestaña «Prospectos». No
   sale en «Super admin», en «Todo» ni en la ficha de la cuenta. El dueño vio la lista llena de «Actualizó los prospectos» y pidió
   «que salgan en otro lado y no en todo».
+- **RF-008** (ampliación del 2026-12-23): El próximo paso y su fecha («Cuándo») salen solos y se pueden cambiar: al escribirle,
+  llamarle o hacerle una demostración, «Volver a escribirle» en 3 días; si respondió, «Contestarle» hoy; interesado,
+  «Mostrarle la agenda» mañana; cliente o no le interesa, nada. Si cae domingo, el lunes. No pisa lo que escribió alguien. A
+  los ya contactados sin fecha les sale desde su última anotación. El dueño: «quiero que me salga automáticamente».
 
 ## Criterios de éxito *(obligatorio)*
 
