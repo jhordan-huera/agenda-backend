@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/076-prospectos-google` (rama de trabajo: `dev`) · **Creada**: 2026-12-23
 
-**Estado**: Aprobada por el dueño del producto (2026-12-23); implementada en dev, sin publicar
+**Estado**: Aprobada por el dueño del producto (2026-12-23); publicada (2026-12-23, PR backend #114 y front #109)
 
 **Repos**: agenda-backend (la conexión con la hoja y el código que va en ella; migración 070) y agenda-front (conectar, y la
 misma página «Prospectos» sobre la hoja). La beta no lo lleva.
