@@ -76,7 +76,7 @@ y cambios en los dos repos.
 
 ## Ampliación (2026-12-23): avisar si WhatsApp bloquea el número
 
-**Estado**: Implementada en dev, sin publicar · **Migración**: No
+**Estado**: Publicada (2026-12-23, PR backend #112 y front #107) · **Migración**: No
 
 - **Backend:** `markBlocked`, `SendRejected`, `noteOffline` y los cuatro avisos de `WHATSAPP_TEAM_ALERTS` (bloqueado,
   restringido, horas sin conectar y volvió a funcionar). El de «se desvinculó» ahora dice que revise si la cuenta está
