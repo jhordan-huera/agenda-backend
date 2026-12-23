@@ -89,6 +89,9 @@ jobs:
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
           TELEGRAM_SUPPORT_CHAT_ID: ${{ secrets.TELEGRAM_SUPPORT_CHAT_ID }}
           API_PUBLIC_URL: ${{ secrets.AWS_LAMBDA_URL }}
+          # Avisos por WhatsApp al equipo (spec 071): la clave con la que se cifra la sesión del chip en la base (32 o más
+          # caracteres, sólo aquí). Sin ella no se vincula ni se envía nada por WhatsApp.
+          WHATSAPP_SESSION_KEY: ${{ secrets.WHATSAPP_SESSION_KEY }}
           # Sólo en "Run workflow" con la casilla marcada; en las pasadas programadas va vacía.
           MONTHLY_REPORT_NOW: ${{ inputs.informe_mensual_ahora }}
         run: node scripts/cron.ts

@@ -37,7 +37,7 @@ import { receiptStorage } from "../core/file-storage.ts";
 import { notifyAppointmentChange } from "./notifications.ts";
 import { assertAppointmentLimit, assertClientLimit, planOf } from "../core/plan-limits.ts";
 import { notifyOnlineBooking } from "./push-notices.ts";
-import { queueTelegramNotice } from "../modules/telegram/index.ts";
+import { queueTeamNotice } from "../modules/whatsapp-team/index.ts";
 import { findProfessional, listProfessionals } from "./professional-service.ts";
 
 /**
@@ -412,6 +412,7 @@ function toPublicBusiness({
   multiClientAppointments: _multiClient,
   paymentReminders: _paymentReminders,
   whatsappReminders: _whatsappReminders,
+  whatsappTeam: _whatsappTeam,
   createdAt: _created,
   ...business
 }: Business): PublicBusiness {
@@ -670,7 +671,7 @@ export const publicBookingService = {
       // Aviso en el celular del propietario (spec 013); si falla, la reserva sigue igual.
       await notifyOnlineBooking(db, appointment);
       // Y por Telegram al profesional de la agenda (spec 062), con «✅ Confirmar» si está pendiente.
-      await queueTelegramNotice(db, { kind: "new_booking", appointmentId: appointment.id, actorUserId: null });
+      await queueTeamNotice(db, { kind: "new_booking", appointmentId: appointment.id, actorUserId: null });
 
       return toConfirmation(appointment, {
         business,

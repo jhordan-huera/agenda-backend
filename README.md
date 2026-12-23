@@ -1018,6 +1018,56 @@ Sin las tres primeras no sale nada por Telegram y el panel lo muestra sin config
 Mal escritas, la API avisa en el registro (sin el valor) y deja Telegram apagado. Sin `TELEGRAM_SUPPORT_CHAT_ID`, el
 bot le responde al profesional que el soporte por Telegram todavía no está disponible.
 
+## Avisos por WhatsApp al equipo (spec 071)
+
+Los profesionales pueden recibir por WhatsApp los avisos de su agenda desde un chip aparte de Agenda360, vinculado
+como dispositivo («Dispositivos vinculados»), sin Meta y sin servidor encendido. El código está en
+`src/modules/whatsapp-team`. Usa Baileys, con la versión fija en `package.json` (no se actualiza con `^`).
+
+- **Qué le llega:**
+  - los mismos avisos que por Telegram, con el mismo texto en el formato de WhatsApp y el enlace a la cita;
+  - con «Enviarle su agenda cada mañana», su agenda del día entre las 6:00 y las 11:00;
+  - un recordatorio 1 hora antes de cada cita pendiente o confirmada. No sale si la cita se creó con menos de 1 hora
+    de margen.
+
+  Nunca le llega lo que hizo él mismo. El paciente va a medias.
+- **A qué número:** el celular del usuario de la agenda. Si la agenda no tiene usuario o el usuario no tiene celular,
+  va al teléfono del negocio, y el aviso dice de qué agenda es («👤 Agenda de …»). Los números de Ecuador escritos
+  como allá (`099…`) pasan a `5939…`.
+- **Qué negocios:** sólo los que habilita el super admin, en la ficha del negocio → Ajustes → «Avisos por WhatsApp al
+  equipo». Al apagarlo, lo que estaba en cola ya no sale.
+- **El envío:** cada pasada del cron (cada 10 minutos) hace esto:
+  1. toma el cerrojo (`whatsapp_device.lease_until`);
+  2. carga la sesión, cifrada con `WHATSAPP_SESSION_KEY`, y se conecta;
+  3. lee lo recibido mientras estaba desconectado;
+  4. envía con 2 a 4 s entre mensajes, hasta 200 por pasada y 1.000 al día, en 3 minutos como mucho;
+  5. guarda la sesión y se desconecta.
+
+  Sin nada que enviar, igual se conecta cada media hora. La cola (`whatsapp_team_messages`) guarda los ids, no el
+  texto. Descarta lo que ya no sirve (la cita se movió, se canceló o el aviso tiene más de un día) y borra a los 30
+  días.
+- **BAJA / ALTA:** «BAJA» corta los avisos a ese número y «ALTA» los vuelve a activar; las dos van a la actividad. Lo
+  demás recibe una respuesta automática, una vez al día por número.
+- **Vincular:**
+  1. En /admin → Configuración → «WhatsApp del equipo», escribe el número del chip y pulsa «Vincular».
+  2. En la pasada siguiente del cron, la tarjeta muestra un código de 8 letras. Para no esperar: Actions →
+     «Recordatorios y correos» → Run workflow.
+  3. En el celular del chip: WhatsApp → Dispositivos vinculados → Vincular un dispositivo → «Vincular con el número
+     de teléfono», y escribe el código. Dura unos 3 minutos.
+- **Desvincular:** desde la misma tarjeta. La pasada siguiente cierra el dispositivo y borra la sesión. Si WhatsApp lo
+  desvincula por su cuenta, avisa por ntfy y los avisos esperan hasta que se vuelva a vincular.
+- **Quitarlo del todo:** desvincular y borrar el secreto `WHATSAPP_SESSION_KEY` de GitHub. Sin él, el cron no se
+  conecta.
+- **En local:** las pruebas usan un WhatsApp falso en una carpeta (`WHATSAPP_TEAM_FAKE_DIR`). Con el WhatsApp de verdad
+  y una base local, todo va a `WHATSAPP_REDIRECT_TO`; sin ese número, no sale nada.
+
+| Variable | Dónde | Valor |
+|---|---|---|
+| `WHATSAPP_SESSION_KEY` | Sólo los secretos de GitHub (el cron) | 32 caracteres al azar o más. Si cambia, hay que volver a vincular |
+
+Sin `WHATSAPP_SESSION_KEY`, o si es más corta, el cron no vincula ni envía nada por WhatsApp. Los emails y Telegram
+siguen igual. La API (Lambda) no la necesita: sólo guarda los pedidos y muestra el estado.
+
 ## Centro de avisos del panel
 
 Spec 014. El panel del negocio y el de /admin tienen una **campana** con el número de avisos sin
