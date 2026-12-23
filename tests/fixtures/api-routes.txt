@@ -32,6 +32,7 @@ GET /api/admin/plan-prices
 GET /api/admin/plan-requests
 GET /api/admin/platform-admins
 GET /api/admin/prospects
+GET /api/admin/prospects/options
 GET /api/admin/referral-rewards
 GET /api/admin/stats
 GET /api/admin/users
@@ -141,6 +142,7 @@ POST /api/admin/platform-admins
 POST /api/admin/prospects/changes
 POST /api/admin/prospects/sheet
 POST /api/admin/prospects/sheet/code
+POST /api/admin/prospects/sheet/statuses
 POST /api/admin/referral-rewards/:businessId/apply
 POST /api/admin/whatsapp-team/link
 POST /api/admin/whatsapp-team/unlink
@@ -232,6 +234,7 @@ PUT /api/admin/categories/:categoryId
 PUT /api/admin/panel-colors
 PUT /api/admin/plan-prices
 PUT /api/admin/prospects
+PUT /api/admin/prospects/options
 PUT /api/admin/settings
 PUT /api/admin/users/:userId/password
 PUT /api/auth/required-phones

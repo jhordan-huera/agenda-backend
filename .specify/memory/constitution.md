@@ -248,7 +248,9 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   repositorios: en la base sólo va la conexión, cifrada. Los mensajes los envía el dueño desde su WhatsApp,
   nunca el chip. Nada de lo que se hace ahí va a la actividad, por decisión del dueño (2026-12-23). El próximo
   paso y su fecha se ponen solos al escribirle, anotar o cambiar el estado, sin pisar lo que puso alguien. La
-  prioridad (alta, media o baja) va al inicio de las notas, no en una columna aparte de la hoja.
+  prioridad va al inicio de las notas, no en una columna aparte de la hoja. Los estados y lo que sigue en cada uno,
+  lo que se anota, las prioridades y los mensajes se configuran en el panel y viven en la base: el código no trae
+  ninguna lista (2026-12-23).
 - Todo cambio de estado de una cita se le avisa al paciente por email (con copia al profesional) y
   el panel ofrece el WhatsApp ya escrito. La ficha de la cita tiene la casilla «Avisar al paciente»
   (marcada) para no avisar al corregir un error. «Atendida» y «No asistió» van con el interruptor
@@ -588,4 +590,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.76.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23
+**Versión**: 1.77.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23
