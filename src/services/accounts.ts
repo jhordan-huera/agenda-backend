@@ -37,13 +37,13 @@ export async function findUserById(db: Db, userId: string): Promise<User | null>
  */
 export async function createUserAccount(
   db: Db,
-  person: { firstName: string; lastName: string; email: string; password: string },
+  person: { firstName: string; lastName: string; email: string; phone: string; password: string },
 ): Promise<User> {
   return (await one<User>(
     db,
-    `insert into users (first_name, last_name, email, password_hash, password_change_required)
-     values ($1, $2, $3, $4, true)
+    `insert into users (first_name, last_name, email, phone, password_hash, password_change_required)
+     values ($1, $2, $3, $4, $5, true)
      returning ${userColumns()}`,
-    [person.firstName, person.lastName, person.email, await hashPassword(person.password)],
+    [person.firstName, person.lastName, person.email, person.phone, await hashPassword(person.password)],
   ))!;
 }

@@ -189,7 +189,7 @@ try {
       sql(`select status from notifications where appointment_id = '${r.body.appointmentId}' and type = 'booking_received'`) === "queued",
       "el aviso al negocio de la reserva sí sale (no es a terceros)",
     );
-    r = await agent(limited.base)("POST", "/auth/register", { firstName: "Spam", lastName: "Robot", email: "victima.spam@correo.ec", password: "contrasena123", confirmPassword: "contrasena123" });
+    r = await agent(limited.base)("POST", "/auth/register", { firstName: "Spam", lastName: "Robot", email: "victima.spam@correo.ec", phone: "0990000000", password: "contrasena123", confirmPassword: "contrasena123" });
     ok(r.status === 201, "el registro se hace", r.body);
     ok(sql("select status from notifications where to_email = 'victima.spam@correo.ec' and type = 'welcome'") === "failed", "pero la bienvenida (a una dirección sin comprobar) también se frena");
     await bookJhordan(person("tope-email-3"), limitedVisitor);
@@ -347,6 +347,7 @@ try {
         firstName: "Ana",
         lastName: "Registro",
         email: `registro-${captchaToken ?? "sin"}@correo.ec`,
+        phone: "0990000000",
         password: "contrasena123",
         confirmPassword: "contrasena123",
         ...(captchaToken ? { captchaToken } : {}),
@@ -377,7 +378,7 @@ try {
     ok(r.status === 200 && existsSync(storedFile(logo)), "Jhordan guarda su logo", r.body);
     const disguised = logo.replace(/\.png$/, "%2Epng");
     const lauraUser = (await laura.a("GET", `/users/${laura.session.userId}`)).body;
-    const profile = { firstName: lauraUser.firstName, lastName: lauraUser.lastName, email: lauraUser.email, phone: lauraUser.phone };
+    const profile = { firstName: lauraUser.firstName, lastName: lauraUser.lastName, email: lauraUser.email, phone: lauraUser.phone || "0990000000" };
     r = await laura.a("PUT", `/users/${laura.session.userId}`, { ...profile, avatarUrl: disguised });
     ok(r.status === 400 && /Vuelve a elegirla/.test(r.body.error.message), "Laura no puede poner de foto el logo de Jhordan disfrazado («%2Epng»)", r.body);
     const lauraAgenda: Professional = (await laura.a("GET", `${laura.B}/professionals`)).body[0];

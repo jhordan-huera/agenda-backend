@@ -577,7 +577,7 @@ const orphanPage = await bookingPage(orphan);
 const messagesBefore = count("select count(*) from push_messages");
 booking = await orphanPage.book(person("Nora Isabel Tapia Ruiz"));
 ok(booking.status === 200 && count("select count(*) from push_messages") === messagesBefore, "una reserva no avisa a nadie (tampoco al super admin)", booking.body);
-r = await admin("POST", `/admin/businesses/${orphan}/owner`, { firstName: "Olga", lastName: "Nueva", email: `olga.${tag}@correo.ec`, password: "demo1234" });
+r = await admin("POST", `/admin/businesses/${orphan}/owner`, { firstName: "Olga", lastName: "Nueva", email: `olga.${tag}@correo.ec`, phone: "0990000000", password: "demo1234" });
 ok(r.status === 200, "el super admin le asigna propietario", r.body);
 acceptSupportPassword(`olga.${tag}@correo.ec`);
 const olga = await as(`olga.${tag}@correo.ec`);
@@ -1067,12 +1067,12 @@ const second = await as(`segundo.${tag}@demo.com`);
 const secondDevice = push.device();
 ok((await activate(second, secondDevice)).status === 200, "otro super admin activa los suyos");
 const signup = visitor();
-r = await signup("POST", "/auth/register", { firstName: "Irene", lastName: "Registro", email: `irene.${tag}@correo.ec`, password: "Clave12345", confirmPassword: "Clave12345" });
+r = await signup("POST", "/auth/register", { firstName: "Irene", lastName: "Registro", email: `irene.${tag}@correo.ec`, phone: "0990000000", password: "Clave12345", confirmPassword: "Clave12345" });
 r = await signup("POST", "/businesses", {
   name: `Mente Abierta ${tag}`,
   category: "psychology",
   timezone: "America/Guayaquil",
-  phone: "",
+  phone: "0990000000",
   email: "",
   address: "",
   description: "",

@@ -129,7 +129,8 @@ export const optionalDigitsField = z.string().trim().max(20, "Máximo 20 dígito
 
 /** Teléfono obligatorio (reservas online). */
 export const requiredPhoneField = z
-  .string()
+  // Sin el campo (un formulario viejo, spec 073) responde lo mismo que vacío.
+  .string({ error: "El teléfono es obligatorio" })
   .transform(cleanPhone)
   .pipe(z.string().trim().min(1, "El teléfono es obligatorio").regex(/^[+\d][\d\s()-]{6,19}$/, "Ingresa un teléfono válido"));
 

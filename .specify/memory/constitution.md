@@ -234,6 +234,9 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   la ficha de cada negocio en pestañas. Cada super admin elige los colores de su panel en su cuenta:
   no se aplican a los negocios ni a otros super admins (2026-10-14). En Usuarios, tocar una cuenta
   abre su ficha en una ventana centrada con el fondo difuminado, no en un panel lateral (2026-12-22).
+- El teléfono es obligatorio en cada cuenta (registro, perfil y altas del super admin) y en cada
+  negocio. Quien entra sin el suyo, o el propietario con el negocio sin teléfono, ve sólo «Agrega tu
+  teléfono» hasta guardarlo; el modo soporte no lo pide (2026-12-22).
 - Todo cambio de estado de una cita se le avisa al paciente por email (con copia al profesional) y
   el panel ofrece el WhatsApp ya escrito. La ficha de la cita tiene la casilla «Avisar al paciente»
   (marcada) para no avisar al corregir un error. «Atendida» y «No asistió» van con el interruptor
@@ -567,4 +570,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.65.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-22
+**Versión**: 1.66.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-22

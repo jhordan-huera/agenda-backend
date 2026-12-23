@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { DEFAULT_MAX_CLIENT_BOOKINGS_PER_DAY, isValidTimezone } from "../constants/business.ts";
 import { normalizeSocialLink } from "../constants/loyalty.ts";
-import { emailField, optionalEmailField, optionalText, phoneField, requiredText } from "./fields.ts";
+import { emailField, optionalEmailField, optionalText, requiredPhoneField, requiredText } from "./fields.ts";
 import { imageUrlField } from "./images.ts";
 
 /** Categoría del negocio: la API comprueba que exista en la base de datos y esté activa. */
@@ -27,11 +27,12 @@ export const timezoneField = z
   .min(1, "Selecciona una zona horaria")
   .refine(isValidTimezone, "Zona horaria no válida: elige una de la lista");
 
+/** El teléfono es obligatorio en la cuenta y en el negocio (spec 073): no se puede dejar vacío. */
 export const profileSchema = z.object({
   firstName: requiredText("El nombre"),
   lastName: requiredText("El apellido"),
   email: emailField,
-  phone: phoneField,
+  phone: requiredPhoneField,
   avatarUrl: imageUrlField,
 });
 
@@ -41,7 +42,7 @@ export const businessProfileSchema = z.object({
   category: businessCategorySchema,
   slug: slugSchema,
   timezone: timezoneField,
-  phone: phoneField,
+  phone: requiredPhoneField,
   email: optionalEmailField,
   address: optionalText(200),
   /** Punto del local en el mapa: los dos o ninguno (null). */
@@ -138,7 +139,7 @@ export const onboardingSchema = z.object({
   name: requiredText("El nombre del negocio"),
   category: businessCategorySchema,
   timezone: timezoneField,
-  phone: phoneField,
+  phone: requiredPhoneField,
   email: optionalEmailField,
   address: optionalText(200),
   description: optionalText(400),
@@ -149,3 +150,14 @@ export type BusinessProfileInput = z.infer<typeof businessProfileSchema>;
 export type BookingSettingsInput = z.infer<typeof bookingSettingsSchema>;
 export type NotificationSettingsInput = z.infer<typeof notificationSettingsSchema>;
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
+
+/**
+ * «Agrega tu teléfono» (spec 073): lo que le falta a quien entra. El de su cuenta y, si es el propietario, el del
+ * negocio; la API pide los que falten y no pisa los que ya hay.
+ */
+export const requiredPhonesSchema = z.object({
+  phone: requiredPhoneField.optional(),
+  businessPhone: requiredPhoneField.optional(),
+});
+
+export type RequiredPhonesInput = z.infer<typeof requiredPhonesSchema>;

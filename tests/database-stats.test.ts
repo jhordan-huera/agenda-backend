@@ -104,7 +104,7 @@ ok(
 );
 
 // Otro super admin (del equipo de soporte): no ve nada.
-r = await owner("POST", "/admin/platform-admins", { firstName: "Sofía", lastName: "Soporte", email: "sofia.soporte@example.com", password: "Soporte-2026" });
+r = await owner("POST", "/admin/platform-admins", { firstName: "Sofía", lastName: "Soporte", email: "sofia.soporte@example.com", phone: "0990000000", password: "Soporte-2026" });
 ok(r.status === 200 && r.body.user.platformOwner === false, "el principal agrega a otro super admin", r.body);
 const helper = agent({ ip: "10.24.0.3" });
 acceptSupportPassword("sofia.soporte@example.com");

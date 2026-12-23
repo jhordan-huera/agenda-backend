@@ -77,6 +77,7 @@ r = await admin("POST", `/admin/businesses/${businessId}/members`, {
   firstName: "Tito",
   lastName: "Equipo",
   email: "tito@example.com",
+  phone: "0990000000",
   password: memberPassword,
   role: "staff",
 });

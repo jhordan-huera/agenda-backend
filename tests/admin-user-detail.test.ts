@@ -76,6 +76,7 @@ let NUEVA = "";
     firstName: "Nueva",
     lastName: "Recepción",
     email,
+    phone: "0990000000",
     role: "staff",
     password: memberPassword,
   });

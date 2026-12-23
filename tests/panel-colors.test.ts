@@ -60,7 +60,7 @@ ok(r.status === 400, "falta uno de los dos colores → 400", r.body);
 ok((await panelColorsOf(admin))?.primary === eucalipto.primary, "y no cambia lo guardado");
 
 console.log("Sólo la cuenta propia");
-const helper = { firstName: "Pía", lastName: "Panel", email: "pia.panel@example.com", password: `Panel-${Date.now()}` };
+const helper = { firstName: "Pía", lastName: "Panel", email: "pia.panel@example.com", phone: "0990000000", password: `Panel-${Date.now()}` };
 r = await admin("POST", "/admin/platform-admins", helper);
 ok(r.status === 200, "el principal agrega otro super admin", r.body);
 const { a: pia, session: piaSession } = await login(helper.email, helper.password);

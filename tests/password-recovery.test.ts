@@ -190,6 +190,7 @@ r = await admin("POST", `/admin/businesses/${BUSINESS}/members`, {
   firstName: "Nora",
   lastName: "Prueba",
   email: "nora.prueba@ejemplo.com",
+  phone: "0990000000",
   role: "staff",
   password: randomPassword(),
 });

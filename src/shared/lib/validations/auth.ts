@@ -1,6 +1,6 @@
 // Copia de agenda-front/src/lib/validations/auth.ts: mantener ambos archivos iguales (sólo cambian las rutas de import).
 import { z } from "zod";
-import { emailField, passwordField, personNameField } from "./fields.ts";
+import { emailField, passwordField, personNameField, requiredPhoneField } from "./fields.ts";
 
 export const loginSchema = z.object({
   email: emailField,
@@ -15,6 +15,8 @@ export const registerSchema = z
     firstName: personNameField("El nombre"),
     lastName: personNameField("El apellido"),
     email: emailField,
+    /** Obligatorio desde la spec 073. */
+    phone: requiredPhoneField,
     password: passwordField,
     confirmPassword: z.string(),
   })
