@@ -1,0 +1,357 @@
+import { logAudit } from "../../core/audit.ts";
+import { config } from "../../core/config.ts";
+import { many, one, pool } from "../../core/db/pool.ts";
+import { DEFAULT_TIMEZONE } from "../../shared/lib/constants/app.ts";
+import { getZonedNow } from "../../shared/lib/time.ts";
+import { agendaMessage, noticeStateFor, outsideAgendaWindow, type NoticeData, type NoticeKind } from "../telegram/index.ts";
+import { LINK_BUDGET_MS, linkDevice, markLoggedOut, unlinkDevice } from "./team-link.ts";
+import { maskPhone, normalizePhone } from "./team-phone.ts";
+import { queueTeamAgendas, queueTeamReminders } from "./team-queue.ts";
+import { openSession, releaseLease, sealSession, takeLease, updateDevice } from "./team-session.ts";
+import { REPLY_TEXTS, replyKindOf, teamAgendaText, teamNoticeText, teamReminderText, type ReplyKind } from "./team-text.ts";
+import { ConnectionClosed, teamTransport, type IncomingMessage, type TeamConnection } from "./team-transport.ts";
+
+/**
+ * La pasada del WhatsApp del equipo en el cron (spec 071, RF-003): toma el cerrojo; vincula o desvincula si lo pidió
+ * el super admin; pone en cola la agenda de la mañana y los recordatorios; y, si hay algo que enviar o pasó media hora,
+ * se conecta, lee lo recibido (BAJA, ALTA y lo demás), envía con sus topes, guarda la sesión y se desconecta. En el
+ * registro, sólo cifras y números enmascarados.
+ */
+
+/** Por pasada y por día (de Ecuador), para toda la plataforma: no parecer un envío masivo. */
+export const TEAM_PER_PASS = 200;
+export const TEAM_DAILY_LIMIT = 1000;
+/** Sin nada que enviar, se conecta igual cada media hora: lee las BAJA y mantiene vivo el dispositivo. */
+const IDLE_CONNECT_MINUTES = 30;
+/** Un aviso que lleva más de un día en cola ya no sirve (p. ej., el chip estuvo desvinculado). */
+const MAX_AGE_HOURS = 24;
+/** Días que se guardan los mensajes (con cualquier estado). */
+export const TEAM_MESSAGE_DAYS = 30;
+/** Lo que puede durar el envío de una pasada (el cron reserva como mucho 3 minutos a WhatsApp). */
+const SEND_BUDGET_MS = 3 * 60_000;
+/** Lo que se deja antes del final de la pasada para guardar la sesión y desconectar. */
+const CLOSE_MARGIN_MS = 10_000;
+
+/** Lo que hizo la pasada (sólo cifras: el registro del cron es público). */
+export interface WhatsAppTeamReport {
+  /** El chip después de la pasada. */
+  status: string;
+  /** Vincular: «linked» o el motivo («codigo_vencido»…); sin pedido, ausente. */
+  link?: string;
+  /** WhatsApp cerró la sesión en esta pasada (aviso por ntfy). */
+  loggedOut?: boolean;
+  /** No se pudo conectar (WhatsApp no respondió): lo pendiente sale en la próxima. */
+  unreachable?: boolean;
+  /** Otra pasada tenía la sesión. */
+  busy?: boolean;
+  agendas: number;
+  reminders: number;
+  received: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  purged: number;
+}
+
+const emptyReport = (status: string): WhatsAppTeamReport => ({
+  status,
+  agendas: 0,
+  reminders: 0,
+  received: 0,
+  sent: 0,
+  skipped: 0,
+  failed: 0,
+  purged: 0,
+});
+
+const failedStep = (step: string) => (error: unknown) => {
+  console.error(`[whatsapp-equipo] Falló «${step}» (${(error as { code?: string })?.code ?? "error"}).`);
+  return 0;
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** La pasada. null: sin WHATSAPP_SESSION_KEY (no se vincula ni se envía nada). */
+export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): Promise<WhatsAppTeamReport | null> {
+  const target = config.whatsappTeam;
+  if (!target) return null;
+  const device = await takeLease(Math.ceil((deadline - Date.now()) / 60_000) + 1);
+  if (!device) return { ...emptyReport("ocupado"), busy: true };
+  const report = emptyReport(device.status);
+  const transport = teamTransport(target);
+  try {
+    if (device.status === "link_requested") {
+      report.link = await linkDevice(device, transport, target.sessionKey, Math.min(deadline, Date.now() + LINK_BUDGET_MS));
+      report.status = report.link === "linked" ? "linked" : "unlinked";
+      // Recién vinculado: los avisos salen en la próxima pasada.
+      return report;
+    }
+    if (device.status === "pairing") {
+      // Una pasada anterior se cortó a mitad de la vinculación: el código ya no sirve.
+      await updateDevice({ status: "unlinked", session: null, pairing_code: null, pairing_expires_at: null, last_error: "codigo_vencido" });
+      report.status = "unlinked";
+      return report;
+    }
+    if (device.status === "unlink_requested") {
+      await unlinkDevice(device.session ? openSession(device.session, target.sessionKey) : null, transport, deadline);
+      report.status = "unlinked";
+      return report;
+    }
+    if (device.status !== "linked") return report;
+    report.agendas = await queueTeamAgendas().catch(failedStep("agenda de la mañana"));
+    report.reminders = await queueTeamReminders().catch(failedStep("recordatorios"));
+    const session = device.session ? openSession(device.session, target.sessionKey) : null;
+    if (!session) {
+      // Otra clave u otra sesión dañada: como si WhatsApp la hubiera cerrado.
+      await markLoggedOut(device);
+      return { ...report, status: "logged_out", loggedOut: true };
+    }
+    const pending = await one<{ count: number }>(pool, "select count(*)::int as count from whatsapp_team_messages where status = 'pending'");
+    const idle = !device.lastPassAt || Date.now() - new Date(device.lastPassAt).getTime() >= IDLE_CONNECT_MINUTES * 60_000;
+    if (!pending?.count && !idle) return report;
+    const sendDeadline = Math.min(deadline, Date.now() + SEND_BUDGET_MS);
+    const opened = await transport.open(session, { deadline: sendDeadline });
+    if (!opened.ok) {
+      if (opened.reason === "logged_out") {
+        await markLoggedOut(device);
+        return { ...report, status: "logged_out", loggedOut: true };
+      }
+      await updateDevice({ last_error: "sin_conexion" });
+      return { ...report, unreachable: true };
+    }
+    const connection = opened.connection;
+    try {
+      report.received = await handleReceived(connection.takeReceived());
+      await sendPending(connection, transport.gapMs, sendDeadline, target.redirectTo, report);
+      // Lo que llegó mientras enviaba.
+      report.received += await handleReceived(connection.takeReceived());
+    } finally {
+      await connection.close().catch(() => undefined);
+      await updateDevice({ session: sealSession(connection.session(), target.sessionKey), last_pass_at: new Date(), last_error: null });
+    }
+    return report;
+  } catch (error) {
+    console.error(`[whatsapp-equipo] Falló la pasada (${(error as { code?: string; name?: string })?.code ?? (error as Error)?.name ?? "error"}).`);
+    await updateDevice({ last_error: "error" }).catch(() => undefined);
+    return report;
+  } finally {
+    report.purged = await purgeOldTeamMessages().catch(failedStep("limpieza"));
+    await releaseLease().catch(() => undefined);
+  }
+}
+
+/* ---------------------------------------------------------------------- Lo recibido (historia 3) -- */
+
+/** BAJA y ALTA cambian la preferencia del número y se confirman; lo demás, la respuesta automática una vez al día. */
+async function handleReceived(messages: IncomingMessage[]): Promise<number> {
+  const today = getZonedNow(DEFAULT_TIMEZONE).date;
+  let handled = 0;
+  for (const message of messages) {
+    const phone = normalizePhone(message.phone ? `+${message.phone}` : null);
+    if (!phone) continue;
+    handled++;
+    const kind = replyKindOf(message.text);
+    if (kind === "baja") {
+      const added = await pool.query("insert into whatsapp_team_opt_outs (phone) values ($1) on conflict do nothing", [phone]);
+      if (added.rowCount) await auditPreference(phone, false);
+      await queueReply(phone, "baja", today);
+    } else if (kind === "alta") {
+      const removed = await pool.query("delete from whatsapp_team_opt_outs where phone = $1", [phone]);
+      if (removed.rowCount) await auditPreference(phone, true);
+      await queueReply(phone, "alta", today);
+    } else {
+      await queueReply(phone, "auto", today);
+    }
+  }
+  return handled;
+}
+
+/** Una respuesta por número, tipo y día. */
+async function queueReply(phone: string, kind: ReplyKind, day: string): Promise<void> {
+  await pool.query(
+    `insert into whatsapp_team_messages (kind, notice, phone, dedupe_key) values ('reply', $1, $2, $3)
+     on conflict (dedupe_key) do nothing`,
+    [kind, phone, `equipo-respuesta:${kind}:${phone}:${day}`],
+  );
+}
+
+async function auditPreference(phone: string, receives: boolean): Promise<void> {
+  await logAudit(pool, {
+    businessId: null,
+    actor: null,
+    actorName: `WhatsApp ${maskPhone(phone)}`,
+    action: "platform.whatsapp_team_preference",
+    entityType: "platform",
+    entityId: null,
+    summary: receives
+      ? `Un número volvió a recibir los avisos por WhatsApp (respondió ALTA)`
+      : `Un número dejó de recibir los avisos por WhatsApp (respondió BAJA)`,
+    changes: [{ label: "Avisos por WhatsApp", before: receives ? "No" : "Sí", after: receives ? "Sí" : "No" }],
+  });
+}
+
+/* ------------------------------------------------------------------------------------- El envío -- */
+
+interface QueuedMessage {
+  id: string;
+  professionalId: string | null;
+  appointmentId: string | null;
+  kind: "notice" | "agenda" | "reminder" | "reply";
+  notice: string | null;
+  data: NoticeData & { date?: string; startTime?: string };
+  phone: string | null;
+  old: boolean;
+}
+
+/** El número de una agenda: el celular de su usuario o, si no tiene, el del negocio (que puede ser de varias agendas). */
+interface Destination {
+  phone: string | null;
+  enabled: boolean;
+  /** El nombre de la agenda cuando va al teléfono del negocio. */
+  agendaOf: string | null;
+}
+
+async function destinationOf(professionalId: string): Promise<Destination> {
+  const row = await one<{ userPhone: string | null; businessPhone: string | null; name: string; enabled: boolean }>(
+    pool,
+    `select nullif(u.phone, '') as "userPhone", nullif(b.phone, '') as "businessPhone", p.display_name as name,
+            b.whatsapp_team and b.status = 'active' and p.is_active as enabled
+       from professionals p join businesses b on b.id = p.business_id left join users u on u.id = p.user_id
+      where p.id = $1`,
+    [professionalId],
+  );
+  if (!row) return { phone: null, enabled: false, agendaOf: null };
+  const own = normalizePhone(row.userPhone);
+  if (own) return { phone: own, enabled: row.enabled, agendaOf: null };
+  return { phone: normalizePhone(row.businessPhone), enabled: row.enabled, agendaOf: row.name || null };
+}
+
+/** El texto y el número de un mensaje, o por qué ya no sale. */
+async function prepare(message: QueuedMessage): Promise<{ phone: string; text: string } | string> {
+  if (message.kind === "reply") {
+    return message.phone ? { phone: message.phone, text: REPLY_TEXTS[(message.notice ?? "auto") as ReplyKind] ?? REPLY_TEXTS.auto } : "sin_numero";
+  }
+  if (message.old) return "viejo";
+  if (!message.professionalId) return "sin_ficha";
+  const destination = await destinationOf(message.professionalId);
+  if (!destination.enabled) return "negocio_apagado";
+  if (!destination.phone) return "sin_numero";
+  const phone = destination.phone;
+  if (message.kind === "agenda") {
+    const agenda = await agendaMessage(message.professionalId, 0);
+    if (!agenda) return "sin_ficha";
+    if (agenda.date !== message.data.date || outsideAgendaWindow(agenda.minutes)) return "tarde";
+    if (agenda.count === 0) return "sin_citas";
+    const url = agenda.buttons.at(-1)?.url ?? "";
+    return { phone, text: teamAgendaText(agenda.text, url, destination.agendaOf) };
+  }
+  if (!message.appointmentId) return "sin_cita";
+  if (message.kind === "reminder") {
+    const state = await noticeStateFor(message.appointmentId, message.professionalId, "new_appointment", {});
+    if (typeof state === "string") return state;
+    if (state.date !== message.data.date || state.startTime !== message.data.startTime) return "movida";
+    if (state.status !== "pending" && state.status !== "confirmed") return "cerrada";
+    const minutes = await one<{ left: number }>(
+      pool,
+      `select round(extract(epoch from ((a.date + a.start_time) at time zone b.timezone - now())) / 60)::int as left
+         from appointments a join businesses b on b.id = a.business_id where a.id = $1`,
+      [message.appointmentId],
+    );
+    return { phone, text: teamReminderText(state, minutes?.left ?? 60, destination.agendaOf) };
+  }
+  const kind = message.notice as NoticeKind;
+  const state = await noticeStateFor(message.appointmentId, message.professionalId, kind, message.data);
+  if (typeof state === "string") return state;
+  return { phone, text: teamNoticeText(kind, state, message.data, destination.agendaOf) };
+}
+
+async function finish(message: QueuedMessage, status: "sent" | "skipped" | "failed", reason: string | null, report: WhatsAppTeamReport) {
+  await pool.query(
+    `update whatsapp_team_messages
+        set status = $2, reason = $3, attempts = attempts + 1, sent_at = case when $2 = 'sent' then now() else sent_at end
+      where id = $1`,
+    [message.id, status, reason],
+  );
+  report[status]++;
+}
+
+/** Enviados hoy (día de Ecuador), para el tope diario. */
+async function sentToday(): Promise<number> {
+  const today = getZonedNow(DEFAULT_TIMEZONE).date;
+  const row = await one<{ count: number }>(
+    pool,
+    `select count(*)::int as count from whatsapp_team_messages
+      where status = 'sent' and sent_at >= ($1::date::timestamp at time zone $2)`,
+    [today, DEFAULT_TIMEZONE],
+  );
+  return row?.count ?? 0;
+}
+
+/** Intentos antes de darlo por perdido (un fallo de la conexión, no un número sin WhatsApp). */
+const MAX_ATTEMPTS = 3;
+
+async function sendPending(
+  connection: TeamConnection,
+  gapMs: () => number,
+  deadline: number,
+  redirectTo: string | null,
+  report: WhatsAppTeamReport,
+): Promise<void> {
+  const room = Math.min(TEAM_PER_PASS, TEAM_DAILY_LIMIT - (await sentToday()));
+  if (room <= 0) return;
+  // Las respuestas primero (BAJA se confirma enseguida); luego, por orden de llegada.
+  const queued = await many<QueuedMessage & { attempts: number }>(
+    pool,
+    `select id, professional_id as "professionalId", appointment_id as "appointmentId", kind, notice, data, phone, attempts,
+            created_at < now() - make_interval(hours => $2) as old
+       from whatsapp_team_messages where status = 'pending'
+      order by kind = 'reply' desc, created_at limit $1`,
+    [room, MAX_AGE_HOURS],
+  );
+  const optedOut = new Set((await many<{ phone: string }>(pool, "select phone from whatsapp_team_opt_outs")).map((row) => row.phone));
+  const addresses = new Map<string, string | null>();
+  let sentThisPass = 0;
+  for (const message of queued) {
+    if (Date.now() > deadline - CLOSE_MARGIN_MS) return;
+    try {
+      const prepared = await prepare(message);
+      if (typeof prepared === "string") {
+        await finish(message, "skipped", prepared, report);
+        continue;
+      }
+      // BAJA: a ese número sólo le llega la confirmación de la baja (y la de ALTA).
+      if (optedOut.has(prepared.phone) && !(message.kind === "reply" && message.notice === "baja")) {
+        await finish(message, "skipped", "baja", report);
+        continue;
+      }
+      // Fuera de producción, todo al teléfono de prueba.
+      const phone = redirectTo ?? prepared.phone;
+      if (!addresses.has(phone)) addresses.set(phone, await connection.addressOf(phone));
+      const address = addresses.get(phone);
+      if (!address) {
+        await finish(message, "failed", "sin_whatsapp", report);
+        continue;
+      }
+      if (sentThisPass > 0) await sleep(gapMs());
+      await connection.send(address, prepared.text);
+      sentThisPass++;
+      await finish(message, "sent", null, report);
+    } catch (error) {
+      if (error instanceof ConnectionClosed) {
+        console.error("[whatsapp-equipo] Se cerró la conexión: lo que queda sale en la próxima pasada.");
+        return;
+      }
+      console.error(`[whatsapp-equipo] No salió el mensaje ${message.kind} ${message.id} (${(error as Error)?.name ?? "error"}).`);
+      if (message.attempts + 1 >= MAX_ATTEMPTS) await finish(message, "failed", "error", report);
+      else await pool.query("update whatsapp_team_messages set attempts = attempts + 1, reason = 'error' where id = $1", [message.id]);
+    }
+  }
+}
+
+/** Limpieza: los mensajes de más de 30 días. */
+export async function purgeOldTeamMessages(): Promise<number> {
+  const result = await pool.query("delete from whatsapp_team_messages where created_at < now() - make_interval(days => $1)", [
+    TEAM_MESSAGE_DAYS,
+  ]);
+  return result.rowCount ?? 0;
+}

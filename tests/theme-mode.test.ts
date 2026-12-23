@@ -50,6 +50,7 @@ let r = await newcomer("POST", "/auth/register", {
   firstName: "Nora",
   lastName: "Nueva",
   email: `nora.${tag}@correo.ec`,
+  phone: "0990000000",
   password: "Clave12345",
   confirmPassword: "Clave12345",
 });

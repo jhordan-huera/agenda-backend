@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { config } from "../core/config.ts";
 import { userColumns } from "../core/db/columns.ts";
 import { one, pool, transaction, type Db } from "../core/db/pool.ts";
@@ -5,6 +6,8 @@ import { AppError } from "../core/http/errors.ts";
 import { THEME_MODE_LABELS } from "../shared/lib/constants/app.ts";
 import { emailTemplates } from "../shared/lib/email/templates.ts";
 import { formatSupportContact, getFullName } from "../shared/lib/format.ts";
+import { requiredPhonesSchema } from "../shared/lib/validations/business.ts";
+import { requiredPhoneField } from "../shared/lib/validations/fields.ts";
 import {
   changePasswordSchema,
   loginSchema,
@@ -74,6 +77,10 @@ export interface Session {
    * tu contraseña nueva» y la API responde `password_change_required` al resto.
    */
   passwordChangeRequired: boolean;
+  /** La cuenta no tiene teléfono (spec 073): el panel muestra «Agrega tu teléfono» hasta guardarlo. */
+  phoneRequired: boolean;
+  /** Sólo al propietario: su negocio no tiene teléfono (spec 073); se agrega en la misma pantalla. */
+  businessPhoneRequired: boolean;
 }
 
 /**
@@ -133,9 +140,11 @@ async function resolveSession(
     status: BusinessStatus;
     clinicalAccess: boolean;
     professionalId: string | null;
+    businessPhoneMissing: boolean;
   }>(
     db,
     `select bu.business_id as "businessId", bu.role, b.status, bu.clinical_access as "clinicalAccess",
+            coalesce(trim(b.phone), '') = '' as "businessPhoneMissing",
             (select p.id from professionals p where p.business_id = bu.business_id and p.user_id = bu.user_id and p.is_active)
               as "professionalId"
        from business_users bu
@@ -163,6 +172,9 @@ async function resolveSession(
     panelColors: panel?.colors ?? null,
     themeMode,
     passwordChangeRequired,
+    phoneRequired: (user.phone ?? "").trim() === "",
+    // Sólo el propietario edita los datos del negocio (business.manage).
+    businessPhoneRequired: membership?.role === "owner" && membership.businessPhoneMissing,
   };
 }
 
@@ -380,7 +392,7 @@ export const authService = {
    * así; lo frenan el límite de intentos y el CAPTCHA de la ruta.
    */
   async signUp(input: unknown): Promise<{ session: Session; issued: IssuedSession }> {
-    const { firstName, lastName, email, password } = parseInput(registerSchema, input);
+    const { firstName, lastName, email, phone, password } = parseInput(registerSchema, input);
     return transaction(async (db) => {
       // El backend lo comprueba aunque la página de registro ya oculte el formulario.
       if (!(await getPlatformSettings(db)).allowPublicSignup) {
@@ -395,10 +407,10 @@ export const authService = {
       // Las cuentas nuevas empiezan en «Automático» (el default de la columna, spec 019).
       const { themeMode, ...user } = (await one<User & { themeMode: ThemeMode }>(
         db,
-        `insert into users (first_name, last_name, email, password_hash)
-         values ($1, $2, $3, $4)
+        `insert into users (first_name, last_name, email, phone, password_hash)
+         values ($1, $2, $3, $4, $5)
          returning ${userColumns()}, theme_mode as "themeMode"`,
-        [firstName, lastName, email, await hashPassword(password)],
+        [firstName, lastName, email, phone, await hashPassword(password)],
       ))!;
       await queueEmail(db, { businessId: null, type: "welcome", to: email, ...emailTemplates.welcome(firstName) });
       const issued = await createSession(db, user.id, true);
@@ -520,6 +532,72 @@ export const authService = {
       });
       return { mode };
     });
+  },
+
+  /**
+   * «Agrega tu teléfono» (spec 073): guarda el de la cuenta y, si es el propietario, el de su negocio; sólo los que
+   * faltan, sin pisar los que ya hay. Cada uno va a la actividad. Devuelve la sesión, ya sin las marcas.
+   */
+  async completePhones(ctx: RequestContext, input: unknown): Promise<Session> {
+    const user = requireUser(ctx);
+    const given = parseInput(requiredPhonesSchema, input);
+    await transaction(async (db) => {
+      const current = (await one<{ phone: string; businessId: string | null; role: BusinessRole | null; businessPhone: string | null }>(
+        db,
+        `select u.phone, bu.business_id as "businessId", bu.role, b.phone as "businessPhone"
+           from users u
+           left join lateral (select x.business_id, x.role from business_users x
+                               where x.user_id = u.id order by x.created_at limit 1) bu on true
+           left join businesses b on b.id = bu.business_id
+          where u.id = $1
+            for update of u`,
+        [user.id],
+      ))!;
+      const needsPhone = !current.phone.trim();
+      const needsBusinessPhone = current.role === "owner" && !(current.businessPhone ?? "").trim();
+      // Los que faltan son obligatorios; los demás se ignoran.
+      const phones = parseInput(
+        z.object({
+          phone: needsPhone ? requiredPhoneField : z.string(),
+          businessPhone: needsBusinessPhone ? requiredPhoneField : z.string(),
+        }),
+        { phone: given.phone ?? "", businessPhone: given.businessPhone ?? "" },
+      );
+      const superAdmin = user.platformRole === "super_admin";
+      const actor = { userId: user.id, name: superAdmin ? `${getFullName(user)} (Super admin)` : getFullName(user) };
+      if (needsPhone) {
+        await db.query("update users set phone = $2 where id = $1", [user.id, phones.phone]);
+        await logAudit(db, {
+          businessId: superAdmin ? null : current.businessId,
+          actor,
+          action: "user.phone_added",
+          entityType: "user",
+          entityId: user.id,
+          summary: "Agregó su teléfono",
+          changes: [{ label: "Teléfono", before: null, after: phones.phone }],
+        });
+      }
+      if (needsBusinessPhone && current.businessId) {
+        await db.query("update businesses set phone = $2 where id = $1", [current.businessId, phones.businessPhone]);
+        await logAudit(db, {
+          businessId: current.businessId,
+          actor,
+          action: "business.updated",
+          entityType: "business",
+          entityId: current.businessId,
+          summary: "Agregó el teléfono del negocio",
+          changes: [{ label: "Teléfono", before: null, after: phones.businessPhone }],
+        });
+      }
+    });
+    const fresh = (await one<User>(pool, `select ${userColumns()} from users where id = $1`, [user.id]))!;
+    return (await resolveSession(
+      pool,
+      fresh,
+      Boolean(ctx.twoFactorEnabled),
+      ctx.themeMode ?? "auto",
+      Boolean(ctx.passwordChangeRequired),
+    ))!;
   },
 };
 

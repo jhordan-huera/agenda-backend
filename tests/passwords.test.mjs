@@ -51,7 +51,7 @@ r = await agent()("POST", "/auth/forgot-password", { email: "jhordan@demo.com" }
 ok(r.status === 204, "«¿Olvidaste tu contraseña?» con una contraseña temporal (spec 054)", r.status);
 
 console.log("Cambiar el email de la cuenta");
-const profile = { firstName: "Jhordan", lastName: "Demo", phone: "", avatarUrl: null };
+const profile = { firstName: "Jhordan", lastName: "Demo", phone: "0990000000", avatarUrl: null };
 r = await owner("PUT", `/users/${ownerId}`, { ...profile, email: "jhordan.nuevo@example.com" });
 ok(r.status === 400 && /contraseña/.test(r.body.error.message), "sin la contraseña actual → 400", r.body);
 r = await owner("PUT", `/users/${ownerId}`, { ...profile, email: "jhordan.nuevo@example.com", currentPassword: "demo1234" });
@@ -70,9 +70,9 @@ ok(r.status === 204, "el super admin sí cambia su propia contraseña", r.body);
 
 r = await admin("POST", "/admin/businesses", businessInput({ name: "Sin clave", slug: "sin-clave" }));
 const sinClave = `/admin/businesses/${r.body.business?.id}/owner`;
-r = await admin("POST", sinClave, { firstName: "Ana", lastName: "Bravo", email: "sinclave@example.com" });
+r = await admin("POST", sinClave, { firstName: "Ana", lastName: "Bravo", email: "sinclave@example.com", phone: "0990000000" });
 ok(r.status === 400 && /contraseña/i.test(r.body.error.message), "propietario sin contraseña → 400", r.body);
-r = await admin("POST", sinClave, { firstName: "Ana", lastName: "Bravo", email: "corta@example.com", password: "123" });
+r = await admin("POST", sinClave, { firstName: "Ana", lastName: "Bravo", email: "corta@example.com", phone: "0990000000", password: "123" });
 ok(r.status === 400 && /8 caracteres/.test(r.body.error.message), "contraseña corta → 400", r.body);
 r = await createBusinessWithOwner(admin, { name: "Salón Nuevo", slug: "salon-nuevo" }, { firstName: "Rosa", lastName: "Nueva", email: "rosa@example.com", password: "RosaClave2026" });
 ok(r.status === 200 && r.body.owner.email === "rosa@example.com" && !("temporaryPassword" in r.body.owner), "crear negocio y su propietario con la contraseña elegida", r.body);
@@ -107,12 +107,12 @@ r = await owner("PUT", `/admin/users/${miguel.id}/password`, { password: "Hackeo
 ok(r.status === 403, "un propietario no puede usar esa ruta", r.body);
 
 console.log("Agregar miembros");
-r = await admin("POST", `/admin/businesses/${newBusinessId}/members`, { firstName: "Luis", lastName: "Staff", email: "luis@example.com", role: "staff", password: "LuisClave2026" });
+r = await admin("POST", `/admin/businesses/${newBusinessId}/members`, { firstName: "Luis", lastName: "Staff", email: "luis@example.com", phone: "0990000000", role: "staff", password: "LuisClave2026" });
 ok(r.status === 402 && r.body.error.code === "plan_limit", "plan Free (1 usuario) → límite del plan", r.body);
 await admin("PUT", `/admin/businesses/${newBusinessId}/plan`, { plan: "pro" });
-r = await admin("POST", `/admin/businesses/${newBusinessId}/members`, { firstName: "Luis", lastName: "Staff", email: "luis@example.com", role: "staff", password: "LuisClave2026" });
+r = await admin("POST", `/admin/businesses/${newBusinessId}/members`, { firstName: "Luis", lastName: "Staff", email: "luis@example.com", phone: "0990000000", role: "staff", password: "LuisClave2026" });
 ok(r.status === 200 && r.body.role === "staff" && r.body.email === "luis@example.com", "agregar miembro con Pro", r.body);
-r = await admin("POST", `/admin/businesses/${newBusinessId}/members`, { firstName: "Luis", lastName: "Otra", email: "luis@example.com", role: "admin", password: "LuisClave2026" });
+r = await admin("POST", `/admin/businesses/${newBusinessId}/members`, { firstName: "Luis", lastName: "Otra", email: "luis@example.com", phone: "0990000000", role: "admin", password: "LuisClave2026" });
 ok(r.status === 409, "email repetido → 409", r.body);
 r = await login(agent(), "luis@example.com", "LuisClave2026");
 ok(r.status === 200 && r.body.businessId === newBusinessId && r.body.role === "staff", "el miembro entra con la contraseña elegida", r.body);

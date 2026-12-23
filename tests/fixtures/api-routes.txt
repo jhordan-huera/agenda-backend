@@ -33,7 +33,9 @@ GET /api/admin/platform-admins
 GET /api/admin/referral-rewards
 GET /api/admin/stats
 GET /api/admin/users
+GET /api/admin/users/:userId
 GET /api/admin/whatsapp
+GET /api/admin/whatsapp-team
 GET /api/auth/session
 GET /api/auth/two-factor
 GET /api/businesses/:businessId
@@ -133,6 +135,8 @@ POST /api/admin/plan-requests/:requestId/approve
 POST /api/admin/plan-requests/:requestId/reject
 POST /api/admin/platform-admins
 POST /api/admin/referral-rewards/:businessId/apply
+POST /api/admin/whatsapp-team/link
+POST /api/admin/whatsapp-team/unlink
 POST /api/auth/change-password
 POST /api/auth/forgot-password
 POST /api/auth/login
@@ -216,11 +220,13 @@ PUT /api/admin/businesses/:businessId/payment-reminders
 PUT /api/admin/businesses/:businessId/plan
 PUT /api/admin/businesses/:businessId/referred-by
 PUT /api/admin/businesses/:businessId/whatsapp-reminders
+PUT /api/admin/businesses/:businessId/whatsapp-team
 PUT /api/admin/categories/:categoryId
 PUT /api/admin/panel-colors
 PUT /api/admin/plan-prices
 PUT /api/admin/settings
 PUT /api/admin/users/:userId/password
+PUT /api/auth/required-phones
 PUT /api/auth/theme-mode
 PUT /api/businesses/:businessId/appointments/:appointmentId
 PUT /api/businesses/:businessId/clients/:clientId

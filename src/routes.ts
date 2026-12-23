@@ -6,6 +6,7 @@ import { scheduleRoutes } from "./modules/schedules/index.ts";
 import { serviceRoutes } from "./modules/services/index.ts";
 import { publicCalendarRoutes, telegramRoutes, telegramWebhookRoutes as webhookRoutesWith } from "./modules/telegram/index.ts";
 import { whatsappAdminRoutes, whatsappRoutes } from "./modules/whatsapp/index.ts";
+import { whatsappTeamAdminRoutes } from "./modules/whatsapp-team/index.ts";
 import { businessRoutes as pendingBusinessRoutes } from "./routes/business-routes.ts";
 import { adminRoutes as pendingAdminRoutes, publicRoutes as pendingPublicRoutes } from "./routes/platform-routes.ts";
 
@@ -23,7 +24,7 @@ businessRoutes.use(pendingBusinessRoutes, clientRoutes, serviceRoutes, appointme
 
 export const adminRoutes = Router();
 adminRoutes.use(requireSuperAdminTwoFactor);
-adminRoutes.use(pendingAdminRoutes, whatsappAdminRoutes);
+adminRoutes.use(pendingAdminRoutes, whatsappAdminRoutes, whatsappTeamAdminRoutes);
 
 export { authRoutes } from "./routes/auth-routes.ts";
 export { imageRoutes, userRoutes } from "./routes/business-routes.ts";

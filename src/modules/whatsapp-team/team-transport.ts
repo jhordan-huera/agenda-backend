@@ -1,0 +1,353 @@
+import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { WhatsAppTeamTarget } from "../../core/config.ts";
+
+/**
+ * Cómo habla el WhatsApp del equipo con WhatsApp (spec 071): Baileys «a ratos», como el prototipo del 2026-12-22. Cada
+ * pasada abre la sesión guardada, se conecta, recibe lo que llegó mientras estaba desconectado, envía y se desconecta
+ * (nunca cierra la sesión, salvo al desvincular). Baileys se carga sólo aquí, al conectar: la API no lo usa.
+ *
+ * En las pruebas, un WhatsApp falso en una carpeta (WHATSAPP_TEAM_FAKE_DIR): lo enviado queda en `enviados.jsonl`, lo
+ * recibido se lee de `entrantes.json`, `modo` simula fallos («vence», «desvinculado», «caido», «falla-envio»,
+ * «se-cae») y `emparejar` es el código escrito en el celular.
+ */
+
+/** Un mensaje que llegó al chip: el número que lo mandó (null si no se pudo saber) y su texto ("" si no es texto). */
+export interface IncomingMessage {
+  phone: string | null;
+  text: string;
+}
+
+export interface TeamConnection {
+  /** Lo que llegó desde la última llamada (lo de mientras estaba desconectado entra al conectar). */
+  takeReceived(): IncomingMessage[];
+  /** La dirección de WhatsApp de un número, o null si ese número no tiene WhatsApp. */
+  addressOf(phone: string): Promise<string | null>;
+  send(address: string, text: string): Promise<void>;
+  /** La sesión como está ahora, para guardarla. */
+  session(): string;
+  close(): Promise<void>;
+  /** Cierra el dispositivo en WhatsApp («Desvincular»). */
+  logout(): Promise<void>;
+}
+
+export type OpenResult = { ok: true; connection: TeamConnection } | { ok: false; reason: "logged_out" | "unreachable" };
+
+/** La vinculación no terminó: «codigo_vencido», «sin_conexion»… (sin datos). */
+export class LinkFailed extends Error {
+  readonly reason: string;
+  constructor(reason: string) {
+    super(reason);
+    this.reason = reason;
+  }
+}
+
+/** La conexión se cerró a mitad de la pasada: lo que queda sale en la próxima, sin gastar intentos. */
+export class ConnectionClosed extends Error {
+  constructor() {
+    super("conexión cerrada");
+  }
+}
+
+export interface TeamTransport {
+  /** Vincula el chip: `onCode` recibe el código de 8 letras; devuelve la sesión nueva. Lanza LinkFailed. */
+  link(phone: string, options: { onCode: (code: string) => Promise<void>; deadline: number }): Promise<string>;
+  open(session: string, options: { deadline: number }): Promise<OpenResult>;
+  /** La pausa antes de cada mensaje, para no parecer un envío masivo. */
+  gapMs(): number;
+}
+
+export function teamTransport(target: WhatsAppTeamTarget): TeamTransport {
+  return target.fakeDir ? fakeTransport(target.fakeDir) : baileysTransport();
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/* ------------------------------------------------------------------------------ WhatsApp falso -- */
+
+function fakeTransport(dir: string): TeamTransport {
+  const file = (name: string) => join(dir, name);
+  const read = (name: string) => readFile(file(name), "utf8").catch(() => "");
+  const mode = async () => (await read("modo")).trim();
+  return {
+    gapMs: () => 0,
+    async link(phone, { onCode, deadline }) {
+      await mkdir(dir, { recursive: true });
+      await onCode("PRUEBA12");
+      if ((await mode()) === "vence") throw new LinkFailed("codigo_vencido");
+      while (Date.now() < deadline) {
+        if (await read("emparejar")) {
+          await rm(file("emparejar"), { force: true });
+          return JSON.stringify({ falso: true, phone, passes: 0 });
+        }
+        await sleep(100);
+      }
+      throw new LinkFailed("codigo_vencido");
+    },
+    async open(session) {
+      const current = await mode();
+      if (current === "desvinculado") return { ok: false, reason: "logged_out" };
+      if (current === "caido") return { ok: false, reason: "unreachable" };
+      const state = JSON.parse(session) as { passes: number };
+      state.passes++;
+      let incoming = JSON.parse((await read("entrantes.json")) || "[]") as IncomingMessage[];
+      await rm(file("entrantes.json"), { force: true });
+      const without = (await read("sin-whatsapp")).split(/\s+/).filter(Boolean);
+      return {
+        ok: true,
+        connection: {
+          takeReceived: () => incoming.splice(0, incoming.length),
+          addressOf: async (phone) => (without.includes(phone) ? null : phone),
+          send: async (address, text) => {
+            if ((await mode()) === "falla-envio") throw new Error("envío falso fallido");
+            if ((await mode()) === "se-cae") throw new ConnectionClosed();
+            await appendFile(file("enviados.jsonl"), `${JSON.stringify({ phone: address, text })}\n`);
+          },
+          session: () => JSON.stringify(state),
+          close: async () => {
+            incoming = [];
+          },
+          logout: () => writeFile(file("cerrada"), "1"),
+        },
+      };
+    },
+  };
+}
+
+/* ----------------------------------------------------------------------------- Baileys de verdad -- */
+
+type Baileys = typeof import("baileys");
+type WASocket = ReturnType<Baileys["default"]>;
+type WAMessage = import("baileys").WAMessage;
+
+/** Sin registros de Baileys: llevan números y el registro del cron es público. */
+const silent = {
+  level: "silent",
+  child: () => silent,
+  trace: () => undefined,
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+};
+
+/** Lo que se guarda: las credenciales, las claves de Signal y los últimos enviados (WhatsApp puede pedir reenviarlos). */
+interface SessionData {
+  creds: import("baileys").AuthenticationCreds;
+  keys: Record<string, Record<string, unknown>>;
+  sent: Record<string, unknown>;
+}
+
+const SENT_KEPT = 50;
+
+function sessionStore(baileys: Baileys, serialized: string | null) {
+  const { BufferJSON, initAuthCreds, proto } = baileys;
+  const data: SessionData = serialized
+    ? (JSON.parse(serialized, BufferJSON.reviver) as SessionData)
+    : { creds: initAuthCreds(), keys: {}, sent: {} };
+  data.sent ??= {};
+  const keys = {
+    async get(type: string, ids: string[]) {
+      const out: Record<string, unknown> = {};
+      for (const id of ids) {
+        let value = data.keys[type]?.[id];
+        if (type === "app-state-sync-key" && value) value = proto.Message.AppStateSyncKeyData.fromObject(value as object);
+        if (value !== undefined) out[id] = value;
+      }
+      return out;
+    },
+    async set(changes: Record<string, Record<string, unknown>>) {
+      for (const type of Object.keys(changes)) {
+        data.keys[type] ??= {};
+        for (const [id, value] of Object.entries(changes[type]!)) {
+          if (value) data.keys[type]![id] = value;
+          else delete data.keys[type]![id];
+        }
+      }
+    },
+  };
+  return {
+    data,
+    auth: { creds: data.creds, keys } as unknown as import("baileys").AuthenticationState,
+    serialize: () => JSON.stringify(data, BufferJSON.replacer),
+    remember(message: WAMessage | undefined) {
+      if (!message?.key.id) return;
+      data.sent[message.key.id] = message.message;
+      const ids = Object.keys(data.sent);
+      for (const id of ids.slice(0, Math.max(0, ids.length - SENT_KEPT))) delete data.sent[id];
+    },
+  };
+}
+
+type Store = ReturnType<typeof sessionStore>;
+
+/** Lo que se contesta: texto, fotos, audios… No las reacciones, los avisos del sistema ni lo de grupos o estados. */
+const ANSWERED_TYPES = new Set([
+  "conversation",
+  "extendedTextMessage",
+  "imageMessage",
+  "videoMessage",
+  "audioMessage",
+  "documentMessage",
+  "stickerMessage",
+  "contactMessage",
+  "locationMessage",
+]);
+/** Lo recibido hace más de 2 días no se contesta. */
+const RECEIVED_MAX_AGE_S = 2 * 24 * 3600;
+
+const userOf = (jid: string | null | undefined) => jid?.split("@")[0]?.split(":")[0] ?? "";
+
+async function incomingOf(baileys: Baileys, sock: WASocket, message: WAMessage): Promise<IncomingMessage | null> {
+  const jid = message.key.remoteJid ?? "";
+  if (message.key.fromMe || !(jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid")) || !message.message) return null;
+  const type = baileys.getContentType(message.message);
+  if (!type || !ANSWERED_TYPES.has(type)) return null;
+  if (Number(message.messageTimestamp ?? 0) < Date.now() / 1000 - RECEIVED_MAX_AGE_S) return null;
+  const text = message.message.conversation ?? message.message.extendedTextMessage?.text ?? "";
+  let phone: string | null = null;
+  if (jid.endsWith("@s.whatsapp.net")) phone = userOf(jid);
+  else if (message.key.remoteJidAlt?.endsWith("@s.whatsapp.net")) phone = userOf(message.key.remoteJidAlt);
+  else phone = userOf(await sock.signalRepository.lidMapping.getPNForLID(jid).catch(() => null)) || null;
+  return { phone, text };
+}
+
+/** Abre el socket y espera «open» (o el cierre, o `deadline`). */
+async function connect(
+  baileys: Baileys,
+  store: Store,
+  options: { deadline: number; onQr?: (sock: WASocket) => Promise<void> },
+): Promise<{ sock: WASocket; received: IncomingMessage[]; open: boolean; code: number | null }> {
+  const sock = baileys.default({
+    auth: store.auth,
+    logger: silent as never,
+    browser: baileys.Browsers.macOS("Agenda360"),
+    // Como una pasada: sin aparecer «en línea» ni pedir todo el historial. La sincronización inicial sí (trae las
+    // equivalencias de número y LID; sin ella Baileys avisa de sesiones inestables: prueba del 2026-12-22).
+    markOnlineOnConnect: false,
+    syncFullHistory: false,
+    getMessage: async (key) => store.data.sent[key.id ?? ""] as never,
+  });
+  const received: IncomingMessage[] = [];
+  // Desde antes de «open»: lo que llegó mientras estaba desconectado puede entrar al conectar.
+  sock.ev.process(async (events) => {
+    for (const message of events["messages.upsert"]?.messages ?? []) {
+      const incoming = await incomingOf(baileys, sock, message).catch(() => null);
+      if (incoming) received.push(incoming);
+    }
+  });
+  const outcome = await new Promise<{ open: boolean; code: number | null }>((resolve) => {
+    const timer = setTimeout(() => resolve({ open: false, code: null }), Math.max(0, options.deadline - Date.now()));
+    let asked = false;
+    sock.ev.on("connection.update", (update) => {
+      if (update.qr && options.onQr && !asked) {
+        asked = true;
+        options.onQr(sock).catch(() => {
+          clearTimeout(timer);
+          resolve({ open: false, code: null });
+        });
+      }
+      if (update.connection === "open") {
+        clearTimeout(timer);
+        resolve({ open: true, code: null });
+      }
+      if (update.connection === "close") {
+        clearTimeout(timer);
+        const error = update.lastDisconnect?.error as { output?: { statusCode?: number } } | undefined;
+        resolve({ open: false, code: error?.output?.statusCode ?? null });
+      }
+    });
+  });
+  if (!outcome.open) sock.end(undefined);
+  return { sock, received, ...outcome };
+}
+
+/** Tras conectar, lo que llegó mientras estaba desconectado entra en los primeros segundos. */
+const SETTLE_MS = 4_000;
+/** Tras vincular, la sincronización inicial (sin ella, cada conexión espera 20 s y se pierden los mensajes recibidos). */
+const FIRST_SYNC_MS = 25_000;
+/** Lo que espera la confirmación del servidor de cada mensaje enviado. */
+const ACK_MS = 8_000;
+
+function baileysTransport(): TeamTransport {
+  return {
+    // De 2 a 4 s, como una persona.
+    gapMs: () => 2_000 + Math.floor(Math.random() * 2_000),
+    async link(phone, { onCode, deadline }) {
+      const baileys = await import("baileys");
+      const store = sessionStore(baileys, null);
+      let codeGiven = false;
+      // Tras vincular, WhatsApp pide reiniciar la conexión (515): se reconecta.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { sock, open, code } = await connect(baileys, store, {
+          deadline,
+          onQr: async (socket) => {
+            const pairing = await socket.requestPairingCode(phone);
+            codeGiven = true;
+            await onCode(pairing);
+          },
+        });
+        if (open) {
+          await sleep(FIRST_SYNC_MS);
+          sock.end(undefined);
+          await sleep(500);
+          return store.serialize();
+        }
+        if (code !== baileys.DisconnectReason.restartRequired) throw new LinkFailed(codeGiven ? "codigo_vencido" : "sin_conexion");
+      }
+      throw new LinkFailed("no_termino");
+    },
+    async open(session, { deadline }) {
+      const baileys = await import("baileys");
+      const store = sessionStore(baileys, session);
+      if (!store.data.creds.registered) return { ok: false, reason: "logged_out" };
+      const { sock, received, open, code } = await connect(baileys, store, { deadline: Math.min(deadline, Date.now() + 30_000) });
+      if (!open) return { ok: false, reason: code === baileys.DisconnectReason.loggedOut ? "logged_out" : "unreachable" };
+      let closed = false;
+      sock.ev.on("connection.update", (update) => {
+        if (update.connection === "close") closed = true;
+      });
+      await sleep(SETTLE_MS);
+      return {
+        ok: true,
+        connection: {
+          takeReceived: () => received.splice(0, received.length),
+          async addressOf(phone) {
+            const [result] = (await sock.onWhatsApp(phone)) ?? [];
+            return result?.exists ? result.jid : null;
+          },
+          async send(address, text) {
+            if (closed) throw new ConnectionClosed();
+            const message = await sock.sendMessage(address, { text });
+            store.remember(message);
+            // Se espera la confirmación del servidor (como mucho unos segundos): así el siguiente no se adelanta.
+            await new Promise<void>((resolve) => {
+              const done = () => {
+                clearTimeout(timer);
+                sock.ev.off("messages.update", onUpdate);
+                resolve();
+              };
+              const onUpdate = (updates: { key: { id?: string | null }; update: { status?: number | null } }[]) => {
+                const acked = updates.some(
+                  (item) => item.key.id === message?.key.id && (item.update.status ?? 0) >= baileys.proto.WebMessageInfo.Status.SERVER_ACK,
+                );
+                if (acked) done();
+              };
+              const timer = setTimeout(done, ACK_MS);
+              sock.ev.on("messages.update", onUpdate);
+            });
+          },
+          session: () => store.serialize(),
+          async close() {
+            await sleep(1_500);
+            sock.end(undefined);
+            await sleep(500);
+          },
+          async logout() {
+            await sock.logout().catch(() => undefined);
+          },
+        },
+      };
+    },
+  };
+}

@@ -182,7 +182,7 @@ const LB = `/businesses/${r.body.businessId}`;
 const lauraBusinessId = r.body.businessId;
 const supportAdmin = agent();
 await supportAdmin("POST", "/auth/login", { email: "admin@demo.com", password: "demo1234", remember: true });
-const member = { firstName: "Nuevo", lastName: "Miembro", email: "nuevo@example.com", role: "staff", password: "NuevoClave1" };
+const member = { firstName: "Nuevo", lastName: "Miembro", email: "nuevo@example.com", phone: "0990000000", role: "staff", password: "NuevoClave1" };
 r = await supportAdmin("POST", `/admin/businesses/${lauraBusinessId}/members`, member);
 ok(r.status === 402 && r.body.error.code === "plan_limit", "Free: 1 usuario → plan_limit", r.body);
 r = await supportAdmin("PUT", `/admin/businesses/${lauraBusinessId}/plan`, { plan: "pro" });
@@ -280,18 +280,18 @@ r = await p("POST", "/auth/login", { email: "pedro@demo.com", password: "PedroNu
 ok(r.status === 403 && r.body.error.message.includes("ayuda@example.com o al WhatsApp 099 406 0669"), "el aviso de cuenta desactivada incluye el teléfono", r.body);
 
 console.log("Registro y onboarding");
-r = await anon("POST", "/auth/register", { firstName: "Ana", lastName: "Nueva", email: "ana@example.com", password: "Clave12345", confirmPassword: "Clave12345" });
+r = await anon("POST", "/auth/register", { firstName: "Ana", lastName: "Nueva", email: "ana@example.com", phone: "0990000000", password: "Clave12345", confirmPassword: "Clave12345" });
 ok(r.status === 403, "registro cerrado → 403", r.body);
 await admin("PUT", "/admin/settings", { allowPublicSignup: true, supportEmail: "ayuda@example.com", supportPhone: "099 406 0669" });
 r = await (await Promise.resolve(anon))("GET", "/public/platform-settings");
 ok(r.body?.allowPublicSignup === true && r.body.supportPhone === "099 406 0669", "configuración pública (con el teléfono)", r.body);
 const ana = agent();
-r = await ana("POST", "/auth/register", { firstName: "Ana", lastName: "Nueva", email: "ana@example.com", password: "Clave12345", confirmPassword: "Clave12345" });
+r = await ana("POST", "/auth/register", { firstName: "Ana", lastName: "Nueva", email: "ana@example.com", phone: "0990000000", password: "Clave12345", confirmPassword: "Clave12345" });
 ok(r.status === 201 && r.body.businessId === null, "registro", r.body);
-r = await ana("POST", "/auth/register", { firstName: "Ana", lastName: "Nueva", email: "ana@example.com", password: "Clave12345", confirmPassword: "Clave12345" });
+r = await ana("POST", "/auth/register", { firstName: "Ana", lastName: "Nueva", email: "ana@example.com", phone: "0990000000", password: "Clave12345", confirmPassword: "Clave12345" });
 ok(r.status === 409, "email repetido → 409");
 const onboarding = {
-  name: "Centro Ana", category: "psychology", timezone: "America/Guayaquil", phone: "", email: "", address: "", description: "",
+  name: "Centro Ana", category: "psychology", timezone: "America/Guayaquil", phone: "0990000000", email: "", address: "", description: "",
   schedules: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dayOfWeek: d, isActive: d !== 0, intervals: [{ start: "09:00", end: "17:00" }] })),
   firstService: { name: "Sesión", description: "", durationMinutes: 50, price: 30, isActive: true },
 };
@@ -303,7 +303,7 @@ const AB = `/businesses/${r.body.businessId}`;
 r = await ana("GET", `${AB}/services`);
 ok(r.body?.length === 1, "primer servicio creado");
 const anaId = (await ana("GET", "/auth/session")).body.userId;
-const profileBody = { firstName: "Ana", lastName: "Editada", email: "ana@example.com", phone: "" };
+const profileBody = { firstName: "Ana", lastName: "Editada", email: "ana@example.com", phone: "0990000000" };
 r = await ana("PUT", `/users/${anaId}`, { ...profileBody, avatarUrl: "data:image/png;base64," + "A".repeat(600_000) });
 ok(r.status === 400, "una foto nueva dentro del JSON (data URL) ya no se acepta", r.body?.error);
 r = await ana("POST", "/images", { target: "avatar", contentType: "image/png", sizeBytes: 100 });

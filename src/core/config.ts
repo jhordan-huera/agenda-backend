@@ -127,6 +127,12 @@ const envSchema = z.object({
   // La dirección pública de la API (la Function URL de la Lambda), a la que Telegram manda los mensajes del bot. Sin
   // ella, APP_URL (pasan por el proxy del frontend).
   API_PUBLIC_URL: z.string().trim().optional(),
+  // Avisos por WhatsApp al equipo (spec 071): la clave con la que se cifra la sesión del chip en la base. Sólo en el
+  // cron de GitHub (la API no la necesita). Sin ella el cron no vincula ni envía nada por WhatsApp.
+  // Corta, avisa y queda apagado: no detiene el cron (los emails siguen).
+  WHATSAPP_SESSION_KEY: z.string().trim().optional(),
+  // Sólo para las pruebas: en lugar de WhatsApp, una carpeta de este equipo (lo enviado y lo recibido en archivos).
+  WHATSAPP_TEAM_FAKE_DIR: z.string().trim().optional(),
 })
   // Las reservas, de menor a mayor y por debajo del cupo: el equipo puede más que el paciente, y el
   // paciente más que el negocio (ver EMAIL_PRIORITY en src/services/email-limits.ts).
@@ -203,6 +209,32 @@ function whatsappTarget(): WhatsAppTarget | null {
     perRun: env.WHATSAPP_PER_RUN,
     dailyLimit: env.WHATSAPP_DAILY_LIMIT,
   };
+}
+
+/** El WhatsApp del equipo (spec 071), o null si falta la clave de la sesión. */
+export interface WhatsAppTeamTarget {
+  sessionKey: string;
+  /** Las pruebas: WhatsApp falso en esta carpeta (sólo con una base local). null: el de verdad. */
+  fakeDir: string | null;
+  /**
+   * Fuera de producción, el teléfono al que van todos con el WhatsApp de verdad (sólo dígitos, WHATSAPP_REDIRECT_TO);
+   * null: a cada profesional (producción o la base de producción desde este equipo).
+   */
+  redirectTo: string | null;
+}
+
+function whatsappTeamTarget(): WhatsAppTeamTarget | null {
+  if (!env.WHATSAPP_SESSION_KEY) return null;
+  if (env.WHATSAPP_SESSION_KEY.length < 32) {
+    console.warn("WHATSAPP_SESSION_KEY tiene menos de 32 caracteres: el WhatsApp del equipo queda apagado (ver el README).");
+    return null;
+  }
+  const real = isProduction || productionDbFromHere || hosted;
+  const fakeDir = real ? null : (env.WHATSAPP_TEAM_FAKE_DIR ?? null);
+  const redirectTo = real ? null : (env.WHATSAPP_REDIRECT_TO?.replace(/\D/g, "") ?? null);
+  // Con datos de prueba, sin el WhatsApp falso ni un teléfono de prueba no se envía nada.
+  if (!real && !fakeDir && !redirectTo) return null;
+  return { sessionKey: env.WHATSAPP_SESSION_KEY, fakeDir, redirectTo };
 }
 
 /** El bot de Telegram (spec 062), o null si faltan sus datos. */
@@ -454,6 +486,8 @@ export const config = {
   whatsappWebhookSecret: env.WHATSAPP_WEBHOOK_SECRET ?? null,
   /** El bot de los avisos al profesional (spec 062). null: sin configurar (no sale nada por Telegram). */
   telegram: telegramBot(appUrl),
+  /** Avisos por WhatsApp al equipo (spec 071). null: el cron no vincula ni envía (sin WHATSAPP_SESSION_KEY). */
+  whatsappTeam: whatsappTeamTarget(),
   /** El tope diario de WhatsApp, también sin el servidor configurado (lo muestra el panel del super admin). */
   whatsappDailyLimit: env.WHATSAPP_DAILY_LIMIT,
   /** Avisos por ntfy desde la API (null: sólo en el registro). */

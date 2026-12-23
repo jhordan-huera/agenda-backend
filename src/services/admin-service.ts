@@ -46,6 +46,7 @@ import type {
   AdminGrowthDetail,
   AdminPending,
   AdminPlanRequest,
+  AdminUserDetail,
   AdminUserSummary,
   AuditChange,
   AuditLog,
@@ -122,6 +123,11 @@ async function findUser(db: Db, userId: string, lock = false): Promise<User> {
   if (!user) throw new AppError("not_found", "Usuario no encontrado.");
   return user;
 }
+
+/** El último acceso de la cuenta `u`: el inicio de sesión más reciente o el último uso de una sesión abierta. */
+const LAST_SIGN_IN_SQL = `greatest((select max(a.created_at) from audit_logs a
+                                     where a.entity_type = 'session' and a.action = 'session.login' and a.actor_id = u.id),
+                                   (select max(se.last_seen_at) from sessions se where se.user_id = u.id))`;
 
 /**
  * Los dos periodos que compara el inicio del super admin (spec 006), en la zona del panel de
@@ -696,6 +702,8 @@ export const adminService = {
         ]);
         await db.query("delete from sessions where user_id = $1", [existing.id]);
         await discardTemporaryPasswords(db, existing.id);
+        // El teléfono (spec 073): se le pone el escrito sólo si no tenía; el suyo no se pisa.
+        await db.query("update users set phone = $2 where id = $1 and trim(phone) = ''", [existing.id, data.phone]);
       }
       const owner = existing ?? (await createUserAccount(db, data));
 
@@ -1188,6 +1196,52 @@ export const adminService = {
     }));
   },
 
+  /**
+   * La ficha de una cuenta (spec 072): sus negocios, cómo entra y sus 5 acciones más recientes, sin los inicios de
+   * sesión ni la historia clínica. Es una consulta: no va a la actividad.
+   */
+  async getUser(ctx: RequestContext, userId: string): Promise<AdminUserDetail> {
+    authorizeSuperAdmin(ctx);
+    if (!isUuid(userId)) throw new AppError("not_found", "No se encontró la cuenta.");
+    type Row = User & Pick<AdminUserDetail, "lastSignInAt" | "openSessions" | "twoFactorEnabled" | "passwordChangeRequired">;
+    const [row, memberships, activity] = await Promise.all([
+      one<Row>(
+        pool,
+        `select ${userColumns("u")}, ${LAST_SIGN_IN_SQL} as "lastSignInAt",
+                (select count(*)::int from sessions se where se.user_id = u.id and se.expires_at > now()) as "openSessions",
+                u.two_factor_enabled_at is not null as "twoFactorEnabled",
+                u.password_change_required as "passwordChangeRequired"
+           from users u
+          where u.id = $1`,
+        [userId],
+      ),
+      many<AdminUserSummary["memberships"][number]>(
+        pool,
+        `select bu.business_id as "businessId", b.name as "businessName", bu.role
+           from business_users bu join businesses b on b.id = bu.business_id
+          where bu.user_id = $1
+          order by b.name`,
+        [userId],
+      ),
+      queryAuditLogs<AdminAuditLog>(
+        pool,
+        { ...ADMIN_AUDIT_QUERY, where: ["l.actor_id = $1", "l.entity_type not in ('session', 'clinical_record')"], values: [userId] },
+        parseAuditFilters({ limit: "5" }),
+      ),
+    ]);
+    if (!row) throw new AppError("not_found", "No se encontró la cuenta.");
+    const { lastSignInAt, openSessions, twoFactorEnabled, passwordChangeRequired, ...user } = row;
+    return {
+      user,
+      memberships,
+      lastSignInAt,
+      openSessions,
+      twoFactorEnabled,
+      passwordChangeRequired,
+      recentActivity: activity.entries,
+    };
+  },
+
   async setUserActive(ctx: RequestContext, userId: string, isActive: unknown): Promise<User> {
     const actor = authorizeSuperAdmin(ctx);
     const active = parseInput(z.boolean(), isActive);
@@ -1250,10 +1304,7 @@ export const adminService = {
     const rows = await many<User & { twoFactorEnabled: boolean; lastSignInAt: string | null }>(
       pool,
       `select ${userColumns("u")}, u.two_factor_enabled_at is not null as "twoFactorEnabled",
-              -- El último acceso: el inicio de sesión más reciente o el último uso de una sesión abierta.
-              greatest((select max(a.created_at) from audit_logs a
-                         where a.entity_type = 'session' and a.action = 'session.login' and a.actor_id = u.id),
-                       (select max(se.last_seen_at) from sessions se where se.user_id = u.id)) as "lastSignInAt"
+              ${LAST_SIGN_IN_SQL} as "lastSignInAt"
          from users u
         where u.platform_role = 'super_admin'
         order by u.platform_owner desc, u.created_at`,

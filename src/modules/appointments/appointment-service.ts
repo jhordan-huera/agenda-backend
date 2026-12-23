@@ -36,7 +36,7 @@ import { notifyAppointmentChange, notifyLoyaltyRewards } from "../../services/no
 import { assertAppointmentLimit } from "../../core/plan-limits.ts";
 import { notifyNewAppointment } from "../../services/push-notices.ts";
 import { resolveAppointmentProfessional } from "../../services/professional-service.ts";
-import { queueTelegramNotice } from "../telegram/index.ts";
+import { queueTeamNotice } from "../whatsapp-team/index.ts";
 import {
   appointmentForAudit,
   assertLimitOnChange,
@@ -59,16 +59,16 @@ async function queueUpdateNotices(db: Db, before: Appointment, after: Appointmen
   const base = { appointmentId: after.id, actorUserId: actor.userId };
   const data = { actorName: actor.name };
   if (after.status === "cancelled") {
-    if (before.status !== "cancelled") await queueTelegramNotice(db, { ...base, kind: "cancelled", professionalId: before.professionalId, data });
+    if (before.status !== "cancelled") await queueTeamNotice(db, { ...base, kind: "cancelled", professionalId: before.professionalId, data });
     return;
   }
   if (after.professionalId !== before.professionalId) {
-    await queueTelegramNotice(db, { ...base, kind: "moved_away", professionalId: before.professionalId, data });
-    await queueTelegramNotice(db, { ...base, kind: "new_appointment", data: { ...data, movedIn: true } });
+    await queueTeamNotice(db, { ...base, kind: "moved_away", professionalId: before.professionalId, data });
+    await queueTeamNotice(db, { ...base, kind: "new_appointment", data: { ...data, movedIn: true } });
     return;
   }
   if (before.date !== after.date || before.startTime !== after.startTime) {
-    await queueTelegramNotice(db, { ...base, kind: "rescheduled", data: { ...data, before: { date: before.date, startTime: before.startTime } } });
+    await queueTeamNotice(db, { ...base, kind: "rescheduled", data: { ...data, before: { date: before.date, startTime: before.startTime } } });
   }
 }
 
@@ -246,7 +246,7 @@ export const appointmentService = {
       await notifyNewAppointment(db, appointment, actor.userId);
       // Y por Telegram al profesional de la agenda, si no la agendó él (spec 062).
       if (OPEN_STATUSES.has(appointment.status)) {
-        await queueTelegramNotice(db, { kind: "new_appointment", appointmentId: appointment.id, actorUserId: actor.userId, data: { actorName: actor.name } });
+        await queueTeamNotice(db, { kind: "new_appointment", appointmentId: appointment.id, actorUserId: actor.userId, data: { actorName: actor.name } });
       }
       // Registrada ya Completada: queda pagada (spec 065).
       return syncCompletionPayment(db, actor, null, appointment);
