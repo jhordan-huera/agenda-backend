@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireSuperAdminTwoFactor } from "./core/http/session.ts";
 import { appointmentRoutes, changeAppointmentStatus } from "./modules/appointments/index.ts";
 import { clientRoutes } from "./modules/clients/index.ts";
+import { prospectsAdminRoutes } from "./modules/prospects/index.ts";
 import { scheduleRoutes } from "./modules/schedules/index.ts";
 import { serviceRoutes } from "./modules/services/index.ts";
 import { publicCalendarRoutes, telegramRoutes, telegramWebhookRoutes as webhookRoutesWith } from "./modules/telegram/index.ts";
@@ -24,7 +25,7 @@ businessRoutes.use(pendingBusinessRoutes, clientRoutes, serviceRoutes, appointme
 
 export const adminRoutes = Router();
 adminRoutes.use(requireSuperAdminTwoFactor);
-adminRoutes.use(pendingAdminRoutes, whatsappAdminRoutes, whatsappTeamAdminRoutes);
+adminRoutes.use(pendingAdminRoutes, whatsappAdminRoutes, whatsappTeamAdminRoutes, prospectsAdminRoutes);
 
 export { authRoutes } from "./routes/auth-routes.ts";
 export { imageRoutes, userRoutes } from "./routes/business-routes.ts";
