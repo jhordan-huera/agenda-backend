@@ -3023,10 +3023,41 @@ export interface WhatsAppTeamConversation {
 
 /** El Excel de los prospectos como está guardado: `version` identifica lo que se leyó, para no pisar cambios más nuevos. */
 export interface ProspectsFile {
+  source: "excel";
   version: string;
   /** El .xlsx en base64. */
   content: string;
 }
+
+/** Los datos de un prospecto como textos; `nextDate`, un día ISO o null. La especialidad («type») va aparte. */
+export interface ProspectValues {
+  name: string;
+  zone: string;
+  phone: string;
+  website: string;
+  status: string;
+  nextStep: string;
+  nextDate: string | null;
+  notes: string;
+}
+
+/** La hoja de Google (spec 076): una pestaña por especialidad y el historial, como están ahora. */
+export interface ProspectsSheet {
+  source: "sheet";
+  /** Para abrirla en Google. */
+  url: string;
+  tabs: { type: string; prospects: ProspectValues[] }[];
+  history: { date: string; name: string; what: string; detail: string }[];
+}
+
+/**
+ * Un cambio por lo que significa, no por su celda: agregar un negocio, cambiar los datos de uno (se busca por su nombre) o
+ * anotar en el historial. Sirve igual para la hoja de Google y para el Excel.
+ */
+export type ProspectOp =
+  | { op: "add"; type: string; values: ProspectValues }
+  | { op: "set"; type: string; name: string; values: Partial<Pick<ProspectValues, "status" | "nextStep" | "nextDate" | "notes">> }
+  | { op: "log"; date: ISODate; name: string; what: string; detail: string };
 
 /** Lo que ve el propietario en sus ajustes de avisos. */
 export interface WhatsAppSummary {
