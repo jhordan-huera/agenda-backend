@@ -4,18 +4,19 @@ import { many, one, pool } from "../../core/db/pool.ts";
 import { DEFAULT_TIMEZONE } from "../../shared/lib/constants/app.ts";
 import { getZonedNow } from "../../shared/lib/time.ts";
 import { agendaMessage, noticeStateFor, outsideAgendaWindow, type NoticeData, type NoticeKind } from "../telegram/index.ts";
+import { answerClosing, prepareClosing, queueTeamClosings, waitingClosings, type ClosingDeps } from "./team-closing.ts";
 import { LINK_BUDGET_MS, linkDevice, markBlocked, markLoggedOut, unlinkDevice } from "./team-link.ts";
 import { maskPhone, normalizePhone } from "./team-phone.ts";
 import { queueTeamAgendas, queueTeamReminders } from "./team-queue.ts";
 import { openSession, releaseLease, sealSession, takeLease, updateDevice, type DeviceRow } from "./team-session.ts";
 import { REPLY_TEXTS, replyKindOf, teamAgendaText, teamNoticeText, teamReminderText, type ReplyKind } from "./team-text.ts";
-import { ConnectionClosed, SendRejected, teamTransport, type IncomingMessage, type TeamConnection } from "./team-transport.ts";
+import { ConnectionClosed, SendRejected, teamTransport, type IncomingMessage, type ReplyButton, type TeamConnection } from "./team-transport.ts";
 
 /**
  * La pasada del WhatsApp del equipo en el cron (spec 071, RF-003): toma el cerrojo; vincula o desvincula si lo pidió
- * el super admin; pone en cola la agenda de la mañana y los recordatorios; y, si hay algo que enviar o pasó media hora,
- * se conecta, lee lo recibido (BAJA, ALTA y lo demás), envía con sus topes, guarda la sesión y se desconecta. En el
- * registro, sólo cifras y números enmascarados.
+ * el super admin; pone en cola la agenda de la mañana, los recordatorios y el cierre del día (spec 077); y, si hay algo que
+ * enviar o pasó media hora, se conecta, lee lo recibido (BAJA, ALTA, los botones del cierre y lo demás), envía con sus
+ * topes, guarda la sesión y se desconecta. En el registro, sólo cifras y números enmascarados.
  */
 
 /** Por pasada y por día (de Ecuador), para toda la plataforma: no parecer un envío masivo. */
@@ -23,6 +24,10 @@ export const TEAM_PER_PASS = 200;
 export const TEAM_DAILY_LIMIT = 1000;
 /** Sin nada que enviar, se conecta igual cada media hora: lee las BAJA y mantiene vivo el dispositivo. */
 const IDLE_CONNECT_MINUTES = 30;
+/** Con citas del cierre sin contestar de estas horas, se conecta en cada pasada: la respuesta no espera media hora. */
+const CLOSING_CONNECT_HOURS = 24;
+/** Las citas del cierre que se esperan conectado (listenTeamClosings): las enviadas en estas horas. */
+const CLOSING_LISTEN_HOURS = 2;
 /** Con el número bloqueado, se vuelve a probar cada hora: insistir en cada pasada no ayuda. */
 const BLOCKED_RETRY_MINUTES = 60;
 /** Sin poder conectarse por más de este tiempo, se avisa una vez: puede ser un bloqueo que WhatsApp no explica. */
@@ -58,6 +63,10 @@ export interface WhatsAppTeamReport {
   busy?: boolean;
   agendas: number;
   reminders: number;
+  /** Agendas a las que se les pidió cerrar el día. */
+  closings: number;
+  /** Citas que se marcaron con su respuesta. */
+  answered: number;
   received: number;
   sent: number;
   skipped: number;
@@ -69,6 +78,8 @@ const emptyReport = (status: string): WhatsAppTeamReport => ({
   status,
   agendas: 0,
   reminders: 0,
+  closings: 0,
+  answered: 0,
   received: 0,
   sent: 0,
   skipped: 0,
@@ -93,7 +104,7 @@ async function noteOffline(device: DeviceRow, reason: "sin_conexion" | "error", 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** La pasada. null: sin WHATSAPP_SESSION_KEY (no se vincula ni se envía nada). */
-export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): Promise<WhatsAppTeamReport | null> {
+export async function runWhatsAppTeamPass({ deadline, ...deps }: { deadline: number } & ClosingDeps): Promise<WhatsAppTeamReport | null> {
   const target = config.whatsappTeam;
   if (!target) return null;
   const device = await takeLease(Math.ceil((deadline - Date.now()) / 60_000) + 1);
@@ -121,6 +132,7 @@ export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): P
     if (device.status !== "linked") return report;
     report.agendas = await queueTeamAgendas().catch(failedStep("agenda de la mañana"));
     report.reminders = await queueTeamReminders().catch(failedStep("recordatorios"));
+    report.closings = await queueTeamClosings().catch(failedStep("cierre del día"));
     const session = device.session ? openSession(device.session, target.sessionKey) : null;
     if (!session) {
       // Otra clave u otra sesión dañada: como si WhatsApp la hubiera cerrado.
@@ -130,7 +142,8 @@ export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): P
     const pending = await one<{ count: number }>(pool, "select count(*)::int as count from whatsapp_team_messages where status = 'pending'");
     const since = minutesSince(device.lastPassAt);
     const wasBlocked = device.lastError === "bloqueado";
-    if (wasBlocked ? since < BLOCKED_RETRY_MINUTES : !pending?.count && since < IDLE_CONNECT_MINUTES) return report;
+    const idle = !pending?.count && since < IDLE_CONNECT_MINUTES && !(await waitingClosings(CLOSING_CONNECT_HOURS));
+    if (wasBlocked ? since < BLOCKED_RETRY_MINUTES : idle) return report;
     const sendDeadline = Math.min(deadline, Date.now() + SEND_BUDGET_MS);
     const opened = await transport.open(session, { deadline: sendDeadline });
     if (!opened.ok) {
@@ -148,10 +161,10 @@ export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): P
     if (wasBlocked || device.lastError === "sin_conexion_larga") report.alert = "recovered";
     const connection = opened.connection;
     try {
-      report.received = await handleReceived(connection.takeReceived());
+      await handleReceived(connection.takeReceived(), deps, target.redirectTo, report);
       await sendPending(connection, transport.gapMs, sendDeadline, target.redirectTo, report);
       // Lo que llegó mientras enviaba.
-      report.received += await handleReceived(connection.takeReceived());
+      await handleReceived(connection.takeReceived(), deps, target.redirectTo, report);
     } finally {
       await connection.close().catch(() => undefined);
       if (report.restricted && device.lastError !== "restringido") report.alert = "restricted";
@@ -168,6 +181,57 @@ export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): P
     return report;
   } finally {
     report.purged = await purgeOldTeamMessages().catch(failedStep("limpieza"));
+    await releaseLease().catch(() => undefined);
+  }
+}
+
+/* ------------------------------------------------------------- Esperar las respuestas del cierre -- */
+
+/** Cada cuánto se mira si llegó algo. */
+const LISTEN_STEP_MS = 1_000;
+/** Cada cuánto, sin que llegue nada, se envía lo que haya en cola y se mira si quedan citas por contestar. */
+const LISTEN_CHECK_MS = 20_000;
+
+/**
+ * Después de la pasada, si a alguien le llegó el cierre del día y no ha contestado, el chip se queda conectado hasta
+ * `deadline`: al tocar un botón, la cita cambia y se le contesta en segundos (spec 077). Va aparte del cron, para no
+ * atrasar lo demás. null: no había nada que esperar, o el chip no está listo.
+ */
+export async function listenTeamClosings({ deadline, ...deps }: { deadline: number } & ClosingDeps): Promise<WhatsAppTeamReport | null> {
+  const target = config.whatsappTeam;
+  if (!target || !(await waitingClosings(CLOSING_LISTEN_HOURS))) return null;
+  const device = await takeLease(Math.ceil((deadline - Date.now()) / 60_000) + 1);
+  if (!device) return null;
+  const report = emptyReport(device.status);
+  try {
+    const session = device.status === "linked" && device.lastError !== "bloqueado" && device.session ? openSession(device.session, target.sessionKey) : null;
+    if (!session) return null;
+    const transport = teamTransport(target);
+    const opened = await transport.open(session, { deadline });
+    // Lo que haya pasado con el chip lo anota y lo avisa la próxima pasada.
+    if (!opened.ok) return { ...report, unreachable: true };
+    const connection = opened.connection;
+    try {
+      let checkedAt = Date.now();
+      while (Date.now() < deadline - CLOSE_MARGIN_MS && !connection.isClosed()) {
+        const received = await handleReceived(connection.takeReceived(), deps, target.redirectTo, report);
+        if (received || Date.now() - checkedAt >= LISTEN_CHECK_MS) {
+          checkedAt = Date.now();
+          await sendPending(connection, transport.gapMs, deadline, target.redirectTo, report);
+          if (!(await waitingClosings(CLOSING_LISTEN_HOURS))) break;
+        }
+        await sleep(LISTEN_STEP_MS);
+      }
+    } finally {
+      await connection.close().catch(() => undefined);
+      await updateDevice({
+        session: sealSession(connection.session(), target.sessionKey),
+        last_pass_at: new Date(),
+        ...(report.restricted && { last_error: "restringido" }),
+      });
+    }
+    return report;
+  } finally {
     await releaseLease().catch(() => undefined);
   }
 }
@@ -222,9 +286,15 @@ async function saveReceived(message: IncomingMessage, phone: string, agenda: Age
 /**
  * BAJA y ALTA cambian la preferencia del número y se confirman. Lo demás que escribe un profesional de un negocio
  * habilitado queda en su chat (spec 074) y recibe la respuesta automática, una vez al día. Lo de un desconocido no se
- * guarda ni se contesta: el dueño puede estar hablando con esa persona desde el mismo número.
+ * guarda ni se contesta: el dueño puede estar hablando con esa persona desde el mismo número. Si contesta el cierre del
+ * día (spec 077), marca la cita y se le dice cómo quedó. Suma lo recibido al informe y devuelve cuántos fueron.
  */
-async function handleReceived(messages: IncomingMessage[]): Promise<number> {
+async function handleReceived(
+  messages: IncomingMessage[],
+  deps: ClosingDeps,
+  redirectTo: string | null,
+  report: WhatsAppTeamReport,
+): Promise<number> {
   const today = getZonedNow(DEFAULT_TIMEZONE).date;
   let handled = 0;
   for (const message of messages) {
@@ -233,6 +303,17 @@ async function handleReceived(messages: IncomingMessage[]): Promise<number> {
     handled++;
     const agenda = await agendaOfPhone(phone);
     if (agenda) await saveReceived(message, phone, agenda);
+    const closing = await answerClosing(message, phone, deps, destinationOf, redirectTo);
+    if (closing) {
+      if (closing.answered) report.answered++;
+      await pool.query(
+        `insert into whatsapp_team_messages (kind, notice, data, phone, dedupe_key, business_id, professional_id)
+         values ('reply', 'closing', jsonb_build_object('text', $1::text), $2, $3, $4, $5)
+         on conflict (dedupe_key) do nothing`,
+        [closing.text, phone, closing.key, closing.businessId, closing.professionalId],
+      );
+      continue;
+    }
     const kind = replyKindOf(message.text);
     if (kind === "baja") {
       const added = await pool.query("insert into whatsapp_team_opt_outs (phone) values ($1) on conflict do nothing", [phone]);
@@ -246,6 +327,7 @@ async function handleReceived(messages: IncomingMessage[]): Promise<number> {
       await queueReply(phone, "auto", today, agenda);
     }
   }
+  report.received += handled;
   return handled;
 }
 
@@ -280,15 +362,15 @@ export interface QueuedMessage {
   id: string;
   professionalId: string | null;
   appointmentId: string | null;
-  kind: "notice" | "agenda" | "reminder" | "reply";
+  kind: "notice" | "agenda" | "reminder" | "reply" | "closing";
   notice: string | null;
-  data: NoticeData & { date?: string; startTime?: string };
+  data: NoticeData & { date?: string; startTime?: string; text?: string };
   phone: string | null;
   old: boolean;
 }
 
 /** El número de una agenda: el celular de su usuario o, si no tiene, el del negocio (que puede ser de varias agendas). */
-interface Destination {
+export interface Destination {
   phone: string | null;
   enabled: boolean;
   /** El nombre de la agenda cuando va al teléfono del negocio. */
@@ -311,9 +393,12 @@ async function destinationOf(professionalId: string): Promise<Destination> {
 }
 
 /** El texto y el número de un mensaje, o por qué ya no sale. También lo usa el chat del panel con lo que está en cola. */
-export async function prepare(message: QueuedMessage): Promise<{ phone: string; text: string } | string> {
+export async function prepare(message: QueuedMessage): Promise<{ phone: string; text: string; buttons?: ReplyButton[] } | string> {
   if (message.kind === "reply") {
-    return message.phone ? { phone: message.phone, text: REPLY_TEXTS[(message.notice ?? "auto") as ReplyKind] ?? REPLY_TEXTS.auto } : "sin_numero";
+    if (!message.phone) return "sin_numero";
+    // La del cierre del día ya viene escrita: dice cómo quedó la cita.
+    if (message.notice === "closing") return { phone: message.phone, text: message.data.text ?? "" };
+    return { phone: message.phone, text: REPLY_TEXTS[(message.notice ?? "auto") as ReplyKind] ?? REPLY_TEXTS.auto };
   }
   if (message.old) return "viejo";
   if (!message.professionalId) return "sin_ficha";
@@ -328,6 +413,10 @@ export async function prepare(message: QueuedMessage): Promise<{ phone: string; 
     if (agenda.count === 0) return "sin_citas";
     const url = agenda.buttons.at(-1)?.url ?? "";
     return { phone, text: teamAgendaText(agenda.text, url, destination.agendaOf) };
+  }
+  if (message.kind === "closing") {
+    const closing = await prepareClosing(message, destination);
+    return typeof closing === "string" ? closing : { phone, ...closing };
   }
   if (!message.appointmentId) return "sin_cita";
   if (message.kind === "reminder") {
@@ -349,19 +438,24 @@ export async function prepare(message: QueuedMessage): Promise<{ phone: string; 
   return { phone, text: teamNoticeText(kind, state, message.data, destination.agendaOf) };
 }
 
-/** Cierra un mensaje. `text`: lo que salió (o lo que no pudo salir), para el chat del panel (spec 074). */
+/**
+ * Cierra un mensaje. `text`: lo que salió (o lo que no pudo salir), para el chat del panel (spec 074). `extra`: del cierre
+ * del día, el id que le dio WhatsApp (para la respuesta que lo cita) y los botones que llevaba.
+ */
 async function finish(
   message: QueuedMessage,
   status: "sent" | "skipped" | "failed",
   reason: string | null,
   report: WhatsAppTeamReport,
   text: string | null = null,
+  extra: { waId?: string | null; buttons?: string[] } = {},
 ) {
   await pool.query(
     `update whatsapp_team_messages
-        set status = $2, reason = $3, attempts = attempts + 1, sent_at = case when $2 = 'sent' then now() else sent_at end, body = $4
+        set status = $2, reason = $3, attempts = attempts + 1, sent_at = case when $2 = 'sent' then now() else sent_at end, body = $4,
+            data = data || $5::jsonb
       where id = $1`,
-    [message.id, status, reason, text],
+    [message.id, status, reason, text, JSON.stringify(extra)],
   );
   report[status]++;
 }
@@ -433,9 +527,9 @@ async function sendPending(
         continue;
       }
       if (sentThisPass > 0) await sleep(gapMs());
-      await connection.send(address, prepared.text);
+      const waId = await connection.send(address, prepared.text, prepared.buttons);
       sentThisPass++;
-      await finish(message, "sent", null, report, text);
+      await finish(message, "sent", null, report, text, prepared.buttons && { waId, buttons: prepared.buttons.map((button) => button.text) });
     } catch (error) {
       if (error instanceof ConnectionClosed) {
         console.error("[whatsapp-equipo] Se cerró la conexión: lo que queda sale en la próxima pasada.");

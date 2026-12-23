@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync, rmSync } from "node:fs";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { WhatsAppTeamTarget } from "../../core/config.ts";
@@ -21,6 +22,16 @@ export interface IncomingMessage {
   text: string;
   /** Cuándo se escribió (epoch en segundos). */
   at: number;
+  /** El botón que tocó (spec 077). */
+  buttonId?: string;
+  /** El mensaje que citó al responder. */
+  quotedId?: string;
+}
+
+/** Un botón de respuesta de un mensaje. */
+export interface ReplyButton {
+  id: string;
+  text: string;
 }
 
 export interface TeamConnection {
@@ -28,7 +39,10 @@ export interface TeamConnection {
   takeReceived(): IncomingMessage[];
   /** La dirección de WhatsApp de un número, o null si ese número no tiene WhatsApp. */
   addressOf(phone: string): Promise<string | null>;
-  send(address: string, text: string): Promise<void>;
+  /** Envía el texto, con sus botones si lleva. Devuelve el id que le dio WhatsApp. */
+  send(address: string, text: string, buttons?: ReplyButton[]): Promise<string | null>;
+  /** Se cortó: ya no llega ni sale nada. */
+  isClosed(): boolean;
   /** La sesión como está ahora, para guardarla. */
   session(): string;
   close(): Promise<void>;
@@ -117,27 +131,34 @@ function fakeTransport(dir: string): TeamTransport {
       if (current === "caido") return { ok: false, reason: "unreachable", code: null };
       const state = JSON.parse(session) as { passes: number };
       state.passes++;
-      const written = JSON.parse((await read("entrantes.json")) || "[]") as (Partial<IncomingMessage> & { text: string })[];
-      let incoming = written.map(
-        (message): IncomingMessage => ({ id: randomUUID(), phone: null, at: Math.floor(Date.now() / 1000), ...message }),
-      );
-      await rm(file("entrantes.json"), { force: true });
+      // Se lee cada vez: con la conexión abierta también llegan mensajes (spec 077).
+      const arrived = (): IncomingMessage[] => {
+        let written: (Partial<IncomingMessage> & { text: string })[];
+        try {
+          written = JSON.parse(readFileSync(file("entrantes.json"), "utf8")) as typeof written;
+        } catch {
+          return [];
+        }
+        rmSync(file("entrantes.json"), { force: true });
+        return written.map((message) => ({ id: randomUUID(), phone: null, at: Math.floor(Date.now() / 1000), ...message }));
+      };
       const without = (await read("sin-whatsapp")).split(/\s+/).filter(Boolean);
       return {
         ok: true,
         connection: {
-          takeReceived: () => incoming.splice(0, incoming.length),
+          takeReceived: arrived,
+          isClosed: () => false,
           addressOf: async (phone) => (without.includes(phone) ? null : phone),
-          send: async (address, text) => {
+          send: async (address, text, buttons) => {
             if ((await mode()) === "falla-envio") throw new Error("envío falso fallido");
             if ((await mode()) === "se-cae") throw new ConnectionClosed();
             if ((await mode()) === "restringido") throw new SendRejected(RESTRICTED_CODE);
-            await appendFile(file("enviados.jsonl"), `${JSON.stringify({ phone: address, text })}\n`);
+            const id = randomUUID();
+            await appendFile(file("enviados.jsonl"), `${JSON.stringify({ phone: address, text, ...(buttons && { id, buttons }) })}\n`);
+            return id;
           },
           session: () => JSON.stringify(state),
-          close: async () => {
-            incoming = [];
-          },
+          close: async () => undefined,
           logout: () => writeFile(file("cerrada"), "1"),
         },
       };
@@ -223,6 +244,7 @@ const ANSWERED_TYPES = new Set([
   "stickerMessage",
   "contactMessage",
   "locationMessage",
+  "buttonsResponseMessage",
 ]);
 /** Lo recibido hace más de 2 días no se contesta. */
 const RECEIVED_MAX_AGE_S = 2 * 24 * 3600;
@@ -232,15 +254,26 @@ const userOf = (jid: string | null | undefined) => jid?.split("@")[0]?.split(":"
 async function incomingOf(baileys: Baileys, sock: WASocket, message: WAMessage): Promise<IncomingMessage | null> {
   const jid = message.key.remoteJid ?? "";
   if (message.key.fromMe || !(jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid")) || !message.message) return null;
-  const type = baileys.getContentType(message.message);
+  // Lo que llega dentro de otro (mensajes que desaparecen, «ver una vez») se lee igual.
+  const content = baileys.normalizeMessageContent(message.message) ?? message.message;
+  const type = baileys.getContentType(content);
   if (!type || !ANSWERED_TYPES.has(type)) return null;
   if (Number(message.messageTimestamp ?? 0) < Date.now() / 1000 - RECEIVED_MAX_AGE_S) return null;
-  const text = message.message.conversation ?? message.message.extendedTextMessage?.text ?? "";
+  const pressed = content.buttonsResponseMessage;
+  const text = content.conversation ?? content.extendedTextMessage?.text ?? pressed?.selectedDisplayText ?? "";
+  const quotedId = (pressed ?? content.extendedTextMessage)?.contextInfo?.stanzaId;
   let phone: string | null = null;
   if (jid.endsWith("@s.whatsapp.net")) phone = userOf(jid);
   else if (message.key.remoteJidAlt?.endsWith("@s.whatsapp.net")) phone = userOf(message.key.remoteJidAlt);
   else phone = userOf(await sock.signalRepository.lidMapping.getPNForLID(jid).catch(() => null)) || null;
-  return { id: message.key.id ?? "", phone, text, at: Number(message.messageTimestamp ?? 0) };
+  return {
+    id: message.key.id ?? "",
+    phone,
+    text,
+    at: Number(message.messageTimestamp ?? 0),
+    ...(pressed?.selectedButtonId && { buttonId: pressed.selectedButtonId }),
+    ...(quotedId && { quotedId }),
+  };
 }
 
 /** Abre el socket y espera «open» (o el cierre, o `deadline`). */
@@ -346,13 +379,14 @@ function baileysTransport(): TeamTransport {
         ok: true,
         connection: {
           takeReceived: () => received.splice(0, received.length),
+          isClosed: () => closed,
           async addressOf(phone) {
             const [result] = (await sock.onWhatsApp(phone)) ?? [];
             return result?.exists ? result.jid : null;
           },
-          async send(address, text) {
+          async send(address, text, buttons) {
             if (closed) throw new ConnectionClosed();
-            const message = await sock.sendMessage(address, { text });
+            const message = await sock.sendMessage(address, buttons ? { replyButtons: { body: text, buttons } } : { text });
             store.remember(message);
             // Se espera la confirmación del servidor (como mucho unos segundos): así el siguiente no se adelanta. Si lo
             // rechaza, no salió.
@@ -376,6 +410,7 @@ function baileysTransport(): TeamTransport {
               const timer = setTimeout(() => done(), ACK_MS);
               sock.ev.on("messages.update", onUpdate);
             });
+            return message?.key.id ?? null;
           },
           session: () => store.serialize(),
           async close() {

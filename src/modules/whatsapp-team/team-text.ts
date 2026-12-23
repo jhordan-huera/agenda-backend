@@ -4,7 +4,8 @@ import { agendaUrl, noticeText, type NoticeData, type NoticeKind, type NoticeSta
 
 /**
  * Los textos del WhatsApp del equipo (spec 071): los mismos avisos que Telegram, pasados del HTML de Telegram al
- * formato de WhatsApp (*negrita*, _cursiva_). Sin botones: «Confirmar» se hace en el panel, con el enlace al final. El
+ * formato de WhatsApp (*negrita*, _cursiva_). Sin botones (sólo los lleva el cierre del día): «Confirmar» se hace en el
+ * panel, con el enlace al final. El
  * paciente va a medias, como en Telegram; nunca su contacto ni nada clínico.
  */
 
@@ -57,6 +58,68 @@ export function teamReminderText(state: NoticeState, minutesLeft: number, agenda
   );
 }
 
+/* ----------------------------------------------------------------- El cierre del día (spec 077) -- */
+
+/** Lo que se contesta de una cita: asistió (queda pagada, spec 065), asistió y debe, o no asistió. */
+export type ClosingAnswer = "yes" | "unpaid" | "no";
+
+/** Los botones, en su orden (WhatsApp muestra hasta 3). */
+export const CLOSING_BUTTONS: Record<ClosingAnswer, string> = {
+  yes: "✅ Asistió",
+  unpaid: "💵 Asistió, no pagó",
+  no: "❌ No asistió",
+};
+
+/** El mensaje de entrada, antes de las citas. `rest`: las que no se envían porque son muchas. */
+export function closingHeaderText(businessName: string, count: number, rest: number, isToday: boolean, agendaOf: string | null): string {
+  const day = isToday ? "de hoy" : "de ayer";
+  const what = count === 1 ? `Tienes 1 cita ${day} sin marcar. ¿Cómo te fue?` : `Tienes ${count} citas ${day} sin marcar. ¿Cómo te fue con cada una?`;
+  const more = rest > 0 ? `\nVan las primeras ${count - rest}; las demás están en «Por cerrar», en el panel.` : "";
+  return (
+    `${agendaLine(agendaOf)}🌙 *Cierre del día* · ${businessName}\n${what}${more}\n\n` +
+    `_¿No ves los botones? Desliza el mensaje de cada cita para responderlo y escribe *sí*, *no pagó* o *no*._`
+  );
+}
+
+export const closingCardText = (startTime: string, who: string, serviceName: string): string =>
+  `*${startTime.slice(0, 5)} · ${who}*\n${serviceName}`;
+
+/** Cómo quedó la cita, y que el día quedó cerrado si era la última. */
+export function closingResultText(who: string, status: "completed" | "no_show", hasPrice: boolean, paid: boolean, last: boolean): string {
+  const result =
+    status === "no_show"
+      ? `❌ *${who}* no asistió. Ya quedó así en tu agenda.`
+      : !hasPrice
+        ? `✅ *${who}* asistió. La cita quedó completada.`
+        : paid
+          ? `✅ *${who}* asistió. La cita quedó completada y pagada.`
+          : `💵 *${who}* asistió. La cita quedó completada, con el pago pendiente.`;
+  return last ? `${result}\n\nListo, cerraste tu día 👏` : result;
+}
+
+const ANSWER_WORDS: Record<string, ClosingAnswer> = {
+  SI: "yes",
+  ASISTIO: "yes",
+  SIASISTIO: "yes",
+  SIVINO: "yes",
+  VINO: "yes",
+  NOPAGO: "unpaid",
+  ASISTIONOPAGO: "unpaid",
+  SINOPAGO: "unpaid",
+  NO: "no",
+  NOASISTIO: "no",
+  NOVINO: "no",
+};
+
+/** Una respuesta escrita, si es una de las esperadas (sin tildes, mayúsculas ni signos). */
+export const closingAnswerOf = (text: string): ClosingAnswer | null => ANSWER_WORDS[lettersOf(text)] ?? null;
+
+const lettersOf = (text: string): string =>
+  text
+    .normalize("NFD")
+    .replace(/[^a-zA-Z]/g, "")
+    .toUpperCase();
+
 /** Las respuestas del chip (historia 3). */
 export const REPLY_TEXTS = {
   baja: "Listo, ya no recibirás avisos de Agenda360 por WhatsApp. Para volver a recibirlos, responde ALTA.",
@@ -68,10 +131,7 @@ export type ReplyKind = keyof typeof REPLY_TEXTS;
 
 /** BAJA, ALTA u otra cosa (sin tildes, mayúsculas ni signos: «baja.», «Baja 🙏»). */
 export function replyKindOf(text: string): ReplyKind {
-  const word = text
-    .normalize("NFD")
-    .replace(/[^a-zA-Z]/g, "")
-    .toUpperCase();
+  const word = lettersOf(text);
   if (word === "BAJA" || word === "STOP") return "baja";
   if (word === "ALTA") return "alta";
   return "auto";

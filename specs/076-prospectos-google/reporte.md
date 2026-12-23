@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Publicada (2026-12-23, PR backend #114 y front #109) · **Fecha**: 2026-12-23 · **Repos**: los dos · **Migración**: 070
+**Estado**: Publicada (2026-12-23, PR backend #114 y front #109; las ampliaciones, el mismo día, backend #115 y front #110 a #112) · **Fecha**: 2026-12-23 · **Repos**: los dos · **Migración**: 070
 
 ## Resumen
 

@@ -29,6 +29,7 @@ export {
   type TelegramUpdate,
 } from "./telegram-inbox.ts";
 export { agendaMessage, outsideAgendaWindow } from "./telegram-agenda.ts";
+export { telegramAuthor } from "./telegram-links.ts";
 export {
   dedupeKeyOf,
   disableImmediateTelegramDelivery,

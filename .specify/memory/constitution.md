@@ -416,6 +416,11 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   recordatorio 1 hora antes de cada cita, en el celular del usuario de su agenda o, si no tiene, en el
   teléfono del negocio. El paciente va a medias, como en Telegram. «BAJA» los corta y «ALTA» los vuelve a
   activar. Es la segunda excepción a no enviar WhatsApp automáticos, y sólo al equipo, nunca a pacientes.
+- El cierre del día por WhatsApp (spec 077, pedido del dueño del 2026-12-23): en esos mismos negocios, al
+  terminar la jornada de cada profesional le llegan sus citas de hoy sin marcar, con botones dentro del chat
+  («Asistió», «Asistió, no pagó», «No asistió»); nunca una página ni una encuesta. «Asistió» completa la cita y la
+  da por pagada; «Asistió, no pagó» la completa con el pago pendiente. También vale responder «sí», «no pagó» o
+  «no». Sólo cuenta lo que llega del número de esa agenda, y al paciente no se le escribe.
 
 ### IV. Se comprueba en local, nunca en producción
 
@@ -454,7 +459,8 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   GitHub Actions, espaciados y con un tope diario. Son los únicos servicios aprobados para WhatsApp: ni la
   API oficial de Meta ni otro proveedor de pago.
 - Los avisos por WhatsApp al equipo (spec 071) usan Baileys (versión fija) desde el cron de GitHub Actions,
-  sin servidor encendido: cada pasada se conecta, envía y se desconecta. La sesión va cifrada en la base
+  sin servidor encendido: cada pasada se conecta, envía y se desconecta; sólo se queda conectado, dentro del mismo
+  trabajo, mientras espera las respuestas del cierre del día (spec 077). La sesión va cifrada en la base
   con `WHATSAPP_SESSION_KEY`, que sólo tiene el cron. El dueño acepta que el chip se pueda bloquear: por eso
   es un número aparte (2026-12-22).
 - Se prefiere lo que ya existe en el proyecto antes que una dependencia nueva.
@@ -581,4 +587,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.74.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23
+**Versión**: 1.75.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-23

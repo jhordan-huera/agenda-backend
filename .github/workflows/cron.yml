@@ -32,6 +32,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # La hora de inicio: la espera de las respuestas del cierre del día (al final) termina antes del tope del job.
+      - name: Anotar la hora de inicio
+        run: echo "ESCUCHAR_HASTA=$(( $(date +%s) + 510 ))" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -105,3 +109,16 @@ jobs:
         run: |
           if [ -z "$HEALTHCHECK_URL" ]; then exit 0; fi
           curl -fsS -m 10 --retry 3 -o /dev/null "$HEALTHCHECK_URL$SUFIJO"
+
+      # Cierre del día por WhatsApp (spec 077): si a alguien le llegó y no ha contestado, el chip se queda conectado hasta
+      # 8,5 minutos después del inicio, para que al tocar un botón la cita cambie en segundos. Si no, termina enseguida.
+      - name: Esperar las respuestas del cierre del día
+        if: success()
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_SSL: "true"
+          DATABASE_POOL_MAX: "3"
+          FRONTEND_URL: ${{ vars.APP_URL }}
+          WHATSAPP_SESSION_KEY: ${{ secrets.WHATSAPP_SESSION_KEY }}
+        run: node scripts/whatsapp-cierre.ts

@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Publicada (2026-12-23, PR backend #111 y front #105). Los colores de WhatsApp, en dev, sin publicar · **Fecha**: 2026-12-23
+**Estado**: Publicada (2026-12-23, PR backend #111 y front #105). Los colores de WhatsApp, también (front #106); a los desconocidos ya no se les contesta (backend #116) · **Fecha**: 2026-12-23
 
 **Repos**: los dos · **Migración**: 069
 

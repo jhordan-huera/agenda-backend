@@ -2982,14 +2982,19 @@ export interface WhatsAppTeamMessage {
   id: string;
   /** Lo que envió el chip («out») o lo que respondió el profesional («in»). */
   direction: "out" | "in";
-  kind: "notice" | "agenda" | "reminder" | "reply" | "received";
-  /** El tipo de aviso («new_booking»…) o de respuesta («baja»…); «media» si llegó un archivo, que no se guarda. */
+  kind: "notice" | "agenda" | "reminder" | "reply" | "received" | "closing";
+  /**
+   * El tipo de aviso («new_booking»…) o de respuesta («baja»…); «media» si llegó un archivo, que no se guarda. Del cierre
+   * del día (spec 077), «header» (el de entrada) o «appointment» (el de cada cita, con botones).
+   */
   notice: string | null;
   /** El texto con el formato de WhatsApp (*negrita*). null: uno de antes de la spec 074, o que ya no va a salir. */
   text: string | null;
   status: "pending" | "sent" | "failed" | "skipped" | "received";
   /** Por qué no salió: «sin_whatsapp», «baja», «viejo»… */
   reason: string | null;
+  /** Los botones que lleva, en su orden (sólo el cierre del día). */
+  buttons: string[] | null;
   /** Cuándo salió o se escribió; en cola, cuándo se puso. */
   at: ISODateTime;
 }
