@@ -1,0 +1,105 @@
+import { authorizeSuperAdmin, type RequestContext } from "../../core/context.ts";
+import { isUuid, many, pool } from "../../core/db/pool.ts";
+import { AppError } from "../../core/http/errors.ts";
+import type { WhatsAppTeamChat, WhatsAppTeamConversation, WhatsAppTeamMessage } from "../../shared/types/index.ts";
+import { prepare, type QueuedMessage } from "./team-pass.ts";
+import { maskPhone, normalizePhone } from "./team-phone.ts";
+
+/**
+ * Los mensajes del WhatsApp del equipo como un chat (spec 074), en /admin → WhatsApp: cada agenda con lo que se le envió
+ * y lo que respondió en los últimos 30 días (la limpieza de la pasada). Sólo lectura y sólo el super admin; el número,
+ * tapado. Los pacientes van a medias, como en el mensaje.
+ */
+
+/** Los mensajes más nuevos que trae una conversación. */
+const CONVERSATION_LIMIT = 300;
+/** De los que están en cola se arma el texto que saldría; con más, los demás van sin texto. */
+const PREVIEW_LIMIT = 30;
+/** Lo que se muestra del último mensaje en la lista. */
+const LAST_TEXT_LENGTH = 200;
+
+/** La respuesta automática a quien pidió BAJA no sale: en el chat no dice nada. */
+const VISIBLE_SQL = `not (m.kind = 'reply' and m.status = 'skipped')`;
+const MESSAGE_SQL = `m.id, case when m.kind = 'received' then 'in' else 'out' end as direction, m.kind, m.notice,
+                     m.body as text, m.status, m.reason, coalesce(m.sent_at, m.created_at) as at`;
+
+interface ChatRow {
+  professionalId: string;
+  professionalName: string;
+  avatarUrl: string | null;
+  businessId: string;
+  businessName: string;
+  enabled: boolean;
+  userPhone: string | null;
+  businessPhone: string | null;
+  last: WhatsAppTeamMessage | null;
+}
+
+/** Las agendas de los negocios habilitados y las que tienen mensajes; con `professionalId`, sólo esa. */
+async function loadChats(professionalId: string | null): Promise<WhatsAppTeamChat[]> {
+  const [rows, optOuts] = await Promise.all([
+    many<ChatRow>(
+      pool,
+      `select p.id as "professionalId", p.display_name as "professionalName", p.avatar_url as "avatarUrl",
+              b.id as "businessId", b.name as "businessName", b.whatsapp_team and b.status = 'active' and p.is_active as enabled,
+              u.phone as "userPhone", b.phone as "businessPhone", to_jsonb(last) as last
+         from professionals p
+         join businesses b on b.id = p.business_id
+         left join users u on u.id = p.user_id
+         left join lateral (select ${MESSAGE_SQL} from whatsapp_team_messages m
+                             where m.professional_id = p.id and ${VISIBLE_SQL}
+                             order by coalesce(m.sent_at, m.created_at) desc, m.id desc limit 1) last on true
+        where ($1::uuid is null or p.id = $1::uuid)
+          and (last.id is not null or (b.whatsapp_team and b.status = 'active' and p.is_active))
+        order by last.at desc nulls last, b.name, p.display_name`,
+      [professionalId],
+    ),
+    many<{ phone: string }>(pool, "select phone from whatsapp_team_opt_outs"),
+  ]);
+  const optedOut = new Set(optOuts.map((row) => row.phone));
+  return rows.map(({ userPhone, businessPhone, last, ...chat }) => {
+    const own = normalizePhone(userPhone);
+    const phone = own ?? normalizePhone(businessPhone);
+    return {
+      ...chat,
+      phone: phone ? maskPhone(phone) : null,
+      toBusinessPhone: !own && phone !== null,
+      optedOut: phone !== null && optedOut.has(phone),
+      last: last && { ...last, text: last.text?.slice(0, LAST_TEXT_LENGTH) ?? null, at: new Date(last.at).toISOString() },
+    };
+  });
+}
+
+/** Los chats, el del último mensaje primero; los que todavía no tienen, al final. */
+export async function teamChats(ctx: RequestContext): Promise<WhatsAppTeamChat[]> {
+  authorizeSuperAdmin(ctx);
+  return loadChats(null);
+}
+
+/** Una conversación, del más viejo al más nuevo y lo que está en cola al final, con el texto que saldría ahora. */
+export async function teamConversation(ctx: RequestContext, professionalId: string): Promise<WhatsAppTeamConversation> {
+  authorizeSuperAdmin(ctx);
+  const [chat] = isUuid(professionalId) ? await loadChats(professionalId) : [];
+  if (!chat) throw new AppError("not_found", "No se encontró ese chat.");
+  const rows = await many<WhatsAppTeamMessage & Omit<QueuedMessage, "kind" | "notice">>(
+    pool,
+    `select ${MESSAGE_SQL}, m.professional_id as "professionalId", m.appointment_id as "appointmentId", m.data, m.phone,
+            false as old
+       from whatsapp_team_messages m
+      where m.professional_id = $1 and ${VISIBLE_SQL}
+      order by m.status = 'pending' desc, coalesce(m.sent_at, m.created_at) desc, m.id desc
+      limit ${CONVERSATION_LIMIT + 1}`,
+    [professionalId],
+  );
+  const shown = rows.slice(0, CONVERSATION_LIMIT).reverse();
+  let previews = 0;
+  const messages: WhatsAppTeamMessage[] = [];
+  for (const { professionalId: owner, appointmentId, data, phone, old, ...message } of shown) {
+    if (message.status === "pending" && message.kind !== "received" && previews++ < PREVIEW_LIMIT) {
+      const prepared = await prepare({ id: message.id, professionalId: owner, appointmentId, kind: message.kind, notice: message.notice, data, phone, old });
+      message.text = typeof prepared === "string" ? null : prepared.text;
+    }
+    messages.push(message);
+  }
+  return { chat, messages, truncated: rows.length > CONVERSATION_LIMIT };
+}
