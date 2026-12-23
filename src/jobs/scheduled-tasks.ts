@@ -53,6 +53,7 @@ import { runPushJobs, type PushReport } from "../services/push-notices.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import type { EmailType } from "../shared/types/index.ts";
 import { purgeOldMessages, queueWhatsAppReminders, runWhatsAppPass, type WhatsAppPassReport } from "../modules/whatsapp/index.ts";
+import { changeAppointmentStatus } from "../modules/appointments/index.ts";
 import { runTelegramJobs, type TelegramCronReport } from "../modules/telegram/index.ts";
 import { runWhatsAppTeamPass, type WhatsAppTeamReport } from "../modules/whatsapp-team/index.ts";
 
@@ -570,6 +571,7 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
   // El WhatsApp del equipo (spec 071), después de Telegram: si falla, el cron sigue.
   const whatsappTeam = await runWhatsAppTeamPass({
     deadline: Math.min(Date.now() + WHATSAPP_TEAM_BUDGET_MS, started + WHATSAPP_TEAM_DEADLINE_MS),
+    changeAppointmentStatus,
   }).catch((error: unknown) => {
     console.error(`[whatsapp-equipo] Falló la pasada (${(error as { code?: string })?.code ?? "error"}).`);
     return null;

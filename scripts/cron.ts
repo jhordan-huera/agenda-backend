@@ -553,7 +553,8 @@ export function describeWhatsAppTeamLine(report: ScheduledTasksReport): string {
           : "";
   return (
     ` · WhatsApp del equipo: ${state}${team.link ? ` (vincular: ${team.link})` : ""}${problem} · ` +
-    `agendas ${team.agendas} · recordatorios ${team.reminders} · recibidos ${team.received} · enviados ${team.sent} · ` +
+    `agendas ${team.agendas} · recordatorios ${team.reminders} · cierres ${team.closings} (citas marcadas ${team.answered}) · ` +
+    `recibidos ${team.received} · enviados ${team.sent} · ` +
     `descartados ${team.skipped} · fallidos ${team.failed} · borrados ${team.purged}`
   );
 }

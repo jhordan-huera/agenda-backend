@@ -21,7 +21,7 @@ const LAST_TEXT_LENGTH = 200;
 /** La respuesta automática a quien pidió BAJA no sale: en el chat no dice nada. */
 const VISIBLE_SQL = `not (m.kind = 'reply' and m.status = 'skipped')`;
 const MESSAGE_SQL = `m.id, case when m.kind = 'received' then 'in' else 'out' end as direction, m.kind, m.notice,
-                     m.body as text, m.status, m.reason, coalesce(m.sent_at, m.created_at) as at`;
+                     m.body as text, m.status, m.reason, m.data -> 'buttons' as buttons, coalesce(m.sent_at, m.created_at) as at`;
 
 interface ChatRow {
   professionalId: string;
@@ -98,6 +98,7 @@ export async function teamConversation(ctx: RequestContext, professionalId: stri
     if (message.status === "pending" && message.kind !== "received" && previews++ < PREVIEW_LIMIT) {
       const prepared = await prepare({ id: message.id, professionalId: owner, appointmentId, kind: message.kind, notice: message.notice, data, phone, old });
       message.text = typeof prepared === "string" ? null : prepared.text;
+      if (typeof prepared !== "string" && prepared.buttons) message.buttons = prepared.buttons.map((button) => button.text);
     }
     messages.push(message);
   }
