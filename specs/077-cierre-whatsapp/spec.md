@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/077-cierre-whatsapp` (rama de trabajo: `dev`) · **Creada**: 2026-12-23
 
-**Estado**: Aprobada por el dueño del producto (2026-12-23); publicación autorizada el 2026-12-23
+**Estado**: Publicada (2026-12-23, PR backend #117 y front #113)
 
 **Repos**:
 - **agenda-backend:** el envío, las respuestas y el cambio en la agenda. Migración 071.

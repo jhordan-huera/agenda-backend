@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Hecha; publicación autorizada por el dueño el 2026-12-23 · **Fecha**: 2026-12-23 · **Repos**: los dos · **Migración**: 071
+**Estado**: Publicada (2026-12-23, PR backend #117 y front #113) · **Fecha**: 2026-12-23 · **Repos**: los dos · **Migración**: 071
 
 ## Resumen
 
