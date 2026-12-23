@@ -48,8 +48,9 @@ tocarlo, los mensajes con el mismo texto que le llegó.
 
 1. **Dado** un profesional de un negocio encendido, **cuando** escribe al chip, **entonces** su mensaje sale a la
    izquierda, con la hora en que lo escribió, y la respuesta automática a la derecha.
-2. **Dado** alguien que no es un profesional de un negocio encendido, **entonces** su mensaje no se guarda. Sigue
-   recibiendo la respuesta automática, como hoy.
+2. **Dado** alguien que no es un profesional de un negocio encendido, **entonces** su mensaje no se guarda ni
+   se le contesta, salvo la confirmación de BAJA o ALTA (cambio del 2026-12-23: el dueño del producto escribía a posibles
+   clientes desde ese número y, al contestar, les llegaba «Este número sólo envía los avisos…»).
 3. **Dada** una foto, un audio u otro archivo, **entonces** sólo se anota que llegó: el archivo no se guarda.
 4. **Dado** un profesional que pidió BAJA, **entonces** su chat lo dice.
 

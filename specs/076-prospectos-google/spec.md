@@ -69,6 +69,24 @@ Se le explicó cómo sería y qué tendría que hacer él. Respondió:
 - **RF-007** (ampliación del 2026-12-23): En /admin → Actividad, lo de los prospectos sale sólo en su pestaña «Prospectos». No
   sale en «Super admin», en «Todo» ni en la ficha de la cuenta. El dueño vio la lista llena de «Actualizó los prospectos» y pidió
   «que salgan en otro lado y no en todo».
+- **RF-008** (ampliación del 2026-12-23): El próximo paso y su fecha («Cuándo») salen solos y se pueden cambiar: al escribirle,
+  llamarle o hacerle una demostración, «Volver a escribirle» en 3 días; si respondió, «Contestarle» hoy; interesado,
+  «Mostrarle la agenda» mañana; cliente o no le interesa, nada. Si cae domingo, el lunes. No pisa lo que escribió alguien. A
+  los ya contactados sin fecha les sale desde su última anotación. El dueño: «quiero que me salga automáticamente».
+- **RF-009** (ampliación del 2026-12-23): La lista muestra el celular, que se copia al tocarlo como sale en WhatsApp, y el
+  buscador lo encuentra escrito de cualquier forma, entero o una parte. El dueño: en WhatsApp salen con otro nombre.
+- **RF-010** (ampliación del 2026-12-23): Cada negocio puede tener prioridad (alta, media o baja): quién es más probable que
+  compre. Se guarda al inicio de «Notas» («Prioridad alta: motivo.»), sin columna nueva, para no volver a pegar el código de la
+  hoja. Se ve, se filtra y se cambia desde el panel. Al subir un Excel, a los que ya están sin prioridad se les pone la suya y
+  se conserva su nota.
+- **RF-011** (ampliación del 2026-12-23): La lista va por partes: para hoy, más adelante, sin próximo paso (la prioridad alta
+  primero) y cerrados. Una fecha sin próximo paso que no pasa de la última anotación es el día en que se le escribió: se sugiere
+  lo que sigue.
+- **RF-012** (ampliación del 2026-12-23): El primer mensaje explica qué es Agenda360, tres formas en que ayuda según la
+  especialidad y propone mostrarlo en 10 minutos. Sólo dice lo que el sistema hace. Saluda por el nombre, sin la especialidad.
+- **RF-013** (ampliación del 2026-12-23): Con la hoja de Google, lo que se guarda se ve al momento y se escribe detrás; un aviso dice
+  si sigue guardando, si ya está o si falló, con «Reintentar». Si falla, la lista vuelve a lo último que confirmó la hoja. El
+  dueño: «por qué se demora tanto en guardar». Google tarda unos segundos en contestar.
 
 ## Criterios de éxito *(obligatorio)*
 

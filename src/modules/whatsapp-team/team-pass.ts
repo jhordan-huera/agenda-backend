@@ -220,8 +220,9 @@ async function saveReceived(message: IncomingMessage, phone: string, agenda: Age
 }
 
 /**
- * BAJA y ALTA cambian la preferencia del número y se confirman; lo demás, la respuesta automática una vez al día. Lo que
- * escribe un profesional de un negocio habilitado queda en su chat (spec 074); lo de un desconocido no se guarda.
+ * BAJA y ALTA cambian la preferencia del número y se confirman. Lo demás que escribe un profesional de un negocio
+ * habilitado queda en su chat (spec 074) y recibe la respuesta automática, una vez al día. Lo de un desconocido no se
+ * guarda ni se contesta: el dueño puede estar hablando con esa persona desde el mismo número.
  */
 async function handleReceived(messages: IncomingMessage[]): Promise<number> {
   const today = getZonedNow(DEFAULT_TIMEZONE).date;
@@ -241,7 +242,7 @@ async function handleReceived(messages: IncomingMessage[]): Promise<number> {
       const removed = await pool.query("delete from whatsapp_team_opt_outs where phone = $1", [phone]);
       if (removed.rowCount) await auditPreference(phone, true);
       await queueReply(phone, "alta", today, agenda);
-    } else {
+    } else if (agenda) {
       await queueReply(phone, "auto", today, agenda);
     }
   }

@@ -27,6 +27,19 @@ el Excel del sistema, ahora con filtro por especialidad y con «agregar sólo lo
 **Ampliación del 2026-12-23** (sin migración, con su propia publicación): la pestaña «Prospectos» en /admin → Actividad
 (`?ver=prospectos`, alcance `prospects` de `GET /admin/audit-logs`), también para lo que ya estaba guardado. Constitución 1.71.0.
 
+**Segunda ampliación del 2026-12-23** (sólo el front, sin migración): el próximo paso y su fecha salen solos (RF-008).
+Comprobado con `check:prospects` y un recorrido local. Quien cambia el estado en la hoja de Google ve la fecha en el panel; en la
+hoja se escribe con el siguiente cambio desde el panel. Constitución 1.72.0.
+
+**Tercera ampliación del 2026-12-23** (sólo el front, sin migración ni cambios en el código de la hoja): el celular en la lista y
+en el buscador, la prioridad en las notas, los filtros en dos líneas y la lista por partes (RF-009 a RF-011). Comprobado con
+`check:prospects` y dos recorridos locales, con el Excel y con la hoja falsa de Google: escritorio, 820, 390 y 360 px, claro y
+oscuro. Constitución 1.73.0.
+
+**Cuarta ampliación del 2026-12-23** (sólo el front, sin migración): el primer mensaje explica más (RF-012) y guardar se ve al
+momento (RF-013). `check:prospects` compara cada cambio adelantado con lo que devolvería la hoja; en un recorrido local con una hoja
+simulada que tarda 3 segundos, el cambio se ve en unos 50 ms, tres seguidos llegan en orden y un fallo se deshace y se reintenta.
+
 ## Comprobación
 
 | Requisito o criterio | Resultado | Cómo se comprobó |
