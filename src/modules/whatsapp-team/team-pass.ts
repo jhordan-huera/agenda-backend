@@ -142,7 +142,55 @@ export async function runWhatsAppTeamPass({ deadline }: { deadline: number }): P
 
 /* ---------------------------------------------------------------------- Lo recibido (historia 3) -- */
 
-/** BAJA y ALTA cambian la preferencia del número y se confirman; lo demás, la respuesta automática una vez al día. */
+/** Lo más largo que se guarda de una respuesta. */
+const RECEIVED_MAX_LENGTH = 2_000;
+
+/** De quién es un número: la agenda y su negocio. */
+interface AgendaRef {
+  professionalId: string;
+  businessId: string;
+}
+
+/**
+ * La agenda activa de un negocio habilitado que recibe en ese número (spec 074); null si es un desconocido. Si varias
+ * reciben en el mismo (el teléfono del negocio), la del último mensaje que se le envió.
+ */
+async function agendaOfPhone(phone: string): Promise<AgendaRef | null> {
+  const agendas = await many<AgendaRef & { userPhone: string | null; businessPhone: string | null }>(
+    pool,
+    `select p.id as "professionalId", p.business_id as "businessId", u.phone as "userPhone", b.phone as "businessPhone"
+       from professionals p
+       join businesses b on b.id = p.business_id and b.status = 'active' and b.whatsapp_team
+       left join users u on u.id = p.user_id
+      where p.is_active
+      order by p.created_at`,
+  );
+  const own = agendas.filter((agenda) => (normalizePhone(agenda.userPhone) ?? normalizePhone(agenda.businessPhone)) === phone);
+  if (own.length <= 1) return own[0] ?? null;
+  const latest = await one<{ professionalId: string }>(
+    pool,
+    `select professional_id as "professionalId" from whatsapp_team_messages
+      where professional_id = any($1::uuid[]) and status = 'sent' order by sent_at desc limit 1`,
+    [own.map((agenda) => agenda.professionalId)],
+  );
+  return own.find((agenda) => agenda.professionalId === latest?.professionalId) ?? own[0];
+}
+
+/** Guarda lo que respondió un profesional, una sola vez; de un archivo sólo que llegó (spec 074). */
+async function saveReceived(message: IncomingMessage, phone: string, agenda: AgendaRef): Promise<void> {
+  const text = message.text.trim().slice(0, RECEIVED_MAX_LENGTH);
+  await pool.query(
+    `insert into whatsapp_team_messages (business_id, professional_id, kind, notice, phone, dedupe_key, status, body, created_at)
+     values ($1, $2, 'received', $3, $4, $5, 'received', $6, least(now(), to_timestamp($7)))
+     on conflict (dedupe_key) do nothing`,
+    [agenda.businessId, agenda.professionalId, text ? null : "media", phone, `equipo-recibido:${phone}:${message.id || message.at}`, text || null, message.at],
+  );
+}
+
+/**
+ * BAJA y ALTA cambian la preferencia del número y se confirman; lo demás, la respuesta automática una vez al día. Lo que
+ * escribe un profesional de un negocio habilitado queda en su chat (spec 074); lo de un desconocido no se guarda.
+ */
 async function handleReceived(messages: IncomingMessage[]): Promise<number> {
   const today = getZonedNow(DEFAULT_TIMEZONE).date;
   let handled = 0;
@@ -150,28 +198,31 @@ async function handleReceived(messages: IncomingMessage[]): Promise<number> {
     const phone = normalizePhone(message.phone ? `+${message.phone}` : null);
     if (!phone) continue;
     handled++;
+    const agenda = await agendaOfPhone(phone);
+    if (agenda) await saveReceived(message, phone, agenda);
     const kind = replyKindOf(message.text);
     if (kind === "baja") {
       const added = await pool.query("insert into whatsapp_team_opt_outs (phone) values ($1) on conflict do nothing", [phone]);
       if (added.rowCount) await auditPreference(phone, false);
-      await queueReply(phone, "baja", today);
+      await queueReply(phone, "baja", today, agenda);
     } else if (kind === "alta") {
       const removed = await pool.query("delete from whatsapp_team_opt_outs where phone = $1", [phone]);
       if (removed.rowCount) await auditPreference(phone, true);
-      await queueReply(phone, "alta", today);
+      await queueReply(phone, "alta", today, agenda);
     } else {
-      await queueReply(phone, "auto", today);
+      await queueReply(phone, "auto", today, agenda);
     }
   }
   return handled;
 }
 
-/** Una respuesta por número, tipo y día. */
-async function queueReply(phone: string, kind: ReplyKind, day: string): Promise<void> {
+/** Una respuesta por número, tipo y día; en el chat de la agenda, si es de un profesional. */
+async function queueReply(phone: string, kind: ReplyKind, day: string, agenda: AgendaRef | null): Promise<void> {
   await pool.query(
-    `insert into whatsapp_team_messages (kind, notice, phone, dedupe_key) values ('reply', $1, $2, $3)
+    `insert into whatsapp_team_messages (kind, notice, phone, dedupe_key, business_id, professional_id)
+     values ('reply', $1, $2, $3, $4, $5)
      on conflict (dedupe_key) do nothing`,
-    [kind, phone, `equipo-respuesta:${kind}:${phone}:${day}`],
+    [kind, phone, `equipo-respuesta:${kind}:${phone}:${day}`, agenda?.businessId ?? null, agenda?.professionalId ?? null],
   );
 }
 
@@ -192,7 +243,7 @@ async function auditPreference(phone: string, receives: boolean): Promise<void> 
 
 /* ------------------------------------------------------------------------------------- El envío -- */
 
-interface QueuedMessage {
+export interface QueuedMessage {
   id: string;
   professionalId: string | null;
   appointmentId: string | null;
@@ -226,8 +277,8 @@ async function destinationOf(professionalId: string): Promise<Destination> {
   return { phone: normalizePhone(row.businessPhone), enabled: row.enabled, agendaOf: row.name || null };
 }
 
-/** El texto y el número de un mensaje, o por qué ya no sale. */
-async function prepare(message: QueuedMessage): Promise<{ phone: string; text: string } | string> {
+/** El texto y el número de un mensaje, o por qué ya no sale. También lo usa el chat del panel con lo que está en cola. */
+export async function prepare(message: QueuedMessage): Promise<{ phone: string; text: string } | string> {
   if (message.kind === "reply") {
     return message.phone ? { phone: message.phone, text: REPLY_TEXTS[(message.notice ?? "auto") as ReplyKind] ?? REPLY_TEXTS.auto } : "sin_numero";
   }
@@ -265,12 +316,19 @@ async function prepare(message: QueuedMessage): Promise<{ phone: string; text: s
   return { phone, text: teamNoticeText(kind, state, message.data, destination.agendaOf) };
 }
 
-async function finish(message: QueuedMessage, status: "sent" | "skipped" | "failed", reason: string | null, report: WhatsAppTeamReport) {
+/** Cierra un mensaje. `text`: lo que salió (o lo que no pudo salir), para el chat del panel (spec 074). */
+async function finish(
+  message: QueuedMessage,
+  status: "sent" | "skipped" | "failed",
+  reason: string | null,
+  report: WhatsAppTeamReport,
+  text: string | null = null,
+) {
   await pool.query(
     `update whatsapp_team_messages
-        set status = $2, reason = $3, attempts = attempts + 1, sent_at = case when $2 = 'sent' then now() else sent_at end
+        set status = $2, reason = $3, attempts = attempts + 1, sent_at = case when $2 = 'sent' then now() else sent_at end, body = $4
       where id = $1`,
-    [message.id, status, reason],
+    [message.id, status, reason, text],
   );
   report[status]++;
 }
@@ -313,12 +371,14 @@ async function sendPending(
   let sentThisPass = 0;
   for (const message of queued) {
     if (Date.now() > deadline - CLOSE_MARGIN_MS) return;
+    let text: string | null = null;
     try {
       const prepared = await prepare(message);
       if (typeof prepared === "string") {
         await finish(message, "skipped", prepared, report);
         continue;
       }
+      text = prepared.text;
       // BAJA: a ese número sólo le llega la confirmación de la baja (y la de ALTA).
       if (optedOut.has(prepared.phone) && !(message.kind === "reply" && message.notice === "baja")) {
         await finish(message, "skipped", "baja", report);
@@ -329,20 +389,20 @@ async function sendPending(
       if (!addresses.has(phone)) addresses.set(phone, await connection.addressOf(phone));
       const address = addresses.get(phone);
       if (!address) {
-        await finish(message, "failed", "sin_whatsapp", report);
+        await finish(message, "failed", "sin_whatsapp", report, text);
         continue;
       }
       if (sentThisPass > 0) await sleep(gapMs());
       await connection.send(address, prepared.text);
       sentThisPass++;
-      await finish(message, "sent", null, report);
+      await finish(message, "sent", null, report, text);
     } catch (error) {
       if (error instanceof ConnectionClosed) {
         console.error("[whatsapp-equipo] Se cerró la conexión: lo que queda sale en la próxima pasada.");
         return;
       }
       console.error(`[whatsapp-equipo] No salió el mensaje ${message.kind} ${message.id} (${(error as Error)?.name ?? "error"}).`);
-      if (message.attempts + 1 >= MAX_ATTEMPTS) await finish(message, "failed", "error", report);
+      if (message.attempts + 1 >= MAX_ATTEMPTS) await finish(message, "failed", "error", report, text);
       else await pool.query("update whatsapp_team_messages set attempts = attempts + 1, reason = 'error' where id = $1", [message.id]);
     }
   }

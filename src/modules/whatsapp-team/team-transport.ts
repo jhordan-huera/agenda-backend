@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { WhatsAppTeamTarget } from "../../core/config.ts";
@@ -14,8 +15,12 @@ import type { WhatsAppTeamTarget } from "../../core/config.ts";
 
 /** Un mensaje que llegó al chip: el número que lo mandó (null si no se pudo saber) y su texto ("" si no es texto). */
 export interface IncomingMessage {
+  /** El de WhatsApp: si lo reenvía, llega con el mismo. */
+  id: string;
   phone: string | null;
   text: string;
+  /** Cuándo se escribió (epoch en segundos). */
+  at: number;
 }
 
 export interface TeamConnection {
@@ -90,7 +95,10 @@ function fakeTransport(dir: string): TeamTransport {
       if (current === "caido") return { ok: false, reason: "unreachable" };
       const state = JSON.parse(session) as { passes: number };
       state.passes++;
-      let incoming = JSON.parse((await read("entrantes.json")) || "[]") as IncomingMessage[];
+      const written = JSON.parse((await read("entrantes.json")) || "[]") as (Partial<IncomingMessage> & { text: string })[];
+      let incoming = written.map(
+        (message): IncomingMessage => ({ id: randomUUID(), phone: null, at: Math.floor(Date.now() / 1000), ...message }),
+      );
       await rm(file("entrantes.json"), { force: true });
       const without = (await read("sin-whatsapp")).split(/\s+/).filter(Boolean);
       return {
@@ -209,7 +217,7 @@ async function incomingOf(baileys: Baileys, sock: WASocket, message: WAMessage):
   if (jid.endsWith("@s.whatsapp.net")) phone = userOf(jid);
   else if (message.key.remoteJidAlt?.endsWith("@s.whatsapp.net")) phone = userOf(message.key.remoteJidAlt);
   else phone = userOf(await sock.signalRepository.lidMapping.getPNForLID(jid).catch(() => null)) || null;
-  return { phone, text };
+  return { id: message.key.id ?? "", phone, text, at: Number(message.messageTimestamp ?? 0) };
 }
 
 /** Abre el socket y espera «open» (o el cierre, o `deadline`). */

@@ -36,6 +36,8 @@ GET /api/admin/users
 GET /api/admin/users/:userId
 GET /api/admin/whatsapp
 GET /api/admin/whatsapp-team
+GET /api/admin/whatsapp-team/chats
+GET /api/admin/whatsapp-team/chats/:professionalId
 GET /api/auth/session
 GET /api/auth/two-factor
 GET /api/businesses/:businessId

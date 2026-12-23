@@ -2977,6 +2977,48 @@ export interface WhatsAppTeamStatus {
   optedOut: number;
 }
 
+/** Un mensaje del chat con un profesional en /admin → WhatsApp (spec 074). */
+export interface WhatsAppTeamMessage {
+  id: string;
+  /** Lo que envió el chip («out») o lo que respondió el profesional («in»). */
+  direction: "out" | "in";
+  kind: "notice" | "agenda" | "reminder" | "reply" | "received";
+  /** El tipo de aviso («new_booking»…) o de respuesta («baja»…); «media» si llegó un archivo, que no se guarda. */
+  notice: string | null;
+  /** El texto con el formato de WhatsApp (*negrita*). null: uno de antes de la spec 074, o que ya no va a salir. */
+  text: string | null;
+  status: "pending" | "sent" | "failed" | "skipped" | "received";
+  /** Por qué no salió: «sin_whatsapp», «baja», «viejo»… */
+  reason: string | null;
+  /** Cuándo salió o se escribió; en cola, cuándo se puso. */
+  at: ISODateTime;
+}
+
+/** El chat con una agenda: el profesional, a dónde le llega y su último mensaje. */
+export interface WhatsAppTeamChat {
+  professionalId: string;
+  professionalName: string;
+  avatarUrl: string | null;
+  businessId: string;
+  businessName: string;
+  /** Tapado («+593•••••••30»); null si no hay a dónde enviarle. */
+  phone: string | null;
+  /** Va al teléfono del negocio: la agenda no tiene cuenta o su cuenta no tiene celular. */
+  toBusinessPhone: boolean;
+  /** Su negocio tiene los avisos encendidos. */
+  enabled: boolean;
+  /** Ese número respondió BAJA. */
+  optedOut: boolean;
+  last: WhatsAppTeamMessage | null;
+}
+
+/** La conversación, del más viejo al más nuevo. `truncated`: hay más viejos que no se muestran. */
+export interface WhatsAppTeamConversation {
+  chat: WhatsAppTeamChat;
+  messages: WhatsAppTeamMessage[];
+  truncated: boolean;
+}
+
 /** Lo que ve el propietario en sus ajustes de avisos. */
 export interface WhatsAppSummary {
   /** El super admin habilitó el negocio. */
