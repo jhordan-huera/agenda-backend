@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/076-prospectos-google` (rama de trabajo: `dev`) · **Creada**: 2026-12-23
 
-**Estado**: Aprobada por el dueño del producto (2026-12-23); implementada en dev, sin publicar
+**Estado**: Aprobada por el dueño del producto (2026-12-23); publicada (2026-12-23, PR backend #114 y front #109)
 
 **Repos**: agenda-backend (la conexión con la hoja y el código que va en ella; migración 070) y agenda-front (conectar, y la
 misma página «Prospectos» sobre la hoja). La beta no lo lleva.
@@ -66,6 +66,9 @@ Se le explicó cómo sería y qué tendría que hacer él. Respondió:
 - **RF-004**: El sistema sólo llama a direcciones de Google Apps Script.
 - **RF-005**: Los cambios van de uno en uno (con el candado de Google) y se buscan por nombre.
 - **RF-006**: Conectar, desconectar y cada cambio van a la actividad, sin nombres de negocios.
+- **RF-007** (ampliación del 2026-12-23): En /admin → Actividad, lo de los prospectos sale sólo en su pestaña «Prospectos». No
+  sale en «Super admin», en «Todo» ni en la ficha de la cuenta. El dueño vio la lista llena de «Actualizó los prospectos» y pidió
+  «que salgan en otro lado y no en todo».
 
 ## Criterios de éxito *(obligatorio)*
 

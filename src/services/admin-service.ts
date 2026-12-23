@@ -68,7 +68,7 @@ import type {
 import { createUserAccount, hashPassword, isEmailRegistered } from "./accounts.ts";
 import { discardTemporaryPasswords } from "./password-recovery.ts";
 import { discardedEmailSql, emailQuotaStatus } from "./email-limits.ts";
-import { ADMIN_AUDIT_QUERY, parseAuditFilters, queryAuditLogs } from "./activity-service.ts";
+import { ADMIN_AUDIT_QUERY, parseAuditFilters, PROSPECTS_AUDIT_SQL, queryAuditLogs } from "./activity-service.ts";
 import { businessAnalytics } from "./analytics-service.ts";
 import { adminBusinessBilling, billingCounts, ensureBillingSchedule, voidSuspendedCharges } from "./billing-service.ts";
 import { findTeamMember, listTeamMembers } from "./account-service.ts";
@@ -1225,7 +1225,11 @@ export const adminService = {
       ),
       queryAuditLogs<AdminAuditLog>(
         pool,
-        { ...ADMIN_AUDIT_QUERY, where: ["l.actor_id = $1", "l.entity_type not in ('session', 'clinical_record')"], values: [userId] },
+        {
+          ...ADMIN_AUDIT_QUERY,
+          where: ["l.actor_id = $1", "l.entity_type not in ('session', 'clinical_record')", `not ${PROSPECTS_AUDIT_SQL}`],
+          values: [userId],
+        },
         parseAuditFilters({ limit: "5" }),
       ),
     ]);
@@ -1398,7 +1402,8 @@ export const adminService = {
 
   /**
    * Auditoría de toda la plataforma. `scope`: "admin" (acciones del super admin), "security"
-   * (inicios de sesión, intentos fallidos y cierres, con IP y navegador) o "all". Nunca los eventos
+   * (inicios de sesión, intentos fallidos y cierres, con IP y navegador), "prospects" (lo de /admin →
+   * Prospectos, que no sale en las demás) o "all" (el resto). Nunca los eventos
    * de la historia clínica (spec 025): sólo los ven el propietario y los miembros que él autoriza.
    */
   async listAuditLogs(ctx: RequestContext, query: Record<string, unknown>): Promise<AuditLogPage<AdminAuditLog>> {
@@ -1406,7 +1411,8 @@ export const adminService = {
     const { scope = "all", businessId, ...rest } = query;
     const where: string[] = ["l.entity_type <> 'clinical_record'"];
     const values: unknown[] = [];
-    const selected = parseInput(z.enum(["admin", "security", "all"]), scope);
+    const selected = parseInput(z.enum(["admin", "security", "prospects", "all"]), scope);
+    where.push(selected === "prospects" ? PROSPECTS_AUDIT_SQL : `not ${PROSPECTS_AUDIT_SQL}`);
     if (selected === "admin") where.push("l.action like 'platform.%'");
     // También las cuentas de pacientes (revisión de seguridad 2026-11-18): intentos fallidos, esperas, contraseñas.
     if (selected === "security") where.push("l.entity_type in ('session', 'patient_account')");

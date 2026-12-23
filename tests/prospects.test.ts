@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { agent, checks, count, login, sql } from "./helpers/harness.ts";
-import type { ProspectsFile } from "../src/shared/types/index.ts";
+import type { AdminAuditLog, ProspectsFile } from "../src/shared/types/index.ts";
 
 const { ok, done } = checks();
 let ipSeq = 0;
@@ -67,5 +67,19 @@ ok(
     "prospects_sheet.id prospects_sheet.pending_key prospects_sheet.key prospects_sheet.url prospects_sheet.connected_at prospects_sheet.updated_at",
   "y en la base sólo cabe la conexión con Google (spec 076), nada de los contactos",
 );
+
+console.log("En Actividad, sólo en su pestaña");
+const actionsOf = async (query: string) => ((await admin("GET", `/admin/audit-logs?limit=1000${query}`)).body.entries as AdminAuditLog[]).map((entry) => entry.action);
+const isProspects = (action: string) => action.startsWith("platform.prospects_");
+const own = await actionsOf("&scope=prospects");
+ok(own.length === audits() && own.every(isProspects), "«Prospectos» trae todos los suyos y nada más", own.length);
+for (const scope of ["&scope=admin", "&scope=all", "&scope=security", ""]) {
+  ok(!(await actionsOf(scope)).some(isProspects), `no salen con «${scope || "sin alcance"}»`);
+}
+ok((await admin("GET", "/admin/audit-logs?scope=otra")).status === 400, "un alcance que no existe: 400");
+ok((await ricardo("GET", "/admin/audit-logs?scope=prospects")).status === 403, "y el propietario no los ve (403)");
+const adminId = sql("select id from users where email = 'admin@demo.com'");
+r = await admin("GET", `/admin/users/${adminId}`);
+ok(r.status === 200 && !JSON.stringify(r.body).includes("platform.prospects_"), "ni llenan la ficha de la cuenta", r.status);
 
 done("del Excel de los prospectos");
