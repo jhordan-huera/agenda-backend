@@ -61,7 +61,8 @@ temporal; en el modo soporte no aparece.
   - `typecheck` y `check:modules`, sin nada nuevo;
   - `api-routes`, con la ruta nueva;
   - las 16 suites que creaban cuentas o negocios sin teléfono, ya ajustadas;
-  - la suite completa.
+  - la suite completa: 92 de 93. La que falló, `patient-accounts`, falla igual con el código ya publicado: inventaba un
+    teléfono con la hora y a ratos salía «00…», que no es válido. Se corrigió la prueba y pasa.
 - **Front:** `tsc -b`, oxlint, las 23 `check:*` y el build.
 
 ## Cambios respecto al plan

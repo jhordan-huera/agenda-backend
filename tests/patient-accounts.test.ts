@@ -215,10 +215,12 @@ ok(ghostLast === 429, "un teléfono sin cuenta se bloquea igual (el aviso no dic
 
 /* ======================================================================================== */
 console.log("\nCon el teléfono de otro no se ve nada");
-const realPhone = `0${String(Date.now() + 7).slice(-9)}`;
+// Siempre un celular válido (09…): con los 9 dígitos de la hora, a ratos salía «00…» y el registro no se creaba.
+const realPhone = `09${String(Date.now() + 7).slice(-8)}`;
 const realClient = patient("Paciente Real", realPhone);
 const impostor = browser();
-await impostor("POST", "/patient/signup", { name: "Impostor", phone: realPhone, password: newPassword() });
+r = await impostor("POST", "/patient/signup", { name: "Impostor", phone: realPhone, password: newPassword() });
+ok(r.status === 200, "se registra con el teléfono de un paciente", r.body);
 ok(((await impostor("GET", "/patient/cards")).body as PatientCard[]).length === 0, "una cuenta con el teléfono de un paciente no ve su ficha ni sus sellos");
 ok(count(`select count(*) from loyalty_cards where client_id = '${realClient}' and patient_account_id is not null`) === 0, "ni queda unida a ella");
 
