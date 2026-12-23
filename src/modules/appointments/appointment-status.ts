@@ -18,7 +18,7 @@ import { authorize, parseInput, type Actor, type RequestContext } from "../../co
 import { onAppointmentStatus } from "../../services/loyalty.ts";
 import { notifyAppointmentChange, notifyLoyaltyRewards } from "../../services/notifications.ts";
 import { notifyPatientCancel } from "../../services/push-notices.ts";
-import { queueTelegramNotice } from "../telegram/index.ts";
+import { queueTeamNotice } from "../whatsapp-team/index.ts";
 import {
   appointmentForAudit,
   assertLimitOnChange,
@@ -90,7 +90,7 @@ export async function saveStatusChange(
   await syncCalendarInvites(db, [appointment.id]);
   // Aviso por Telegram al profesional (spec 062), salvo si la canceló él.
   if (nextStatus === "cancelled" && before.status !== "cancelled") {
-    await queueTelegramNotice(db, { kind: "cancelled", appointmentId: appointment.id, actorUserId: actor?.userId ?? null, data: { actorName: actor?.name } });
+    await queueTeamNotice(db, { kind: "cancelled", appointmentId: appointment.id, actorUserId: actor?.userId ?? null, data: { actorName: actor?.name } });
   }
   await logAudit(db, {
     businessId: before.businessId,
@@ -182,7 +182,7 @@ export async function cancelFromPatientLink(db: Db, before: Appointment, cancel:
   // Aviso en el celular del propietario (spec 013).
   await notifyPatientCancel(db, appointment);
   // Y por Telegram al profesional (spec 062).
-  await queueTelegramNotice(db, { kind: "cancelled", appointmentId: appointment.id, actorUserId: null, data: { byPatient: true } });
+  await queueTeamNotice(db, { kind: "cancelled", appointmentId: appointment.id, actorUserId: null, data: { byPatient: true } });
   return appointment;
 }
 

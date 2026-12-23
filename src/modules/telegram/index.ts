@@ -11,7 +11,9 @@
  * - a app.ts: `flushTelegramDelivery` (en Lambda, el envío antes de responder);
  * - al cron: `runTelegramJobs` y `disableImmediateTelegramDelivery`;
  * - a src/routes.ts: `telegramRoutes`, `telegramWebhookRoutes`, `calendarFeedRoutes` y `publicCalendarRoutes`;
- * - a `npm run telegram:poll`: `handleTelegramUpdate`, y `callTelegram` para leer los mensajes.
+ * - a `npm run telegram:poll`: `handleTelegramUpdate`, y `callTelegram` para leer los mensajes;
+ * - al WhatsApp del equipo (spec 071), que manda los mismos avisos: `noticeStateFor`, `noticeText`, `agendaUrl`,
+ *   `dedupeKeyOf`, `agendaMessage` y `outsideAgendaWindow`.
  *
  * Depende de: la base común y, por ahora sin módulo, la ventana de la agenda del día (`notifications`) y el `.ics`
  * (`calendar-invites`). No usa el módulo de citas: confirmar recibe `changeAppointmentStatus` como parámetro
@@ -26,5 +28,14 @@ export {
   type TelegramInboxDeps,
   type TelegramUpdate,
 } from "./telegram-inbox.ts";
-export { disableImmediateTelegramDelivery, flushTelegramDelivery, queueTelegramNotice, type TelegramNoticeInput } from "./telegram-outbox.ts";
+export { agendaMessage, outsideAgendaWindow } from "./telegram-agenda.ts";
+export {
+  dedupeKeyOf,
+  disableImmediateTelegramDelivery,
+  flushTelegramDelivery,
+  noticeStateFor,
+  queueTelegramNotice,
+  type TelegramNoticeInput,
+} from "./telegram-outbox.ts";
+export { agendaUrl, noticeText, type NoticeData, type NoticeKind, type NoticeState } from "./telegram-text.ts";
 export { runTelegramJobs, type TelegramCronReport } from "./telegram-setup.ts";

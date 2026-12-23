@@ -447,6 +447,69 @@ export function describeWhatsAppLine(report: ScheduledTasksReport): string {
   );
 }
 
+/**
+ * WhatsApp del equipo (spec 071): un aviso cuando WhatsApp desvincula el chip (los avisos quedan en espera), cuando
+ * queda vinculado y cuando el código para vincular venció. Sólo cifras: ni números ni nombres.
+ */
+export function buildWhatsAppTeamNotices(report: ScheduledTasksReport): Notice[] {
+  const team = report.whatsappTeam;
+  if (!team) return [];
+  const notices: Notice[] = [];
+  if (team.loggedOut) {
+    notices.push({
+      title: "Agenda360: se desvinculó el WhatsApp del equipo",
+      message:
+        "WhatsApp cerró la sesión del chip (o se quitó desde «Dispositivos vinculados»). Los avisos al equipo quedan en " +
+        "espera: vuelve a vincularlo desde Configuración en el panel del super admin.",
+      priority: 4,
+      tags: ["warning"],
+      click: "/admin/settings",
+    });
+  }
+  if (team.link === "linked") {
+    notices.push({
+      title: "Agenda360: WhatsApp del equipo vinculado",
+      message: "El chip quedó vinculado. Los avisos salen desde la próxima pasada en los negocios habilitados.",
+      priority: 3,
+      tags: ["white_check_mark"],
+      click: "/admin/settings",
+    });
+  } else if (team.link) {
+    notices.push({
+      title: "Agenda360: no se vinculó el WhatsApp del equipo",
+      message:
+        team.link === "codigo_vencido"
+          ? "El código para vincular venció sin escribirse en el celular. Pídelo otra vez desde Configuración."
+          : `No se pudo vincular (${team.link}). Pídelo otra vez desde Configuración.`,
+      priority: 3,
+      tags: ["hourglass"],
+      click: "/admin/settings",
+    });
+  }
+  return notices;
+}
+
+/** "· WhatsApp del equipo: vinculado · agendas N · recordatorios N · recibidos N · enviados N…" (sólo cifras). */
+export function describeWhatsAppTeamLine(report: ScheduledTasksReport): string {
+  const team = report.whatsappTeam;
+  if (team === undefined || team === null) return "";
+  if (team.busy) return " · WhatsApp del equipo: otra pasada lo está usando";
+  const state =
+    {
+      unlinked: "sin vincular",
+      link_requested: "vinculación pedida",
+      pairing: "vinculando",
+      linked: "vinculado",
+      unlink_requested: "desvinculación pedida",
+      logged_out: "desvinculado por WhatsApp",
+    }[team.status] ?? team.status;
+  return (
+    ` · WhatsApp del equipo: ${state}${team.link ? ` (vincular: ${team.link})` : ""}${team.unreachable ? " · sin conexión" : ""} · ` +
+    `agendas ${team.agendas} · recordatorios ${team.reminders} · recibidos ${team.received} · enviados ${team.sent} · ` +
+    `descartados ${team.skipped} · fallidos ${team.failed} · borrados ${team.purged}`
+  );
+}
+
 /** "· Telegram: bot al día · agendas N · enviados N · descartados N · fallidos N · reintentan N · borrados N" (sólo cifras). */
 export function describeTelegramLine(report: ScheduledTasksReport): string {
   const telegram = report.telegram;
@@ -611,6 +674,7 @@ async function main(): Promise<void> {
         `${describeRemindersLine(report)}` +
         `${describeWhatsAppLine(report)}` +
         `${describeTelegramLine(report)}` +
+        `${describeWhatsAppTeamLine(report)}` +
         `${describeDatabaseLine(report)}` +
         `${describeAnalyticsLine(report)} · ${report.durationMs} ms`,
     );
@@ -622,6 +686,7 @@ async function main(): Promise<void> {
       buildPushNotice(report),
       buildRemindersNotice(report),
       ...buildWhatsAppNotices(report),
+      ...buildWhatsAppTeamNotices(report),
     ].filter((notice) => notice !== null);
     for (const notice of notices) await notify(notice);
     if (notices.length === 0) console.info("Sin correos, errores ni alertas: no se envía aviso.");

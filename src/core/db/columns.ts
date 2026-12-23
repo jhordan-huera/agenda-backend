@@ -48,6 +48,7 @@ const businessOwnColumns = columns({
   multiClientAppointments: "multi_client_appointments",
   loyaltyAllowed: "loyalty_allowed",
   whatsappReminders: "whatsapp_reminders",
+  whatsappTeam: "whatsapp_team",
   createdAt: "created_at",
 });
 

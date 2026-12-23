@@ -395,6 +395,12 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   el precio, las notas ni nada clínico. «BAJA» quita el consentimiento en todos los negocios; el número no
   lee los mensajes y responde una vez al día con el contacto del negocio. Es la única excepción a no
   enviar WhatsApp automáticos: los demás avisos siguen con el mensaje ya escrito que envía el equipo.
+- Avisos de la agenda por WhatsApp al equipo (spec 071, pedido del dueño del 2026-12-22): desde un chip
+  aparte de Agenda360, vinculado como dispositivo desde el panel del super admin, sólo en los negocios que
+  él habilita. Al profesional le llegan los mismos avisos que por Telegram, la agenda de la mañana y un
+  recordatorio 1 hora antes de cada cita, en el celular del usuario de su agenda o, si no tiene, en el
+  teléfono del negocio. El paciente va a medias, como en Telegram. «BAJA» los corta y «ALTA» los vuelve a
+  activar. Es la segunda excepción a no enviar WhatsApp automáticos, y sólo al equipo, nunca a pacientes.
 
 ### IV. Se comprueba en local, nunca en producción
 
@@ -432,6 +438,10 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   con su PostgreSQL, Redis y Caddy en Docker (`infra/whatsapp/` del backend). Los envía el cron de
   GitHub Actions, espaciados y con un tope diario. Son los únicos servicios aprobados para WhatsApp: ni la
   API oficial de Meta ni otro proveedor de pago.
+- Los avisos por WhatsApp al equipo (spec 071) usan Baileys (versión fija) desde el cron de GitHub Actions,
+  sin servidor encendido: cada pasada se conecta, envía y se desconecta. La sesión va cifrada en la base
+  con `WHATSAPP_SESSION_KEY`, que sólo tiene el cron. El dueño acepta que el chip se pueda bloquear: por eso
+  es un número aparte (2026-12-22).
 - Se prefiere lo que ya existe en el proyecto antes que una dependencia nueva.
 
 ### VII. Diseño coherente, accesible y para el celular
@@ -556,4 +566,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.63.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-22
+**Versión**: 1.64.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-22

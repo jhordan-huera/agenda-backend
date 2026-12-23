@@ -51,7 +51,7 @@ import { authorize, parseInput, type Actor, type RequestContext } from "../../co
 import { notifySeriesCancelled, notifySeriesCreated } from "../../services/notifications.ts";
 import { planOf } from "../../core/plan-limits.ts";
 import { notifyNewSeries } from "../../services/push-notices.ts";
-import { queueTelegramNotice } from "../telegram/index.ts";
+import { queueTeamNotice } from "../whatsapp-team/index.ts";
 
 /**
  * Citas que se repiten (spec 011): desde «Nueva cita» del panel se agenda de una vez una serie («cada
@@ -169,7 +169,7 @@ async function queueSeriesNotice(db: Db, appointments: Appointment[], actor: Act
   const [first] = [...appointments].sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
   if (!first || (kind === "new_series" && !["pending", "confirmed"].includes(first.status))) return;
   const single = appointments.length === 1;
-  await queueTelegramNotice(db, {
+  await queueTeamNotice(db, {
     kind: single ? (kind === "new_series" ? "new_appointment" : "cancelled") : kind,
     appointmentId: first.id,
     actorUserId: actor.userId,

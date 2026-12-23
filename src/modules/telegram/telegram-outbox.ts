@@ -40,8 +40,8 @@ export interface TelegramNoticeInput {
   data?: NoticeData;
 }
 
-/** Un aviso por cita y tipo cuando no tiene sentido repetirlo. */
-function dedupeKeyOf(input: TelegramNoticeInput): string | null {
+/** Un aviso por cita y tipo cuando no tiene sentido repetirlo (también lo usa el WhatsApp del equipo, spec 071). */
+export function dedupeKeyOf(input: TelegramNoticeInput): string | null {
   switch (input.kind) {
     case "new_booking":
       return `reserva:${input.appointmentId}`;

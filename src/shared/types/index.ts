@@ -219,6 +219,11 @@ export interface Business {
    */
   whatsappReminders?: boolean;
   /**
+   * Avisos de la agenda por WhatsApp al equipo (spec 071): sólo en los negocios que habilita el super admin; el
+   * negocio no lo cambia. Un backend anterior no lo manda: apagado.
+   */
+  whatsappTeam?: boolean;
+  /**
    * «Pedir el comprobante de pago» (spec 039): recordatorios diarios por email al paciente para que suba
    * el comprobante de su cita. Lo activa el super admin para cada negocio; el negocio no lo cambia. Un
    * backend anterior no lo manda: el panel lo trata como apagado.
@@ -2101,6 +2106,7 @@ export type PublicBusiness = Omit<
   | "multiClientAppointments"
   | "paymentReminders"
   | "whatsappReminders"
+  | "whatsappTeam"
   | "createdAt"
 >;
 /**
@@ -2924,6 +2930,38 @@ export interface WhatsAppStatus {
   dailyLimit: number;
   /** Negocios habilitados por el super admin. */
   enabledBusinesses: number;
+}
+
+/* ---------------------------------------- Avisos por WhatsApp al equipo (spec 071) -- */
+
+/**
+ * El chip del equipo: sin vincular; vinculación pedida (la hace la pasada siguiente del cron); con el código en
+ * pantalla; vinculado; desvinculación pedida; o WhatsApp lo desvinculó por su cuenta.
+ */
+export type WhatsAppTeamState = "unlinked" | "link_requested" | "pairing" | "linked" | "unlink_requested" | "logged_out";
+
+/** El WhatsApp del equipo para el panel del super admin. */
+export interface WhatsAppTeamStatus {
+  state: WhatsAppTeamState;
+  /** El número del chip («+593…»); "" si no hay. */
+  phone: string;
+  /** «ABCD-1234» mientras se puede escribir en el celular; null en otro momento. */
+  pairingCode: string | null;
+  pairingExpiresAt: ISODateTime | null;
+  requestedAt: ISODateTime | null;
+  linkedAt: ISODateTime | null;
+  /** La última vez que el cron se conectó. */
+  lastPassAt: ISODateTime | null;
+  /** Por qué terminó mal lo último: «codigo_vencido», «sin_conexion», «sesion_cerrada»… null si nada. */
+  lastError: string | null;
+  /** Mensajes en cola, enviados hoy (día de Ecuador) y el tope diario. */
+  pending: number;
+  sentToday: number;
+  dailyLimit: number;
+  lastSentAt: ISODateTime | null;
+  /** Negocios habilitados por el super admin y números que respondieron BAJA. */
+  enabledBusinesses: number;
+  optedOut: number;
 }
 
 /** Lo que ve el propietario en sus ajustes de avisos. */

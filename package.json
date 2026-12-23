@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@vercel/functions": "^4.0.0",
+    "baileys": "7.2.3",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",

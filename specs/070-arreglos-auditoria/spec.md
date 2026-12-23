@@ -2,8 +2,8 @@
 
 **Carpeta**: `specs/070-arreglos-auditoria` (rama de trabajo: `dev`) · **Creada**: 2026-12-22
 
-**Estado**: Pedida por el dueño del producto el 2026-12-22 («sí, prepara la spec y el plan de los arreglos rápidos y
-corrige»)
+**Estado**: Publicada (2026-12-22, PR backend #109). Pedida por el dueño del producto el 2026-12-22 («sí, prepara la
+spec y el plan de los arreglos rápidos y corrige»)
 
 **Repos**:
 - **agenda-backend:** todo el cambio. Sin migración.
