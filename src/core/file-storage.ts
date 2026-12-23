@@ -7,11 +7,12 @@ import { RECEIPT_MAX_BYTES, RECEIPT_TYPES } from "../shared/lib/validations/paym
 import { CLINICAL_ATTACHMENT_MAX_BYTES, CLINICAL_ATTACHMENT_TYPES } from "../shared/lib/validations/clinical.ts";
 
 /**
- * Almacenamiento de archivos, en tres buckets:
+ * Almacenamiento de archivos, en cuatro buckets:
  *
  * - Historias clínicas (privado): radiografías, exámenes, PDFs.
  * - Comprobantes (privado): fotos o PDFs de las transferencias que suben los pacientes.
  * - Imágenes (público): logos y fotos de perfil, con una dirección fija que se guarda en la base.
+ * - Prospectos (privado): el Excel del super admin (spec 075). Es el único que lee y escribe la API.
  *
  * El navegador sube y descarga directamente con URLs firmadas de corta duración: los archivos no
  * pasan por la función de Vercel (límite de 4,5 MB por petición) y los privados nunca son públicos.
@@ -42,6 +43,8 @@ export interface FileStorage {
   fileInfo(objectPath: string): Promise<{ size: number; contentType: string | null } | null>;
   /** Los primeros `bytes` del archivo (para ver qué es de verdad), o null si no existe. */
   readHead(objectPath: string, bytes: number): Promise<Buffer | null>;
+  /** Guarda un archivo desde la API (los que cambia el propio sistema). Nunca pisa uno que ya existe. */
+  write(objectPath: string, data: Buffer, contentType: string): Promise<void>;
   /** Borra los archivos (los que no existan se ignoran). */
   remove(objectPaths: string[]): Promise<void>;
   /** Todos los archivos de una carpeta ("<negocio>/"), también los de sus subcarpetas. */
@@ -187,6 +190,17 @@ function supabaseStorage(baseUrl: string, key: string, spec: BucketSpec): FileSt
       }
       return readPrefix(response, bytes);
     },
+    async write(objectPath, data, contentType) {
+      await ensureBucket();
+      const response = await fetch(`${api}/object/${bucket}/${encodePath(objectPath)}`, {
+        method: "POST",
+        headers: { ...auth, "Content-Type": contentType, "x-upsert": "false" },
+        body: new Uint8Array(data),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const text = await response.text();
+      if (!response.ok) throw new Error(`Supabase Storage ${response.status}: ${text.slice(0, 200)}`);
+    },
     async remove(objectPaths) {
       // Hasta 1.000 archivos por petición.
       for (let i = 0; i < objectPaths.length; i += 1000) {
@@ -320,6 +334,7 @@ function localStorage(spec: BucketSpec): FileStorage {
         await handle.close();
       }
     },
+    write: (objectPath, data) => writeLocalFile(bucket, objectPath, data),
     async remove(objectPaths) {
       await Promise.all(objectPaths.map((objectPath) => rm(localFilePath(bucket, objectPath), { force: true })));
     },
@@ -355,7 +370,11 @@ export const isPublicBucket = (bucket: string) => BUCKETS.some((spec) => spec.na
 const CLINICAL: BucketSpec = { name: config.storageBucket, public: false, maxBytes: CLINICAL_ATTACHMENT_MAX_BYTES, types: CLINICAL_ATTACHMENT_TYPES };
 const RECEIPTS: BucketSpec = { name: "comprobantes", public: false, maxBytes: RECEIPT_MAX_BYTES, types: RECEIPT_TYPES };
 const IMAGES: BucketSpec = { name: "imagenes", public: true, maxBytes: IMAGE_MAX_BYTES, types: IMAGE_TYPES };
-const BUCKETS = [CLINICAL, RECEIPTS, IMAGES];
+/** El Excel de los prospectos (spec 075). */
+export const PROSPECTS_MAX_BYTES = 1024 * 1024;
+export const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const PROSPECTS: BucketSpec = { name: "prospectos", public: false, maxBytes: PROSPECTS_MAX_BYTES, types: [XLSX_TYPE] };
+const BUCKETS = [CLINICAL, RECEIPTS, IMAGES, PROSPECTS];
 /** Lo más grande que admite algún bucket (límite de la subida local). */
 export const MAX_UPLOAD_BYTES = Math.max(...BUCKETS.map((spec) => spec.maxBytes));
 
@@ -374,3 +393,5 @@ export const fileStorage = storageFor(CLINICAL);
 export const receiptStorage = storageFor(RECEIPTS);
 /** Logos y fotos de perfil (null: no se pueden subir imágenes). */
 export const imageStorage = storageFor(IMAGES);
+/** El Excel de los prospectos (null: la página lo dice). */
+export const prospectsStorage = storageFor(PROSPECTS);

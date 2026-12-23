@@ -3019,6 +3019,15 @@ export interface WhatsAppTeamConversation {
   truncated: boolean;
 }
 
+/* ---------------------------------------- Prospectos (spec 075) -- */
+
+/** El Excel de los prospectos como está guardado: `version` identifica lo que se leyó, para no pisar cambios más nuevos. */
+export interface ProspectsFile {
+  version: string;
+  /** El .xlsx en base64. */
+  content: string;
+}
+
 /** Lo que ve el propietario en sus ajustes de avisos. */
 export interface WhatsAppSummary {
   /** El super admin habilitó el negocio. */

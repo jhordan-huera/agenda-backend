@@ -30,6 +30,7 @@ GET /api/admin/pending
 GET /api/admin/plan-prices
 GET /api/admin/plan-requests
 GET /api/admin/platform-admins
+GET /api/admin/prospects
 GET /api/admin/referral-rewards
 GET /api/admin/stats
 GET /api/admin/users
@@ -226,6 +227,7 @@ PUT /api/admin/businesses/:businessId/whatsapp-team
 PUT /api/admin/categories/:categoryId
 PUT /api/admin/panel-colors
 PUT /api/admin/plan-prices
+PUT /api/admin/prospects
 PUT /api/admin/settings
 PUT /api/admin/users/:userId/password
 PUT /api/auth/required-phones
