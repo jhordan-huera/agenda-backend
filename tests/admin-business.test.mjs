@@ -45,7 +45,7 @@ const input = businessInput({
   category: "psychology",
   description: "Terapia individual y de pareja.",
   address: "Cotacachi",
-  phone: "0993958155",
+  phone: "0991234567",
   services: [
     { name: "Terapia individual", durationMinutes: 45, price: 30 },
     { name: "Primera entrevista", durationMinutes: 30, price: 0 },
@@ -70,7 +70,7 @@ r = await admin("POST", "/admin/businesses", { ...input, ownerEmail: "ignorado@e
 ok(r.status === 200 && r.body.business.ownerId === null && !("ownerEmail" in r.body), "se crea sin propietario", r.body);
 const business = r.body.business;
 const B = `/businesses/${business.id}`;
-ok(business.description === "Terapia individual y de pareja." && business.email === "" && business.phone === "0993958155", "con su descripción, sin email del negocio", business);
+ok(business.description === "Terapia individual y de pareja." && business.email === "" && business.phone === "0991234567", "con su descripción, sin email del negocio", business);
 ok(Number(sql("select count(*) from users where email = 'ignorado@example.com'")) === 0, "no se crea ninguna cuenta");
 ok(Number(sql(`select count(*) from notifications where business_id = '${business.id}'`)) === 0, "ni se envía ningún email");
 const services = (await admin("GET", `${B}/services`)).body;

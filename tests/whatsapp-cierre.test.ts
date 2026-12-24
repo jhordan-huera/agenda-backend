@@ -232,6 +232,23 @@ const shown = talk.messages.filter((message) => message.kind === "closing" && me
 ok(shown.length === 10 && shown[0]!.buttons?.length === 3 && shown[0]!.text === pass.sent[1]!.text, "el chat del panel muestra las citas con sus botones", shown[0]);
 ok(talk.messages.some((message) => message.direction === "in" && message.text === "✅ Asistió"), "y lo que tocó");
 
+/* ================================================================================================ */
+console.log("Lo que llega al cerrar y lo que viene mal");
+
+const visitOf = (card: Sent) => sql(`select appointment_id from whatsapp_team_messages where id = '${card.buttons![0]!.id.split(":")[1]}'`);
+const [, , lateCard, afterBad, afterBroken] = pass.sent;
+writeFileSync(join(dir, "al-cerrar.json"), JSON.stringify([press(lateCard!, 0)]));
+let last = await cronPass();
+ok(appointment(visitOf(lateCard!)).status === "completed", "un botón tocado justo cuando el chip se desconecta también cuenta", last.output.slice(-300));
+last = await cronPass();
+ok(last.sent.some((item) => item.text.startsWith("✅ ")), "y se le contesta en la pasada siguiente", last.sent);
+receive([{ phone: STRANGER, text: "hola", buttonId: `cierre:${"-".repeat(36)}:yes` }, press(afterBad!, 0)]);
+last = await cronPass();
+ok(last.code === 0 && appointment(visitOf(afterBad!)).status === "completed" && !last.output.includes("Falló"), "un botón inventado se ignora", last.output.slice(-300));
+receive([{ phone: VALERIA_PHONE, text: "\u0000" }, press(afterBroken!, 0)]);
+last = await cronPass();
+ok(last.code === 0 && appointment(visitOf(afterBroken!)).status === "completed", "un mensaje que no se puede guardar no se lleva a los que venían con él", last.output.slice(-300));
+
 rmSync(dir, { recursive: true, force: true });
 ntfy.close();
 done("del cierre del día por WhatsApp");

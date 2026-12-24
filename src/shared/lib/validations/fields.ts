@@ -70,7 +70,7 @@ export const optionalEmailField = z
 
 /**
  * Lo que el iPhone mete al pegar o autocompletar un teléfono (desde Contactos o WhatsApp): marcas
- * invisibles de dirección del texto («098 312 5556» entre U+202A y U+202C), guiones y espacios
+ * invisibles de dirección del texto («099 000 1122» entre U+202A y U+202C), guiones y espacios
  * especiales. Se quitan o se cambian por los normales: así no da «Ingresa un teléfono válido» a un
  * número correcto (2026-10-29).
  */

@@ -24,7 +24,7 @@ Se le propuso una ficha en un panel lateral. Pidió que fuera una ventana en el 
 > si pon ese tipo panel pero en ves de panel sea tipo modal en la mintalla de la pantalla difuminado
 
 **Cómo es hoy:**
-- la tarjeta corta el nombre y el email («alexomarb@hotmail.com» no se lee entero);
+- la tarjeta corta el nombre y el email («un.correo.largo@ejemplo.com» no se lee entero);
 - no se ve el teléfono;
 - el menú «…» sólo tiene «Cambiar contraseña» y «Desactivar acceso»;
 - de los super admins no hay menú;

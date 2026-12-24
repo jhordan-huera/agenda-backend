@@ -61,10 +61,9 @@ export async function saveProspects(ctx: RequestContext, input: unknown): Promis
   if ((before.at(-1) ?? null) !== base) throw new AppError("conflict", CONFLICT);
   const version = `${FOLDER}${new Date().toISOString().replace(/[:.]/g, "-")}-${randomBytes(4).toString("hex")}.xlsx`;
   await files.write(version, data, XLSX_TYPE);
-  // Si otro guardó a la vez sobre la misma versión, se queda el primero.
+  // Si otro guardó a la vez sobre la misma versión, el que lo ve cede: así ninguno pisa al otro sin saberlo.
   const after = await versions(files);
-  const first = after.find((name) => base === null || name > base);
-  if (first !== version) {
+  if (after.some((name) => name !== version && (base === null || name > base))) {
     await files.remove([version]);
     throw new AppError("conflict", CONFLICT);
   }
