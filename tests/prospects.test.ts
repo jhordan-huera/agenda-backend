@@ -43,7 +43,8 @@ ok((await read())?.version === second, "y queda el que estaba");
 const both = await Promise.all([save(second, workbook("a la vez 1")), save(second, workbook("a la vez 2"))]);
 file = await read();
 const winners = both.filter((reply) => reply.status === 200);
-ok(winners.length >= 1 && winners.some((reply) => reply.body.version === file?.version), "dos a la vez: el actual es uno de los que se confirmaron", both.map((reply) => reply.status));
+ok(winners.length <= 1 && file?.version === (winners[0]?.body.version ?? second), "dos a la vez: como mucho uno se confirma, y es el que queda", both.map((reply) => reply.status));
+ok(both.every((reply) => reply.status === 200 || reply.status === 409), "al otro se le dice que hay cambios más nuevos", both.map((reply) => reply.status));
 
 console.log("Lo que no es un Excel");
 const base = file!.version;

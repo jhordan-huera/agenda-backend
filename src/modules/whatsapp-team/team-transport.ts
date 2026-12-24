@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
-import { appendFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { WhatsAppTeamTarget } from "../../core/config.ts";
 
@@ -10,7 +10,7 @@ import type { WhatsAppTeamTarget } from "../../core/config.ts";
  * (nunca cierra la sesión, salvo al desvincular). Baileys se carga sólo aquí, al conectar: la API no lo usa.
  *
  * En las pruebas, un WhatsApp falso en una carpeta (WHATSAPP_TEAM_FAKE_DIR): lo enviado queda en `enviados.jsonl`, lo
- * recibido se lee de `entrantes.json`, `modo` simula fallos («vence», «desvinculado», «bloqueado», «caido», «falla-envio»,
+ * recibido se lee de `entrantes.json` (y `al-cerrar.json`, lo que llega al cerrar), `modo` simula fallos («vence», «desvinculado», «bloqueado», «caido», «falla-envio»,
  * «restringido», «se-cae») y `emparejar` es el código escrito en el celular.
  */
 
@@ -158,7 +158,8 @@ function fakeTransport(dir: string): TeamTransport {
             return id;
           },
           session: () => JSON.stringify(state),
-          close: async () => undefined,
+          // Lo de `al-cerrar.json` llega justo mientras se cierra.
+          close: () => rename(file("al-cerrar.json"), file("entrantes.json")).catch(() => undefined),
           logout: () => writeFile(file("cerrada"), "1"),
         },
       };

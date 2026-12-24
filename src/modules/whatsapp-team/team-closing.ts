@@ -2,7 +2,7 @@ import { agendaScope, assertAppointmentInScope } from "../../core/agenda-scope.t
 import { lockBusiness } from "../../core/context.ts";
 import { appointmentColumns } from "../../core/db/columns.ts";
 import { findOwned } from "../../core/db/find-owned.ts";
-import { many, one, pool, transaction, type Db } from "../../core/db/pool.ts";
+import { isUuid, many, one, pool, transaction, type Db } from "../../core/db/pool.ts";
 import { AppError } from "../../core/http/errors.ts";
 import { shortName } from "../../core/masking.ts";
 import { OPEN_STATUSES } from "../../shared/lib/constants/appointment-status.ts";
@@ -201,6 +201,8 @@ export async function answerClosing(
   redirectTo: string | null,
 ): Promise<ClosingReply | null> {
   const button = BUTTON_ID.exec(incoming.buttonId ?? "");
+  // Un botón inventado, no uno nuestro.
+  if (button && !isUuid(button[1])) return null;
   const answer = button ? (button[2] as ClosingAnswer) : closingAnswerOf(incoming.text);
   if (!answer) return null;
   /** Fuera de producción todo va al teléfono de prueba: sus respuestas valen por las de cualquier agenda. */

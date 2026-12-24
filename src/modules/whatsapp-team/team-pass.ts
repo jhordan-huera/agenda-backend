@@ -164,7 +164,7 @@ export async function runWhatsAppTeamPass({ deadline, ...deps }: { deadline: num
       // Lo que llegó mientras enviaba.
       await handleReceived(connection.takeReceived(), deps, target.redirectTo, report);
     } finally {
-      await connection.close().catch(() => undefined);
+      await closeConnection(connection, deps, target.redirectTo, report);
       if (report.restricted && device.lastError !== "restringido") report.alert = "restricted";
       await updateDevice({
         session: sealSession(connection.session(), target.sessionKey),
@@ -221,7 +221,7 @@ export async function listenTeamClosings({ deadline, ...deps }: { deadline: numb
         await sleep(LISTEN_STEP_MS);
       }
     } finally {
-      await connection.close().catch(() => undefined);
+      await closeConnection(connection, deps, target.redirectTo, report);
       await updateDevice({
         session: sealSession(connection.session(), target.sessionKey),
         last_pass_at: new Date(),
@@ -299,34 +299,45 @@ async function handleReceived(
     const phone = normalizePhone(message.phone ? `+${message.phone}` : null);
     if (!phone) continue;
     handled++;
-    const agenda = await agendaOfPhone(phone);
-    if (agenda) await saveReceived(message, phone, agenda);
-    const closing = await answerClosing(message, phone, deps, destinationOf, redirectTo);
-    if (closing) {
-      if (closing.answered) report.answered++;
-      await pool.query(
-        `insert into whatsapp_team_messages (kind, notice, data, phone, dedupe_key, business_id, professional_id)
-         values ('reply', 'closing', jsonb_build_object('text', $1::text), $2, $3, $4, $5)
-         on conflict (dedupe_key) do nothing`,
-        [closing.text, phone, closing.key, closing.businessId, closing.professionalId],
-      );
-      continue;
-    }
-    const kind = replyKindOf(message.text);
-    if (kind === "baja") {
-      const added = await pool.query("insert into whatsapp_team_opt_outs (phone) values ($1) on conflict do nothing", [phone]);
-      if (added.rowCount) await auditPreference(phone, false);
-      await queueReply(phone, "baja", today, agenda);
-    } else if (kind === "alta") {
-      const removed = await pool.query("delete from whatsapp_team_opt_outs where phone = $1", [phone]);
-      if (removed.rowCount) await auditPreference(phone, true);
-      await queueReply(phone, "alta", today, agenda);
-    } else if (agenda) {
-      await queueReply(phone, "auto", today, agenda);
-    }
+    // Uno que falla no se lleva a los demás: WhatsApp ya los dio por entregados y no los repite.
+    await handleOne(message, phone, today, deps, redirectTo, report).catch(failedStep("un mensaje recibido"));
   }
   report.received += handled;
   return handled;
+}
+
+async function handleOne(message: IncomingMessage, phone: string, today: string, deps: ClosingDeps, redirectTo: string | null, report: WhatsAppTeamReport): Promise<void> {
+  const agenda = await agendaOfPhone(phone);
+  if (agenda) await saveReceived(message, phone, agenda);
+  const closing = await answerClosing(message, phone, deps, destinationOf, redirectTo);
+  if (closing) {
+    if (closing.answered) report.answered++;
+    await pool.query(
+      `insert into whatsapp_team_messages (kind, notice, data, phone, dedupe_key, business_id, professional_id)
+       values ('reply', 'closing', jsonb_build_object('text', $1::text), $2, $3, $4, $5)
+       on conflict (dedupe_key) do nothing`,
+      [closing.text, phone, closing.key, closing.businessId, closing.professionalId],
+    );
+    return;
+  }
+  const kind = replyKindOf(message.text);
+  if (kind === "baja") {
+    const added = await pool.query("insert into whatsapp_team_opt_outs (phone) values ($1) on conflict do nothing", [phone]);
+    if (added.rowCount) await auditPreference(phone, false);
+    await queueReply(phone, "baja", today, agenda);
+  } else if (kind === "alta") {
+    const removed = await pool.query("delete from whatsapp_team_opt_outs where phone = $1", [phone]);
+    if (removed.rowCount) await auditPreference(phone, true);
+    await queueReply(phone, "alta", today, agenda);
+  } else if (agenda) {
+    await queueReply(phone, "auto", today, agenda);
+  }
+}
+
+/** Cierra y atiende lo que llegó mientras se cerraba: si no, se perdería. Se le contesta en la próxima pasada. */
+async function closeConnection(connection: TeamConnection, deps: ClosingDeps, redirectTo: string | null, report: WhatsAppTeamReport): Promise<void> {
+  await connection.close().catch(() => undefined);
+  await handleReceived(connection.takeReceived(), deps, redirectTo, report);
 }
 
 /** Una respuesta por número, tipo y día; en el chat de la agenda, si es de un profesional. */
