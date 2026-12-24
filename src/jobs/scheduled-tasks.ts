@@ -253,7 +253,7 @@ export async function runMonthlyBilling(
   // Los cobros sin pagar de los negocios suspendidos se anulan (2026-11-10): al suspender ya se hace, y esto
   // recoge los de los que ya estaban suspendidos.
   const { count: voided } = await voidSuspendedCharges(pool);
-  const schedules = await forEachBusiness(await unscheduledBusinessIds(pool), "día de pago automático", (db, id) =>
+  const schedules = await forEachBusiness(await unscheduledBusinessIds(pool, at), "día de pago automático", (db, id) =>
     ensureBillingSchedule(db, id, at),
   );
   const ids = await billableBusinessIds(pool);

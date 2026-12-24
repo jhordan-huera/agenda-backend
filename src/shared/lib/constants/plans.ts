@@ -29,14 +29,14 @@ export const PLANS: Plan[] = [
   {
     id: "free",
     name: "Free",
-    description: "Para empezar a organizar la agenda.",
+    description: "Prueba de 15 días. Después pasa a Pro.",
     features: [
-      "Hasta 20 citas al mes y 50 clientes",
+      "Hasta 5 citas al mes y 5 clientes",
       "1 usuario y 1 agenda",
       "Página de reservas, recordatorios y reportes",
       "Historia clínica con los formatos de la plataforma",
     ],
-    limits: { appointmentsPerMonth: 20, clients: 50, users: 1, professionals: 1 },
+    limits: { appointmentsPerMonth: 5, clients: 5, users: 1, professionals: 1 },
     customClinicalTemplates: false,
     clinicalAttachments: false,
     multipleAgendas: false,

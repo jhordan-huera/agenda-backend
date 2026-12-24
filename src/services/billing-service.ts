@@ -147,10 +147,13 @@ interface BillingTarget {
   billingStart: ISODate | null;
   /** El día en que empezó su plan actual, en la zona del negocio: de él sale la mensualidad automática. */
   planStart: ISODate;
+  trialEnd: string;
 }
 
+// Quince días completos, incluso si la zona del negocio cambia de horario.
+const TRIAL_END = "(s.plan_since + interval '360 hours')";
 const TARGET_SQL = `select b.id as "businessId", b.name as "businessName", b.timezone, b.status, b.owner_id as "ownerId",
-                           s.id as "subscriptionId", s.plan, s.monthly_fee as "customFee",
+                           s.id as "subscriptionId", ${TRIAL_END} as "trialEnd", s.plan, s.monthly_fee as "customFee",
                            s.max_professionals as "maxProfessionals", s.billing_day as "billingDay",
                            s.billing_start as "billingStart", (s.plan_since at time zone b.timezone)::date as "planStart"
                       from businesses b join subscriptions s on s.business_id = b.id`;
@@ -295,7 +298,26 @@ function automaticBilling(planStart: ISODate, today: ISODate): { billingDay: num
  */
 export async function ensureBillingSchedule(db: Db, businessId: string, at: Date = new Date()): Promise<number> {
   const target = await findTarget(db, businessId);
-  if (!target || target.billingDay !== null || target.plan === "free" || target.customFee === 0) return 0;
+  if (!target) return 0;
+  if (target.plan === "free") {
+    if (target.status !== "active" || !target.ownerId || Date.parse(target.trialEnd) > at.getTime()) return 0;
+    // El primer pago vence al terminar la prueba. Si el negocio se reactivó tarde, no cobrar meses previos.
+    const start = todayIn(target.timezone, at);
+    const changed = await one(db, `update subscriptions s
+      set plan = 'pro', status = 'active', plan_since = $2, current_period_end = $2::timestamptz + interval '30 days',
+          billing_start = $3, billing_day = $4
+      from businesses b where s.business_id = b.id and b.id = $1 and b.status = 'active' and b.owner_id is not null
+        and s.plan = 'free' and ${TRIAL_END} <= $2::timestamptz returning s.id`,
+      [businessId, at.toISOString(), start, Number(start.slice(8))]);
+    if (!changed) return 0;
+    await logAudit(db, {
+      businessId, actor: null, actorName: APP_NAME, action: "subscription.plan_changed",
+      entityType: "subscription", entityId: target.subscriptionId,
+      summary: "Terminó la prueba de 15 días y cambió de Free a Pro",
+    });
+    return 1;
+  }
+  if (target.billingDay !== null || target.customFee === 0) return 0;
   const fee = await feeOf(db, target);
   if (fee.monthlyFee <= 0) return 0;
   const { billingDay, billingStart } = automaticBilling(target.planStart, todayIn(target.timezone, at));
@@ -322,12 +344,15 @@ export async function ensureBillingSchedule(db: Db, businessId: string, at: Date
 }
 
 /** Los negocios de pago con mensualidad y sin día de pago, para el cron (ensureBillingSchedule decide). */
-export async function unscheduledBusinessIds(db: Db): Promise<string[]> {
+export async function unscheduledBusinessIds(db: Db, at: Date = new Date()): Promise<string[]> {
   const rows = await many<{ id: string }>(
     db,
     `select s.business_id as id from subscriptions s
-      where s.plan <> 'free' and s.billing_day is null and (s.monthly_fee is null or s.monthly_fee > 0)
+      join businesses b on b.id = s.business_id
+      where (s.plan <> 'free' and s.billing_day is null and (s.monthly_fee is null or s.monthly_fee > 0))
+         or (s.plan = 'free' and b.status = 'active' and b.owner_id is not null and ${TRIAL_END} <= $1)
       order by s.business_id`,
+    [at.toISOString()],
   );
   return rows.map((row) => row.id);
 }
@@ -451,6 +476,9 @@ async function billingState(db: Db, target: BillingTarget, at: Date): Promise<Bu
   const today = todayIn(target.timezone, at);
   const fee = await feeOf(db, target);
   return {
+    ...(target.plan === "free" ? {
+      trial: { endsAt: target.trialEnd, monthlyFee: target.customFee ?? (await getPlanPrices(db)).proPrice },
+    } : {}),
     // Sólo su total: nunca el precio de su plan ni de dónde sale (constitución, principio III).
     monthlyFee: fee.monthlyFee,
     billingDay: fee.monthlyFee > 0 ? target.billingDay : null,

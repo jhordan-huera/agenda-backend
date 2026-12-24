@@ -1,4 +1,5 @@
 // Anticipación mínima de las reservas online: la elige cada profesional (de 0 a 720 horas).
+import { sql } from "./helpers/harness.ts";
 import { cedulaFor } from "./helpers/cedula.mjs";
 import { getAvailableSlots } from "../src/shared/lib/availability.ts";
 import { addDaysISO, getZonedNow } from "../src/shared/lib/time.ts";
@@ -53,6 +54,8 @@ try {
   ok(r.body.bookingSettings.minNoticeHours === 0, "los valores rechazados no se guardan", r.body.bookingSettings);
 
   console.log("Reservas");
+  // Las citas demo pueden agotar el cupo de Free antes de probar la anticipación.
+  sql(`update appointments set status = 'cancelled' where business_id = '${login.body.businessId}'`);
   const profile = (await call("GET", `/public/businesses/${business.slug}`)).body;
   ok(profile.business.bookingSettings.minNoticeHours === 0, "la página pública usa el valor del profesional", profile.business.bookingSettings);
   const service = profile.services[0];

@@ -576,8 +576,8 @@ function seedTenant(
     plan: tenant.plan,
     status: "active",
     currentPeriodEnd: tenant.plan === "free" ? null : new Date(Date.now() + 20 * 86_400_000).toISOString(),
-    // Como la migración 042: el último cambio de plan es current_period_end - 30 días; en Free, el alta.
-    planSince: tenant.plan === "free" ? createdAt : new Date(Date.now() - 10 * 86_400_000).toISOString(),
+    // Como la migración 042: el último cambio de plan es current_period_end - 30 días; en Free, una prueba vigente.
+    planSince: tenant.plan === "free" ? daysAgoISO(Math.min(age, 9)) : new Date(Date.now() - 10 * 86_400_000).toISOString(),
     maxProfessionals: tenant.maxProfessionals ?? null,
   });
   if (tenant.plan !== "free" && !tenant.createdByAdmin) {
@@ -700,7 +700,7 @@ function seedTenant(
     };
   };
 
-  // Los datos demo respetan el límite mensual del plan (Free: 20 citas no canceladas al mes).
+  // Los datos demo respetan el límite mensual del plan (Free: 5 citas no canceladas al mes).
   const monthlyLimit = getPlan(tenant.plan).limits.appointmentsPerMonth;
   const activePerMonth = new Map<string, number>();
 

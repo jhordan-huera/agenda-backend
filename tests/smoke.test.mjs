@@ -287,7 +287,7 @@ r = await (await Promise.resolve(anon))("GET", "/public/platform-settings");
 ok(r.body?.allowPublicSignup === true && r.body.supportPhone === "099 406 0669", "configuración pública (con el teléfono)", r.body);
 const ana = agent();
 r = await ana("POST", "/auth/register", { firstName: "Ana", lastName: "Nueva", email: "ana@example.com", phone: "0990000000", password: "Clave12345", confirmPassword: "Clave12345" });
-ok(r.status === 201 && r.body.businessId === null, "registro", r.body);
+ok(r.status === 201 && r.body.businessId === null && r.body.afterTrialFee === 14.99, "registro con mensualidad tras la prueba", r.body);
 r = await ana("POST", "/auth/register", { firstName: "Ana", lastName: "Nueva", email: "ana@example.com", phone: "0990000000", password: "Clave12345", confirmPassword: "Clave12345" });
 ok(r.status === 409, "email repetido → 409");
 const onboarding = {
