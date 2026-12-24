@@ -689,7 +689,7 @@ export interface AppointmentSeriesPreview {
   dates: SeriesDatePreview[];
   /** null: el plan no tiene tope de citas al mes. */
   planRemaining: SeriesPlanRemaining | null;
-  /** El tope de citas al mes del plan (20 en Free), para el motivo de la marca; null: sin tope. */
+  /** El tope de citas al mes del plan (5 en Free), para el motivo de la marca; null: sin tope. */
   monthlyLimit: number | null;
 }
 
@@ -1562,6 +1562,8 @@ export interface BillingCharge {
  * principio III).
  */
 export interface BusinessBilling {
+  /** Sólo durante la prueba, con la mensualidad que tendrá este propietario. */
+  trial?: { endsAt: ISODateTime; monthlyFee: number };
   /**
    * Su total en USD, antes del descuento de referidos (que va en cada cobro): el de su plan o su precio
    * especial, sin decir de dónde sale. 0: sin cobros (plan gratis o cortesía).

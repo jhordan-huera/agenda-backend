@@ -573,6 +573,8 @@ export const adminService = {
   async getBusiness(ctx: RequestContext, businessId: string): Promise<AdminBusinessDetail | null> {
     authorizeSuperAdmin(ctx);
     if (!isUuid(businessId)) return null;
+    // Puede cambiar de Free a Pro: leer el resumen y la mensualidad después de la transición.
+    await transaction((db) => ensureBillingSchedule(db, businessId));
     // El resumen, el equipo, la actividad, su parte de la analítica, sus referidos, su última descarga y su
     // mensualidad a la vez (no dependen entre sí).
     const [[summary], members, recentActivity, analytics, referrals, lastExport, billing] = await Promise.all([
@@ -598,12 +600,7 @@ export const adminService = {
         "select max(created_at) as at from audit_logs where business_id = $1 and action = 'business.data_exported'",
         [businessId],
       ),
-      // La mensualidad (spec 029): va aparte de `subscription`, que también la ve el equipo del negocio. Si le
-      // falta el día de pago, se lo pone el sistema (ampliación del 2026-10-20), en la misma transacción.
-      transaction(async (db) => {
-        await ensureBillingSchedule(db, businessId);
-        return adminBusinessBilling(db, businessId);
-      }),
+      adminBusinessBilling(pool, businessId),
     ]);
     if (!summary) return null;
     return {

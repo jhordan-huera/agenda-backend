@@ -325,6 +325,7 @@ console.log("Datos correctos para el super admin (spec 015)");
     "la migración: el último cambio de plan (current_period_end - 30 días) o, en Free, el alta del negocio",
   );
   const bellaId = sql("select id from businesses where slug = 'estudio-bella'");
+  sql(`update subscriptions set plan_since = now() - interval '1 day' where business_id = '${bellaId}'`);
   const detail = async () => (await admin("GET", `/admin/businesses/${bellaId}`)).body as AdminBusinessSummary;
   const before = (await detail()).subscription!;
   r = await admin("PUT", `/admin/businesses/${bellaId}/plan`, { plan: "pro" });

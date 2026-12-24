@@ -352,15 +352,13 @@ r = await importTo(ricardo, C, noDocument);
 ok(r.status === 200 && r.body.created === 0 && r.body.existing.length === 4, "repetir la importación no crea ninguno más", r.body);
 await setRequired({ documentId: true, email: true, phone: false, address: false });
 
-console.log("Tope del plan (Free: 50 pacientes)");
+console.log("Tope del plan (Free: 5 pacientes)");
 const bella = businessIdOf("estudio-bella");
 const laura = await as("laura@demo.com");
 const usage = async () => (await laura("GET", `/businesses/${bella}/subscription/usage`)).body as { clients: number; limits: { clients: number } };
-const missing = 45 - (await usage()).clients;
-sql(
-  `insert into clients (business_id, name) select '${bella}', 'Relleno ' || g from generate_series(1, ${missing}) g`,
-);
-ok((await usage()).clients === 45, "el negocio Free tiene 45 pacientes", await usage());
+sql(`delete from appointments where business_id = '${bella}'`);
+sql(`delete from clients where business_id = '${bella}'`);
+ok((await usage()).clients === 0, "el negocio Free tiene 0 pacientes", await usage());
 const twenty = Array.from({ length: 20 }, (_, i) => row(i + 2, { name: `Paciente Tope ${i}`, documentId: cedula("131", i), email: `tope.${i}@example.com` }));
 const preview = classifyImportRows(twenty, {
   required: { documentId: true, email: true, phone: false, address: false },
@@ -375,7 +373,7 @@ ok(
   r.body,
 );
 ok(preview.created === 5 && JSON.stringify(preview.overLimit) === JSON.stringify(r.body.overLimit), "la revisión del panel da lo mismo que la API");
-ok((await usage()).clients === 50, "el uso del plan dice 50", await usage());
+ok((await usage()).clients === 5, "el uso del plan dice 5", await usage());
 ok(
   count(`select count(*) from audit_logs where business_id = '${bella}' and action = 'client.imported' and summary = 'Importó 5 pacientes (15 por el tope del plan)'`) === 1,
   "la actividad dice cuántas no entraron por el tope",
@@ -603,9 +601,10 @@ ok(
 ok(fisioClients() === fisioBefore + 9 && fisioAudit() === 1, "ni un paciente más ni otra entrada en la actividad");
 
 const usageOf = async () => (await daniela("GET", `/businesses/${nutrivida}/subscription/usage`)).body as { clients: number; limits: { clients: number } };
-const room = 47 - (await usageOf()).clients;
+sql(`delete from clients where business_id = '${nutrivida}' and email = 'bogota@example.com'`);
+const room = 2 - (await usageOf()).clients;
 sql(`insert into clients (business_id, name) select '${nutrivida}', 'Relleno ' || g from generate_series(1, ${room}) g`);
-ok((await usageOf()).clients === 47 && (await usageOf()).limits.clients === 50, "un negocio Free con 47 pacientes (le caben 3)", await usageOf());
+ok((await usageOf()).clients === 2 && (await usageOf()).limits.clients === 5, "un negocio Free con 2 pacientes (le caben 3)", await usageOf());
 const capped = reviewOf(tenPatients, true, 3);
 r = await importWith(daniela, `/businesses/${nutrivida}`, tenPatients, true);
 ok(
@@ -615,7 +614,7 @@ ok(
   r.body,
 );
 ok(JSON.stringify(r.body) === JSON.stringify(asApi(capped)), "la revisión del panel da lo mismo que la API");
-ok((await usageOf()).clients === 50, "el uso del plan dice 50", await usageOf());
+ok((await usageOf()).clients === 5, "el uso del plan dice 5", await usageOf());
 ok(
   count(`select count(*) from audit_logs where business_id = '${nutrivida}' and action = 'client.imported' and summary = 'Importó 3 pacientes (1 con error, 1 por completar, 6 por el tope del plan)'`) === 1,
   "la actividad: «Importó 3 pacientes (1 con error, 1 por completar, 6 por el tope del plan)»",

@@ -222,12 +222,12 @@ try {
 
   console.log("Tope de reservas online por día");
   {
-    // Free: como mucho una cuarta parte del cupo mensual (20 citas) en 24 h → 5.
+    // Free: como mucho una cuarta parte del cupo mensual (5 citas) en 24 h → 2.
     const bella = (await laura.a("GET", laura.B)).body;
     await laura.a("PATCH", laura.B, { bookingSettings: { ...bella.bookingSettings, minNoticeHours: 0, maxClientBookingsPerDay: 0, maxAdvanceDays: 365 } });
     const agendaId = sql(`select id from professionals where business_id = '${laura.session.businessId}' limit 1`);
     const service = (await laura.a("GET", `${laura.B}/services`)).body.find((s: { isActive: boolean; modes: string[] }) => s.isActive && s.modes.includes("business"));
-    // El primer mes, desde el que viene, con lugar para dos reservas dentro de las 20 citas del plan: los
+    // El primer mes, desde el que viene, con lugar para dos reservas dentro de las 5 citas del plan: los
     // datos demo llenan el actual y las semanas próximas, y cuántas caen en el mes que viene depende del
     // día en que se corre la prueba (así no falla a fin de mes).
     const roomyMonth = sql(
@@ -235,14 +235,16 @@ try {
          from generate_series(date_trunc('month', current_date) + interval '1 month', date_trunc('month', current_date) + interval '6 months', interval '1 month') m
         where (select count(*) from appointments a
                 where a.business_id = '${laura.session.businessId}' and a.status <> 'cancelled'
-                  and a.date >= m::date and a.date < (m + interval '1 month')::date) < 18
+                  and a.date >= m::date and a.date < (m + interval '1 month')::date) < 4
         order by m
         limit 1`,
     );
     const bellaSlots = await freeSlots(bella.slug, service.id, agendaId, 3, roomyMonth);
     const recent = () => count(`select count(*) from appointments where business_id = '${laura.session.businessId}' and source = 'booking_page' and created_at between now() - interval '24 hours' and now()`);
     // Reservas falsas ya canceladas (también cuentan): el negocio queda a una del tope.
-    const missing = 4 - recent();
+    sql(`delete from appointments where business_id = '${laura.session.businessId}'`);
+    sql(`delete from clients where business_id = '${laura.session.businessId}' and id <> (select id from clients where business_id = '${laura.session.businessId}' limit 1)`);
+    const missing = 1 - recent();
     if (missing > 0) {
       sql(
         `insert into appointments (business_id, client_id, service_id, professional_id, date, start_time, end_time, status, price, source)
@@ -253,11 +255,11 @@ try {
     }
     const bookBella = (slot: object, who: object) => visitor("POST", `/public/businesses/${bella.slug}/bookings`, { serviceId: service.id, ...slot, ...who });
     let r = await bookBella(bellaSlots[0], person("bella-1"));
-    ok(r.status === 200, "la quinta reserva online del día se hace", r.body);
+    ok(r.status === 200, "la segunda reserva online del día se hace", r.body);
     r = await bookBella(bellaSlots[1], person("bella-2"));
     ok(
       r.status === 429 && r.body.error.code === "rate_limited" && /no puede recibir más reservas online por hoy/.test(r.body.error.message) && /WhatsApp/.test(r.body.error.message),
-      "la sexta no: «escríbele por WhatsApp»",
+      "la tercera no: «escríbele por WhatsApp»",
       r.body,
     );
     sql(`update appointments set created_at = now() - interval '25 hours' where business_id = '${laura.session.businessId}' and source = 'booking_page'`);
@@ -282,7 +284,7 @@ try {
     ok(r.status === 200, "una paciente que ya existía sí reserva", r.body);
     sql(`delete from clients where business_id = '${jhordan.session.businessId}' and email like 'falso%@correo.ec'`);
 
-    // Free: 50 clientes. Los creados por la página que nunca tuvieron una cita activa no cuentan.
+    // Free: 5 clientes. Los creados por la página que nunca tuvieron una cita activa no cuentan.
     const usage = async () => (await laura.a("GET", `${laura.B}/subscription/usage`)).body.clients as number;
     const before = await usage();
     const total = count(`select count(*) from clients where business_id = '${laura.session.businessId}'`);

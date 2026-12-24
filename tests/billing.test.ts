@@ -867,6 +867,8 @@ console.log("El cobro de cada mes");
   // 23:00 del 29 en Ecuador (04:00 del 30 en UTC): su día de pago se cuenta en la zona del negocio.
   ok((await ensureAt(FISIO, "2030-11-30T04:00:00Z")) === 0, "a las 23:00 del 29 en Ecuador, tampoco (aunque en UTC ya sea el 30)");
   ok((await ensureAt(FISIO, "2030-11-30T05:30:00Z")) === 1 && chargeOf(FISIO, "2030-11-30") !== "", "el 31 cae el 30 en noviembre");
+  // Mantener vigentes las pruebas al adelantar el reloj de esta simulación.
+  sql("update subscriptions set plan_since = '2030-11-29' where plan = 'free'");
   const run1 = await tasks.runMonthlyBilling(new Date("2030-11-30T18:00:00Z"));
   const run2 = await tasks.runMonthlyBilling(new Date("2030-11-30T19:00:00Z"));
   ok(run1.charges === 0 && run2.charges === 0 && count(`select count(*) from billing_charges where business_id = '${FISIO}' and due_date = '2030-11-30'`) === 1, "una sola vez aunque el cron pase varias veces", [run1, run2]);
@@ -1081,6 +1083,27 @@ console.log("La campana de /admin acepta el aviso nuevo");
       rejects(`insert into panel_notices (kind) values ('billing_receipt')`),
     "billing_receipt es de la plataforma: sin negocio y con su texto",
   );
+}
+
+console.log("Free: 15 días completos y primera mensualidad al vencer");
+{
+  const id = idOf("estudio-bella");
+  const laura = await login("laura@demo.com");
+  const state = async () => (await laura("GET", `/businesses/${id}/billing`)).body as BusinessBilling;
+  sql(`update subscriptions set plan = 'free', plan_since = now() - interval '14 days', monthly_fee = null,
+       billing_start = null, billing_day = null where business_id = '${id}'`);
+  const preview = await state();
+  ok(preview.trial?.monthlyFee === 14.99 && !preview.blocked && preview.charges.length === 0, "durante la prueba ve la mensualidad futura, sin cobros", preview);
+  const end = Date.parse(preview.trial!.endsAt);
+  ok(!await transaction(db => billing.ensureBillingSchedule(db, id, new Date(end - 1))), "un milisegundo antes sigue en Free");
+  sql(`update subscriptions set plan_since = now() - interval '360 hours' where business_id = '${id}'`);
+  ok((await billing.unscheduledBusinessIds(pool)).includes(id), "el cron detecta la prueba vencida");
+  await Promise.all([tasks.runMonthlyBilling(), state()]);
+  const paidPlan = await state();
+  ok(sql(`select plan from subscriptions where business_id = '${id}'`) === "pro" && !paidPlan.trial &&
+    paidPlan.blocked && paidPlan.pending?.amount === 14.99 && paidPlan.charges.length === 1 &&
+    paidPlan.bankAccounts[0]?.number === ACCOUNTS[0].number && paidPlan.receiptsEnabled,
+    "Pro, un solo cobro inmediato y pantalla con cuenta y comprobante", paidPlan);
 }
 
 await pool.end();

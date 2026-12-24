@@ -381,7 +381,7 @@ ok(of(H) === undefined && of(H, snapshot90) === undefined, "H: suspendido, no es
 const s = of(S);
 ok(same(s.agendas, { active: 2, contracted: 2 }) && s.features.multiAgenda, "S (Business): 2 de 2 agendas contratadas, varias agendas", s.agendas);
 const u = of(U);
-ok(same(u.planUsage.appointments, { used: 17, limit: 20 }) && same(u.planUsage.clients, { used: 45, limit: 50 }), "U (Free): 17 de 20 citas del mes y 45 de 50 pacientes", u.planUsage);
+ok(same(u.planUsage.appointments, { used: 17, limit: 5 }) && same(u.planUsage.clients, { used: 45, limit: 5 }), "U (Free): 17 de 5 citas del mes y 45 de 5 pacientes", u.planUsage);
 const n = snapshot.businesses.find((biz) => biz.id === N)!;
 ok(
   n.owner === null && n.teamMembers === 0 && n.lastTeamLoginAt === null && n.health.reasons[0] === "Sin equipo: nadie entra al panel",
@@ -503,7 +503,7 @@ ok(
 ok(score({ daysSinceLogin: 30, appointments: 0, growth: -1, previousAppointments: 40, unclosed: 20, online: 0 }).score === 0, "nunca baja de 0");
 
 console.log("Listos para subir de plan (R5)");
-ok(same(u.upsell, ["Usó 17 de 20 citas del mes", "Tiene 45 de 50 pacientes"]), "Free al 80 % de su tope (citas del mes y pacientes)", u.upsell);
+ok(same(u.upsell, ["Usó 17 de 5 citas del mes", "Tiene 45 de 5 pacientes"]), "Free por encima de su tope (citas del mes y pacientes)", u.upsell);
 ok(same(of(P).upsell, ["Citas +30 % frente al periodo anterior"]), "crece +30 % con 20 o más citas", of(P).upsell);
 ok(same(of(Q).upsell, ["Mucha demanda para una agenda: 120 citas en 30 días"]), "Pro con 120 citas en 30 días y una agenda", of(Q).upsell);
 ok(same(s.upsell, ["Usa sus 2 agendas contratadas"]), "Business con todas sus agendas en uso", s.upsell);

@@ -22,7 +22,7 @@ import { logAudit } from "../core/audit.ts";
 import { parseInput, requireUser, type RequestContext } from "../core/context.ts";
 import { createSession, type IssuedSession } from "../core/session-store.ts";
 import { queueEmail } from "./notifications.ts";
-import { getPlatformSettings } from "../core/platform-settings.ts";
+import { getPlanPrices, getPlatformSettings } from "../core/platform-settings.ts";
 import { pausePushDevices } from "./push-device-service.ts";
 import { checkCaptchaToken } from "../core/http/captcha.ts";
 import { incrementCounter } from "../core/http/rate-limit-store.ts";
@@ -52,6 +52,8 @@ export type { ClientConnection };
 
 /** Lo que el frontend necesita saber de la sesión (igual que `Session` en agenda-front/src/lib/auth/types.ts). */
 export interface Session {
+  /** Mensualidad tras la prueba, sólo para quien aún va a crear su negocio. */
+  afterTrialFee?: number;
   userId: string;
   businessId: string | null;
   role: BusinessRole | null;
@@ -161,6 +163,7 @@ async function resolveSession(
       : null;
   return {
     userId: user.id,
+    ...(!membership && !user.platformRole ? { afterTrialFee: (await getPlanPrices(db)).proPrice } : {}),
     businessId: membership?.businessId ?? null,
     role: membership?.role ?? null,
     businessStatus: membership?.status ?? null,

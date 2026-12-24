@@ -188,7 +188,7 @@ const shownEmail = (stored: string, typed: string) => (stored.trim().toLowerCase
 
 /**
  * Tope de reservas online del negocio en 24 h (las de cualquier estado, también las canceladas). En
- * un plan con cupo mensual de citas, como mucho una cuarta parte del cupo al día (Free: 5): un robot
+ * un plan con cupo mensual de citas, como mucho una cuarta parte del cupo al día, redondeada hacia arriba (Free: 2): un robot
  * no lo agota en una tarde.
  */
 async function assertOnlineBookingLimit(db: Db, businessId: string): Promise<void> {

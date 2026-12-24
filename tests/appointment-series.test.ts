@@ -249,13 +249,13 @@ let lauraFirst = month;
 while (getDayOfWeek(lauraFirst) !== lauraSchedule.dayOfWeek) lauraFirst = addDaysISO(lauraFirst, 1);
 sql(`delete from blocked_times where business_id = '${lauraBusiness}' and end_date >= '${month}'`);
 sql(`update appointments set status = 'cancelled' where business_id = '${lauraBusiness}' and to_char(date, 'YYYY-MM') = '${month.slice(0, 7)}'`);
-// 18 citas en el mes, en días que no son de la serie (la 1.ª semana de otros días, a varias horas).
+// 3 citas en el mes, en días que no son de la serie (la 1.ª semana de otros días, a varias horas).
 const filler: string[] = [];
-for (let day = 0; filler.length < 18 && day < 28; day++) {
+for (let day = 0; filler.length < 3 && day < 28; day++) {
   const date = addDaysISO(month, day);
   if (getDayOfWeek(date) === lauraSchedule.dayOfWeek) continue;
   for (const hour of ["06", "07", "21"]) {
-    if (filler.length >= 18) break;
+    if (filler.length >= 3) break;
     filler.push(
       sql(
         `insert into appointments (business_id, client_id, service_id, professional_id, date, start_time, end_time, status, price, source)
@@ -284,16 +284,16 @@ shown = r.body as AppointmentSeriesPreview;
 const monthKey = month.slice(0, 7);
 ok(
   r.status === 200 &&
-    shown.monthlyLimit === 20 &&
+    shown.monthlyLimit === 5 &&
     shown.planRemaining?.[monthKey] === 2 &&
     shown.dates.map((row) => row.status).join(",") === "free,free,plan_limit,plan_limit" &&
-    shown.dates[2].reason === "Supera el cupo del plan (20 citas al mes)",
-  "con 18 citas en el mes, de 4 fechas las 2 últimas «Supera el cupo del plan (20 citas al mes)»",
+    shown.dates[2].reason === "Supera el cupo del plan (5 citas al mes)",
+  "con 3 citas en el mes, de 4 fechas las 2 últimas «Supera el cupo del plan (5 citas al mes)»",
   r.body,
 );
 ok(Object.values(shown.planRemaining ?? {}).every((left) => left <= 24), "el cupo que llega nunca pasa de 24", shown.planRemaining);
 r = await preview(laura, { ...lauraInput, date: addMonthsISO(month, 2) }, repeat(2), LB);
-ok(r.status === 200 && Object.values(r.body.planRemaining ?? {}).every((left) => left === 20), "un mes vacío: quedan las 20 del plan", r.body.planRemaining);
+ok(r.status === 200 && Object.values(r.body.planRemaining ?? {}).every((left) => left === 5), "un mes vacío: quedan las 5 del plan", r.body.planRemaining);
 
 /* ------------------------------------------------------------------------ Crear -- */
 
@@ -448,7 +448,7 @@ const seriesBefore = count("select count(*) from appointment_series");
 r = await createSeries(owner, carlaInput, repeat(6), asDates(r.body.created as SeriesDatePreview[]));
 ok(r.status === 409 && r.body.error.message === "No se creó ninguna cita: todas las fechas chocan. Revisa la lista.", "todas chocan → 409", r.body);
 ok(count("select count(*) from appointment_series") === seriesBefore, "y no queda ninguna serie");
-const fill = Math.max(0, 20 - count(`select count(*) from appointments where business_id = '${lauraBusiness}' and status <> 'cancelled' and to_char(date, 'YYYY-MM') = '${monthKey}'`));
+const fill = Math.max(0, 5 - count(`select count(*) from appointments where business_id = '${lauraBusiness}' and status <> 'cancelled' and to_char(date, 'YYYY-MM') = '${monthKey}'`));
 for (let i = 0; i < fill; i++) {
   sql(
     `insert into appointments (business_id, client_id, service_id, professional_id, date, start_time, end_time, status, price, source)
