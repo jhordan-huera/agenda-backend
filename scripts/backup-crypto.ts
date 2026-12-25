@@ -11,6 +11,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 
 const MAGIC = Buffer.from("AGENDA360-BACKUP-1\n");
 const STORAGE_MAGIC = Buffer.from("AGENDA360-STORAGE-1\n");
+const DELTA_MAGIC = Buffer.from("AGENDA360-DELTA-1\n");
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
@@ -29,6 +30,18 @@ export function encryptBackup(sql: string, passphrase: string): Buffer {
 
 export function encryptStorage(data: Buffer, passphrase: string): Buffer {
   return encryptBytes(data, passphrase, STORAGE_MAGIC);
+}
+
+export function encryptDelta(data: Buffer, passphrase: string): Buffer {
+  return encryptBytes(data, passphrase, DELTA_MAGIC);
+}
+
+export function decryptDelta(file: Buffer, passphrase: string): Buffer {
+  return decryptBytes(file, passphrase, DELTA_MAGIC);
+}
+
+export function isDelta(file: Buffer): boolean {
+  return file.subarray(0, DELTA_MAGIC.length).equals(DELTA_MAGIC);
 }
 
 function encryptBytes(data: Buffer, passphrase: string, magic: Buffer): Buffer {

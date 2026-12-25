@@ -199,7 +199,7 @@ export function emailParts(file: Attachment, split = false): Attachment[] {
 
 async function sendByEmail(file: Attachment, summary: string[], date: string): Promise<string> {
   const storage = file.filename.endsWith(".storage.gz.enc");
-  const kind = storage ? "Storage" : "Base de datos";
+  const kind = storage ? (file.filename.includes("-incremental-") ? "Storage incremental" : "Storage completa") : "Base de datos";
   const to = env("BACKUP_EMAIL");
   if (!to) throw new BackupError("Falta BACKUP_EMAIL: la dirección que recibe las copias.");
   const { config } = await import("../src/core/config.ts");
@@ -222,7 +222,7 @@ async function sendByEmail(file: Attachment, summary: string[], date: string): P
             ...summary,
             "",
             "Guarda los adjuntos en Descargas, fuera del repositorio público.",
-            ...(groups.length > 1 ? [
+            ...(groups.length > 1 && !storage ? [
               "Reúne todos los correos de la misma hora en una carpeta vacía. No mezcles envíos.",
               "Para unir partes en Terminal, entra en esa carpeta y ejecuta según corresponda:",
               `cat ${file.filename}.part-* > ${file.filename}`,
@@ -230,6 +230,7 @@ async function sendByEmail(file: Attachment, summary: string[], date: string): P
             ] : []),
             "Desde agenda-backend, con el archivo completo en Descargas:",
             ...(storage ? [
+              "Guarda todas las partes numeradas en Descargas sin renombrarlas. El programa las reúne automáticamente.",
               `npm run backup:storage -- --extraer ~/Downloads/${file.filename}`,
               "Los archivos quedan en una carpeta privada dentro de ~/Agenda360-copias.",
             ] : [
@@ -367,11 +368,27 @@ async function main(): Promise<void> {
   // La base ya está entregada aunque la lectura o el envío de Storage falle.
   if (withStorage) {
     try {
-      const storage = await backupStorage(databaseUrl, passphrase);
-      const filename = `agenda360-${date}.storage.gz.enc`;
-      const detail = `Storage verificado: ${storage.buckets} buckets, ${storage.count} archivos, ${formatSize(storage.file.length)} cifrado.`;
+      // Solo los envíos diarios confirmados cuentan como referencia. --out es autónomo.
+      const incremental = !outDir && env("STORAGE_INCREMENTAL") === "true";
+      const storage = await backupStorage(databaseUrl, passphrase, incremental ? {
+        date, recipient: destination, force: env("STORAGE_FORCE_FULL") === "true",
+      } : undefined);
+      const { filename } = storage;
+      const detail = `Storage verificado (copia ${storage.kind}): ${storage.buckets} buckets, ${storage.count} archivos vigentes. Incluidos: ${storage.changed}. Eliminados: ${storage.removed}. Descarga de objetos: ${storage.downloaded} bytes.`;
       if (outDir) await writeFile(join(outDir, filename), storage.file, { mode: 0o600 });
-      else await sendByEmail({ filename, content: storage.file }, [detail], date);
+      else {
+        const instructions = storage.sources.length ? [
+          "Para recuperar esta fecha guarda este adjunto y los siguientes archivos completos en la misma carpeta de Descargas:",
+          ...storage.sources,
+        ] : ["Este respaldo permite recuperar todos los archivos de esta fecha por sí solo."];
+        await sendByEmail({ filename, content: storage.file }, [detail, ...instructions], date);
+        console.info(`Storage ${storage.kind}: ${storage.downloaded} bytes descargados de objetos.`);
+        try {
+          await storage.commit();
+        } catch {
+          throw new BackupError("Ambas copias enviadas. Falló el registro del inventario. La siguiente repetirá los cambios.", true);
+        }
+      }
       summary.push(detail);
       totalBytes += storage.file.length;
     } catch (error) {
