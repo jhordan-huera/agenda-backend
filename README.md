@@ -1387,17 +1387,29 @@ momento: **Actions → Copia de seguridad → Run workflow**.
    el motivo limpio (sin la URL de la base). El inicio del super admin muestra la última. Si no se
    puede anotar, la copia sigue igual. Las anotaciones de más de un año se borran.
 
-El flujo diario activa `BACKUP_STORAGE=true`. Después de entregar el SQL, usa los secretos
-`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del mismo proyecto para descargar los objetos de
-todos los buckets. Compara el inventario antes y después, verifica cada archivo tras descifrarlo y
-envía **otro correo** con el respaldo de Storage. Si falla, el job avisa y conserva el SQL ya enviado.
-Los dos respaldos son consecutivos, no una instantánea atómica. El total registrado incluye ambos.
+El flujo diario activa `BACKUP_STORAGE=true` y `STORAGE_INCREMENTAL=true`. Después de entregar el SQL,
+usa los secretos `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del mismo proyecto. El primer envío
+y el primero tras 30 días descargan todos los objetos. Entre ellos se descargan únicamente las altas
+y modificaciones según ruta, versión, ETag, fecha de actualización, tamaño y MIME. Un objeto sin
+versión ni ETag se vuelve a leer por seguridad. Las bajas se reflejan en el inventario.
+La opción **Forzar una copia completa de Storage** en Actions inicia una serie nueva. Con `--out`
+la copia es completa y no modifica la serie de correo.
 
-Cada adjunto que excede 24 500 000 bytes se divide en partes de 15 000 000 bytes como máximo.
-Un fallo de envío de un adjunto grande también activa la división. Reúne solo las partes del mismo
-envío en una carpeta vacía y sigue la orden `cat` indicada en el correo. Verifica Storage con
-`npm run backup:storage -- ~/Downloads/agenda360-AAAA-MM-DD.storage.gz.enc`. Añade `--extraer` antes
-de la ruta para recuperar los archivos y el inventario en una carpeta privada de `~/Agenda360-copias`.
+El inventario de referencia se guarda cifrado en una única fila de `agenda_backup_private.storage_state`,
+fuera de `public`. Se crea al primer uso y se actualiza solo después de que Gmail acepte todas las
+partes. Si falta, cambia el proyecto, la clave o el destinatario, se genera otra completa. El proceso
+compara el inventario antes y después de descargar y verifica los bytes incluidos tras descifrarlos.
+Un fallo en Storage genera una alerta y conserva el SQL ya enviado. Ambas copias son consecutivas
+y el tamaño registrado suma los adjuntos de esa ejecución.
+
+**Restaurar Storage.** Guarda el adjunto de la fecha elegida y todos los archivos indicados en su
+correo, sin renombrarlos, en una misma carpeta. Conserva la serie completa para poder restaurar
+cualquier día. Al superar 24 500 000 bytes o ante un fallo al enviar un adjunto grande se divide en
+partes numeradas de hasta 15 000 000 bytes. El lector reúne automáticamente las partes de Storage.
+Para SQL usa la orden `cat` del correo. Verifica Storage con
+`npm run backup:storage -- ~/Downloads/NOMBRE-DEL-ADJUNTO.storage.gz.enc` usando el nombre real
+del archivo objetivo. Añade `--extraer` antes de la ruta para recuperar los archivos y el inventario
+en una carpeta privada de `~/Agenda360-copias`. Las copias completas antiguas siguen funcionando.
 Para recuperar en otro proyecto, crea los buckets con la privacidad y restricciones de `inventario.json`
 y carga cada objeto por la API de Storage en su ruta original. Revisa las URL públicas que aún
 apunten al proyecto anterior. Elimina los archivos descifrados al terminar.
