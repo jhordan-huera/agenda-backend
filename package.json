@@ -21,6 +21,7 @@
     "db:reset-2fa": "node --env-file-if-exists=.env src/db/reset-two-factor.ts",
     "db:move-images": "node --env-file-if-exists=.env src/db/move-images-to-storage.ts",
     "backup": "node --env-file-if-exists=.env scripts/backup.ts",
+    "backup:storage": "node --env-file-if-exists=.env scripts/storage-backup.ts",
     "backup:decrypt": "node --env-file-if-exists=.env scripts/decrypt-backup.ts",
     "sync:shared": "node scripts/sync-shared.ts",
     "analytics:refresh": "node --env-file-if-exists=.env scripts/analytics-refresh.ts",

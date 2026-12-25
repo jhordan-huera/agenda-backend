@@ -91,6 +91,9 @@ jobs:
           NODE_ENV: production
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DATABASE_SSL: "true"
+          BACKUP_STORAGE: "true"
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           # Secreto (spec 009): el registro de Actions es público y muestra el valor de las variables. La
           # variable de antes vale mientras exista; al pasarla a secreto, se borra la variable.

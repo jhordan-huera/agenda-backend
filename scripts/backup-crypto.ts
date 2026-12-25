@@ -10,6 +10,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
  */
 
 const MAGIC = Buffer.from("AGENDA360-BACKUP-1\n");
+const STORAGE_MAGIC = Buffer.from("AGENDA360-STORAGE-1\n");
 const SALT_BYTES = 16;
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
@@ -23,27 +24,43 @@ function deriveKey(passphrase: string, salt: Buffer): Buffer {
 }
 
 export function encryptBackup(sql: string, passphrase: string): Buffer {
+  return encryptBytes(Buffer.from(sql, "utf8"), passphrase, MAGIC);
+}
+
+export function encryptStorage(data: Buffer, passphrase: string): Buffer {
+  return encryptBytes(data, passphrase, STORAGE_MAGIC);
+}
+
+function encryptBytes(data: Buffer, passphrase: string, magic: Buffer): Buffer {
   const salt = randomBytes(SALT_BYTES);
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv("aes-256-gcm", deriveKey(passphrase, salt), iv);
-  const encrypted = Buffer.concat([cipher.update(gzipSync(Buffer.from(sql, "utf8"), { level: 9 })), cipher.final()]);
-  return Buffer.concat([MAGIC, salt, iv, cipher.getAuthTag(), encrypted]);
+  const encrypted = Buffer.concat([cipher.update(gzipSync(data, { level: 9 })), cipher.final()]);
+  return Buffer.concat([magic, salt, iv, cipher.getAuthTag(), encrypted]);
 }
 
 export class BackupDecryptError extends Error {}
 
 export function decryptBackup(file: Buffer, passphrase: string): string {
-  if (file.length < MAGIC.length + SALT_BYTES + IV_BYTES + TAG_BYTES || !file.subarray(0, MAGIC.length).equals(MAGIC)) {
+  return decryptBytes(file, passphrase, MAGIC).toString("utf8");
+}
+
+export function decryptStorage(file: Buffer, passphrase: string): Buffer {
+  return decryptBytes(file, passphrase, STORAGE_MAGIC);
+}
+
+function decryptBytes(file: Buffer, passphrase: string, magic: Buffer): Buffer {
+  if (file.length < magic.length + SALT_BYTES + IV_BYTES + TAG_BYTES || !file.subarray(0, magic.length).equals(magic)) {
     throw new BackupDecryptError("Ese archivo no es una copia de seguridad de Agenda360.");
   }
-  let offset = MAGIC.length;
+  let offset = magic.length;
   const salt = file.subarray(offset, (offset += SALT_BYTES));
   const iv = file.subarray(offset, (offset += IV_BYTES));
   const tag = file.subarray(offset, (offset += TAG_BYTES));
   const decipher = createDecipheriv("aes-256-gcm", deriveKey(passphrase, salt), iv);
   decipher.setAuthTag(tag);
   try {
-    return gunzipSync(Buffer.concat([decipher.update(file.subarray(offset)), decipher.final()])).toString("utf8");
+    return gunzipSync(Buffer.concat([decipher.update(file.subarray(offset)), decipher.final()]));
   } catch {
     throw new BackupDecryptError("La clave no es correcta o el archivo está dañado.");
   }
