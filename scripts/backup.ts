@@ -9,7 +9,7 @@
  * 4. La envía como adjunto a BACKUP_EMAIL por Gmail (o, con --out <carpeta>, la guarda ahí).
  * 5. Avisa por ntfy: sin sonido si salió bien, urgente si falló.
  *
- * Los archivos de la historia clínica (Supabase Storage) no van en la copia: sólo la base.
+ * BACKUP_STORAGE=true añade un segundo correo cifrado con los archivos de Supabase Storage.
  * Los registros de Actions son públicos: aquí sólo se imprimen tamaños, nunca datos ni la URL.
  *
  * Variables: DATABASE_URL (o BACKUP_DATABASE_URL), DATABASE_SSL, BACKUP_PASSPHRASE, BACKUP_EMAIL,
@@ -25,12 +25,12 @@ import { join, resolve } from "node:path";
 import pg from "pg";
 import { databaseTls, isSupabaseHost, SUPABASE_ROOT_CA } from "../src/core/db/tls.ts";
 import { decryptBackup, encryptBackup, MIN_PASSPHRASE_LENGTH } from "./backup-crypto.ts";
+import { backupStorage } from "./storage-backup.ts";
 import { env, notify } from "./notify.ts";
 
-/** Gmail admite adjuntos de hasta 25 MB (con la codificación base64, unos 18 MB de archivo). */
-const MAX_EMAIL_BYTES = 18 * 1024 * 1024;
-/** Por encima, el aviso recomienda pasar a otro almacenamiento antes de llegar al límite. */
-const WARN_EMAIL_BYTES = 10 * 1024 * 1024;
+// Margen para que el mensaje MIME completo quede por debajo de 35 MB.
+const MAX_EMAIL_BYTES = 24_500_000;
+const PART_BYTES = 15_000_000;
 const TIMEZONE = "America/Guayaquil";
 
 class BackupError extends Error {
@@ -184,41 +184,78 @@ const formatSize = (bytes: number) =>
 
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: TIMEZONE }).format(new Date());
 
-async function sendByEmail(file: Buffer, fileName: string, summary: string[]): Promise<string> {
+interface Attachment { filename: string; content: Buffer }
+
+export function emailParts(file: Attachment, split = false): Attachment[] {
+  const { filename, content } = file;
+  if (!split && content.length <= MAX_EMAIL_BYTES) return [file];
+  const total = Math.ceil(content.length / PART_BYTES);
+  if (total <= 1) return [file];
+  return Array.from({ length: total }, (_, i) => ({
+    filename: `${filename}.part-${String(i + 1).padStart(4, "0")}-de-${String(total).padStart(4, "0")}`,
+    content: content.subarray(i * PART_BYTES, (i + 1) * PART_BYTES),
+  }));
+}
+
+async function sendByEmail(file: Attachment, summary: string[], date: string): Promise<string> {
+  const storage = file.filename.endsWith(".storage.gz.enc");
+  const kind = storage ? "Storage" : "Base de datos";
   const to = env("BACKUP_EMAIL");
   if (!to) throw new BackupError("Falta BACKUP_EMAIL: la dirección que recibe las copias.");
   const { config } = await import("../src/core/config.ts");
   if (!config.gmail) throw new BackupError("Faltan las credenciales de Gmail (GMAIL_*): no se puede enviar la copia.");
-  if (file.length > MAX_EMAIL_BYTES) {
-    throw new BackupError(
-      `La copia cifrada pesa ${formatSize(file.length)} y Gmail no admite adjuntos tan grandes: hay que guardar las copias en otro sitio.`,
-    );
-  }
   // Por SMTP o por la API de Gmail, como la cola de emails (GMAIL_TRANSPORT). Un adjunto grande tarda en subir.
   const { createGmailSender } = await import("../src/services/gmail-transport.ts");
   const transporter = createGmailSender(config.gmail, { timeoutMs: 120_000 });
   const recipient = config.emailRedirectTo ?? to;
+  const batch = new Date().toISOString().slice(11, 19);
+  async function deliver(groups: Attachment[]) {
+    for (const [i, group] of groups.entries()) {
+      const part = groups.length > 1 ? ` · correo ${i + 1} de ${groups.length} · ${batch} UTC` : "";
+      try {
+        await transporter.send({
+          from: { name: config.gmail!.fromName, address: config.gmail!.user },
+          to: recipient,
+          subject: `Copia de seguridad de Agenda360 · ${kind} · ${date}${part}`,
+          text: [
+            `Copia cifrada de Agenda360${part}`,
+            ...summary,
+            "",
+            "Guarda los adjuntos en Descargas, fuera del repositorio público.",
+            ...(groups.length > 1 ? [
+              "Reúne todos los correos de la misma hora en una carpeta vacía. No mezcles envíos.",
+              "Para unir partes en Terminal, entra en esa carpeta y ejecuta según corresponda:",
+              `cat ${file.filename}.part-* > ${file.filename}`,
+              "Mueve el archivo completo a Descargas.",
+            ] : []),
+            "Desde agenda-backend, con el archivo completo en Descargas:",
+            ...(storage ? [
+              `npm run backup:storage -- --extraer ~/Downloads/${file.filename}`,
+              "Los archivos quedan en una carpeta privada dentro de ~/Agenda360-copias.",
+            ] : [
+              `npm run backup:decrypt -- ~/Downloads/${file.filename}`,
+              "Restaura el SQL únicamente en una base vacía.",
+            ]),
+            "Guarda BACKUP_PASSPHRASE en el gestor de contraseñas. Borra las copias descifradas cuando termines.",
+          ].join("\n"),
+          attachments: [{ ...group, contentType: "application/octet-stream" }],
+        });
+      } catch (error) {
+        if (i > 0) throw new BackupError(`Envío incompleto: salieron ${i} de ${groups.length} correos. Repite la copia completa.`, true);
+        throw error;
+      }
+    }
+    console.info(`Gmail aceptó ${groups.length} correo(s) de ${kind}.`);
+  }
+  const groups = emailParts(file);
   try {
-    await transporter.send({
-      from: { name: config.gmail.fromName, address: config.gmail.user },
-      to: recipient,
-      subject: `Copia de seguridad de Agenda360 · ${today()}`,
-      text: [
-        "Adjunta va la copia de seguridad diaria de la base de datos de Agenda360, cifrada.",
-        "",
-        ...summary,
-        "",
-        "Para recuperarla:",
-        "1. Guarda el adjunto FUERA de la carpeta agenda-backend (p. ej. en Descargas): el repositorio es público.",
-        `2. Desde agenda-backend, ejecuta: npm run backup:decrypt -- ~/Downloads/${fileName}`,
-        "   (usa la clave BACKUP_PASSPHRASE de tu .env o te la pide). El .sql queda en ~/Agenda360-copias.",
-        "3. Restaura el .sql resultante en una base de datos VACÍA (ver el README, «Copias de seguridad»).",
-        "",
-        "Sin la clave nadie puede abrir la copia, tampoco Google. Si pierdes la clave, las copias no sirven:",
-        "guárdala también en tu gestor de contraseñas.",
-      ].join("\n"),
-      attachments: [{ filename: fileName, content: file, contentType: "application/octet-stream" }],
-    });
+    try {
+      await deliver(groups);
+    } catch (error) {
+      if (groups.length !== 1 || file.content.length <= PART_BYTES) throw error;
+      console.warn("Falló el envío del adjunto grande. Se reintenta por partes.");
+      await deliver(emailParts(file, true));
+    }
   } finally {
     transporter.close();
   }
@@ -296,7 +333,10 @@ async function main(): Promise<void> {
   const file = encryptBackup(sql, passphrase);
   // Antes de enviarla: que se pueda descifrar y quede idéntica.
   if (decryptBackup(file, passphrase) !== sql) throw new BackupError("La copia cifrada no coincide con el volcado.");
-  const fileName = `agenda360-${today()}.sql.gz.enc`;
+  const date = today();
+  const fileName = `agenda360-${date}.sql.gz.enc`;
+  const withStorage = env("BACKUP_STORAGE") === "true";
+  let totalBytes = file.length;
 
   const sizeBytes = await databaseSize(databaseUrl);
   const sizeMb = sizeBytes === null ? null : sizeBytes / 1024 / 1024;
@@ -304,7 +344,7 @@ async function main(): Promise<void> {
   const key = (table: string) => counts.get(`public.${table}`) ?? 0;
   const summary = [
     `Tablas: ${counts.size} · filas: ${totalRows} (negocios ${key("businesses")}, clientes ${key("clients")}, citas ${key("appointments")}, evoluciones clínicas ${key("clinical_notes")}).`,
-    `Tamaño: ${formatSize(file.length)} cifrada.`,
+    `SQL cifrado: ${formatSize(file.length)}.`,
     sizeMb === null
       ? "No se pudo leer el tamaño de la base."
       : `Base de datos: ${Math.round(sizeMb)} MB de ${DATABASE_LIMIT_MB} MB del plan gratis de Supabase.`,
@@ -321,12 +361,28 @@ async function main(): Promise<void> {
     destination = resolve(join(outDir, fileName));
     await writeFile(destination, file, { mode: 0o600 });
   } else {
-    destination = `email a ${await sendByEmail(file, fileName, summary)}`;
+    destination = `email a ${await sendByEmail({ filename: fileName, content: file }, summary, date)}`;
+  }
+
+  // La base ya está entregada aunque la lectura o el envío de Storage falle.
+  if (withStorage) {
+    try {
+      const storage = await backupStorage(databaseUrl, passphrase);
+      const filename = `agenda360-${date}.storage.gz.enc`;
+      const detail = `Storage verificado: ${storage.buckets} buckets, ${storage.count} archivos, ${formatSize(storage.file.length)} cifrado.`;
+      if (outDir) await writeFile(join(outDir, filename), storage.file, { mode: 0o600 });
+      else await sendByEmail({ filename, content: storage.file }, [detail], date);
+      summary.push(detail);
+      totalBytes += storage.file.length;
+    } catch (error) {
+      if (error instanceof BackupError && error.delivered) throw error;
+      throw new BackupError("SQL entregado, pero falló la copia o el envío de Storage. Revisa permisos, conexión y tamaño. Repite la copia.", true);
+    }
   }
 
   // Registro público: sólo el tamaño, el resultado y los mensajes de psql (nombres de objetos, sin datos).
   const verdict = check === null ? "sin comprobar" : check.problems.length === 0 ? "restauración comprobada" : "restauración con PROBLEMAS";
-  console.info(`Copia de seguridad: ${formatSize(file.length)} cifrada · ${verdict} · ${Date.now() - started} ms`);
+  console.info(`Copia de seguridad: ${formatSize(totalBytes)} cifrada · ${verdict} · ${Date.now() - started} ms`);
   if (outDir) console.info(`Guardada en ${destination}`);
   for (const line of [...(check?.problems ?? []), ...(check?.warnings ?? []).map((warning) => `(esperable) ${warning}`)].slice(0, 10)) {
     console.info(`  - ${line}`);
@@ -338,20 +394,17 @@ async function main(): Promise<void> {
       true,
     );
   }
-  await recordBackup(recordUrl(), { ok: true, sizeBytes: file.length, error: "" });
+  await recordBackup(recordUrl(), { ok: true, sizeBytes: totalBytes, error: "" });
   await notify({
     title: "Agenda360: copia de seguridad hecha",
     message: [
       ...summary,
       `Destino: ${outDir ? "archivo local" : destination}.`,
-      ...(file.length > WARN_EMAIL_BYTES
-        ? ["", `La copia se acerca al límite de adjuntos de Gmail (${formatSize(MAX_EMAIL_BYTES)}): conviene pasar a otro almacenamiento.`]
-        : []),
       ...(databaseFull
         ? ["", `La base pasa de ${DATABASE_WARN_MB} MB: conviene revisar qué ocupa espacio o pasar a un plan de pago de Supabase antes de llegar a ${DATABASE_LIMIT_MB} MB.`]
         : []),
     ].join("\n"),
-    priority: file.length > WARN_EMAIL_BYTES || databaseFull ? 4 : 2,
+    priority: databaseFull ? 4 : 2,
     tags: ["floppy_disk"],
   });
 }

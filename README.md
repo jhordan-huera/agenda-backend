@@ -1387,9 +1387,20 @@ momento: **Actions → Copia de seguridad → Run workflow**.
    el motivo limpio (sin la URL de la base). El inicio del super admin muestra la última. Si no se
    puede anotar, la copia sigue igual. Las anotaciones de más de un año se borran.
 
-No incluye los archivos de la historia clínica (Supabase Storage), sólo la base de datos. Si la
-copia cifrada se acerca a 10 MB, el aviso recomienda pasar a otro almacenamiento (Gmail admite
-adjuntos de unos 18 MB).
+El flujo diario activa `BACKUP_STORAGE=true`. Después de entregar el SQL, usa los secretos
+`SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` del mismo proyecto para descargar los objetos de
+todos los buckets. Compara el inventario antes y después, verifica cada archivo tras descifrarlo y
+envía **otro correo** con el respaldo de Storage. Si falla, el job avisa y conserva el SQL ya enviado.
+Los dos respaldos son consecutivos, no una instantánea atómica. El total registrado incluye ambos.
+
+Cada adjunto que excede 24 500 000 bytes se divide en partes de 15 000 000 bytes como máximo.
+Un fallo de envío de un adjunto grande también activa la división. Reúne solo las partes del mismo
+envío en una carpeta vacía y sigue la orden `cat` indicada en el correo. Verifica Storage con
+`npm run backup:storage -- ~/Downloads/agenda360-AAAA-MM-DD.storage.gz.enc`. Añade `--extraer` antes
+de la ruta para recuperar los archivos y el inventario en una carpeta privada de `~/Agenda360-copias`.
+Para recuperar en otro proyecto, crea los buckets con la privacidad y restricciones de `inventario.json`
+y carga cada objeto por la API de Storage en su ruta original. Revisa las URL públicas que aún
+apunten al proyecto anterior. Elimina los archivos descifrados al terminar.
 
 **Recuperar una copia** (este repositorio es público: ni la copia ni el `.sql` deben quedar dentro):
 

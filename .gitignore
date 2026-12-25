@@ -18,5 +18,7 @@ dist/
 # Sin "*.sql" a secas: db/migrations son .sql.
 /agenda360-*.sql
 *.sql.gz.enc
+*.storage.gz.enc
+*.gz.enc.part-*
 *.sql.gz
 /backups/
