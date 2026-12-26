@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { authorizeSuperAdmin, parseInput, type RequestContext } from "../../core/context.ts";
 import { one, pool } from "../../core/db/pool.ts";
+import { AppError } from "../../core/http/errors.ts";
 import type { ProspectOptions } from "../../shared/types/index.ts";
 
 /**
@@ -21,11 +22,13 @@ const label = (what: string, max = 40) =>
     .max(max, `El nombre de ${what} es muy largo: hasta ${max} letras.`)
     .refine((name) => !/[,"\r\n]/.test(name), `El nombre de ${what} no puede llevar comas ni comillas.`);
 
+const messageText = z.string().trim().min(1, "Escribe el mensaje.").max(2_000, "El mensaje es muy largo: hasta 2.000 letras.");
 const statusSchema = z.strictObject({
   name: label("un estado"),
   color: z.string().regex(/^#[0-9a-f]{6}$/i, "Elige el color otra vez.").nullable(),
   highlighted: z.boolean(),
   closed: z.boolean(),
+  followUpMessages: z.array(messageText).max(5, "Hasta 5 mensajes de seguimiento por estado.").optional(),
   followUp: z
     .strictObject({
       step: z.string().trim().min(1, "Escribe el próximo paso, o quítalo.").max(200, "El próximo paso es muy largo."),
@@ -52,7 +55,7 @@ const optionsSchema: z.ZodType<ProspectOptions> = z
         z.strictObject({
           name: label("un mensaje", 60),
           words: z.array(z.string().trim().min(2, "Cada palabra lleva al menos 2 letras.").max(30, "Una palabra es muy larga.")).max(20, "Son demasiadas palabras: hasta 20."),
-          text: z.string().trim().min(1, "Escribe el mensaje.").max(2_000, "El mensaje es muy largo: hasta 2.000 letras."),
+          text: messageText,
         }),
       )
       .max(20, "Son demasiados mensajes: hasta 20."),
@@ -75,7 +78,11 @@ const optionsSchema: z.ZodType<ProspectOptions> = z
     for (const kind of options.noteKinds) if (kind.status !== null && !known(kind.status)) wrong(`Elige a qué estado pasa «${kind.name}».`);
     for (const status of options.statuses) if (status.closed && status.followUp) wrong(`«${status.name}» cierra: no lleva próximo paso.`);
     if (options.messages.filter((message) => message.words.length === 0).length !== 1) wrong("Deja un solo mensaje sin palabras: el de las demás especialidades.");
-    for (const { name, text } of options.messages) {
+    const followUps = options.statuses.flatMap(({ name, followUpMessages = [] }) => {
+      if (repeated(followUpMessages)) wrong(`Hay mensajes de seguimiento repetidos en «${name}».`);
+      return followUpMessages.map((text) => ({ name, text }));
+    });
+    for (const { name, text } of [...options.messages, ...followUps]) {
       const unknown = text.match(/\{[^{}\s]{1,30}\}/g)?.find((mark) => !PLACEHOLDERS.includes(mark));
       if (unknown) wrong(`En el mensaje «${name}», ${unknown} no existe. Usa ${PLACEHOLDERS.join(" o ")}.`);
     }
@@ -95,6 +102,13 @@ export async function readOptions(ctx: RequestContext): Promise<ProspectOptions>
 export async function saveOptions(ctx: RequestContext, input: unknown): Promise<ProspectOptions> {
   authorizeSuperAdmin(ctx);
   const options = parseInput(optionsSchema, input);
-  await pool.query("update prospects_options set options = $1, updated_at = now()", [JSON.stringify(options)]);
+  // Una pestaña de la versión anterior no conoce los seguimientos y los borraría al guardar.
+  const hasField = options.statuses.some((status) => status.followUpMessages !== undefined);
+  const saved = await pool.query(
+    `update prospects_options set options = $1, updated_at = now()
+     where $2::boolean or not jsonb_path_exists(options, '$.statuses[*].followUpMessages')`,
+    [JSON.stringify(options), hasField],
+  );
+  if (!saved.rowCount) throw new AppError("conflict", "Recarga la página para conservar los mensajes de seguimiento.");
   return options;
 }

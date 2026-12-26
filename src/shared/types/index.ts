@@ -3079,6 +3079,8 @@ export interface ProspectStatusOption {
   closed: boolean;
   /** Lo que sigue y en cuántos días: se pone solo. null: nada. */
   followUp: { step: string; days: number } | null;
+  /** Borradores por orden de uso. Sin ellos se escribe a mano. */
+  followUpMessages?: string[];
 }
 
 /** Lo que el dueño configura de los prospectos (spec 078). Está en la base; el código no trae ninguna lista. */
