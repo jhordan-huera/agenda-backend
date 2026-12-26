@@ -29,6 +29,13 @@ ok(
 );
 ok(born.statuses[2].followUp?.days === 7 && born.noteKinds.some((kind) => kind.name === "No respondió" && kind.status === "No respondió"), "con su próximo paso y su anotación");
 ok(born.priorities.join() === "Alta,Media,Baja" && born.messages.length === 6 && born.messages.at(-1)?.words.length === 0, "las prioridades y los mensajes");
+ok(born.statuses[1].followUpMessages?.length === 3 && born.statuses[2].followUpMessages?.length === 1, "seguimientos para retomar y para cerrar");
+ok(born.statuses.filter((status) => status.closed).every((status) => !status.followUpMessages?.length), "sin seguimientos al cerrar");
+const legacy = { ...born, statuses: born.statuses.map(({ followUpMessages, ...status }) => status) };
+ok((await admin("PUT", O, legacy)).status === 409 && isDeepStrictEqual(await read(), born), "una pestaña anterior no borra los seguimientos");
+const custom = structuredClone(born);
+custom.statuses[1].followUpMessages = ["Hola, {nombre}. Soy {remitente}. ¿Tiene un minuto?"];
+ok((await admin("PUT", O, custom)).status === 200 && isDeepStrictEqual(await read(), custom), "personalizar el seguimiento conserva la presentación");
 let r = await admin("PUT", O, born);
 ok(r.status === 200 && isDeepStrictEqual(r.body, born) && isDeepStrictEqual(await read(), born), "lo que trae la migración se puede guardar tal cual", r.body);
 ok((await ricardo("GET", O)).status === 403 && (await ricardo("PUT", O, born)).status === 403 && (await ricardo("POST", `${P}/sheet/statuses`)).status === 403, "el propietario no (403)");
@@ -53,6 +60,9 @@ const bad: [string, Partial<ProspectOptions>, RegExp][] = [
   ["ningún mensaje para las demás", { messages: born.messages.slice(0, 2) }, /sin palabras/],
   ["dos mensajes para las demás", { messages: [...born.messages, { name: "Otro", words: [], text: "Hola" }] }, /sin palabras/],
   ["un dato que no existe en el mensaje", { messages: [{ name: "Las demás", words: [], text: "Hola, {apellido}" }] }, /\{apellido\}/],
+  ["seguimientos repetidos", { statuses: [{ ...first, followUpMessages: ["Hola", " HOLA "] }, ...born.statuses.slice(1)] }, /repetidos/],
+  ["seguimiento vacío", { statuses: [{ ...first, followUpMessages: ["  "] }, ...born.statuses.slice(1)] }, /Escribe el mensaje/],
+  ["marcador desconocido en el seguimiento", { statuses: [{ ...first, followUpMessages: ["Hola, {apellido}"] }, ...born.statuses.slice(1)] }, /apellido/],
   ["un campo de más", { extra: 1 } as Partial<ProspectOptions>, /./],
 ];
 for (const [what, change, text] of bad) {
