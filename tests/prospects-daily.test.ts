@@ -124,6 +124,10 @@ sql("delete from panel_notices where kind = 'prospects_today'");
 ok((await ask(cronKey)).body.status === "empty" && notices() === "" && notified() === today, "sin nadie para hoy, no molesta");
 ok(sql("select count(*) from audit_logs where action like '%prospect%'") === "0", "nada en la actividad");
 
+// La base es la misma para todas las suites: la hoja no se queda conectada para la siguiente.
+await admin("DELETE", "/admin/prospects/sheet");
+ok(sql("select count(*) from prospects_sheet") === "0", "la hoja queda desconectada para la suite que sigue");
+
 api.stop();
 push.close();
 ntfy.close();
