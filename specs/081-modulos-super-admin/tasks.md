@@ -25,8 +25,15 @@
 - [X] T016 Usuarios.
 - [X] T017 Categorías.
 - [X] T018 `check:admin-modules` y recorrido de 280 a 2560 px, en claro y en oscuro.
-- [ ] T019 Publicar (cuando el dueño lo pida), con la migración antes.
+- [X] T019 Publicar (cuando el dueño lo pida), con la migración antes.
 
 ## Parte 3
 
-- [ ] Actividad, WhatsApp, Configuración y Base de datos.
+- [X] T020 Las cifras por día de Actividad y de WhatsApp, con su prueba.
+- [X] T021 Filtros en una línea en todas las listas.
+- [X] T022 Actividad.
+- [X] T023 WhatsApp.
+- [X] T024 Configuración por partes y «Estado de la plataforma».
+- [X] T025 Base de datos.
+- [X] T026 Recorrido de 280 a 2560 px, en claro y en oscuro, y todas las pruebas.
+- [ ] T027 Publicar (cuando el dueño lo pida).

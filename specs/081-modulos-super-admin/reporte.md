@@ -2,8 +2,9 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Parte 1, publicada (2026-12-29, PR back #132, front #129). Parte 2, en `dev`, sin publicar · **Repos**: los dos · **Migración**: la parte 1,
-ninguna; la 2, `076_cuentas_por_dia.sql`
+**Estado**: Parte 1, publicada (2026-12-29, PR back #132, front #129). Parte 2, publicada (2026-12-29, PR back #133, front #130). Parte 3,
+en `dev`, sin publicar · **Repos**: los dos · **Migración**: sólo la
+parte 2, `076_cuentas_por_dia.sql`
 
 ## Parte 1
 
@@ -60,3 +61,23 @@ Pasan todas las suites del backend y las 27 comprobaciones del front.
 
 **Publicación:** primero la migración 076, después el PR del backend y, cuando esté arriba, el del front. Sin variables. La gráfica de cada día
 empieza el día en que se publique y sale con 3 días.
+
+## Parte 3
+
+Actividad, WhatsApp, Configuración y Base de datos, en el mismo estilo, y los filtros de todas las listas en una línea.
+
+| Requisito | Resultado | Cómo se comprobó |
+|---|---|---|
+| RF-008 – De 280 a 2560 px | Cumple | Las cuatro páginas en 8 anchos, también a 1222 × 865, y en oscuro |
+| RF-012 – Sólo cantidades por día | Cumple | `admin-days.test.ts` |
+| RF-013 – El estado de la plataforma | Cumple | `check:admin-modules` |
+| CE-002 – Nada se pierde | Cumple | 19 casos en local: pestañas, filtros, partes, chat en el celular, detalle técnico, API anterior y fallas |
+
+Pasan todas las suites del backend y las 27 comprobaciones del front.
+
+**Cambios respecto a la propuesta**
+
+- **Base de datos:** lo técnico (tablas, consultas y archivos) queda en «Ver el detalle técnico», entero.
+- **Configuración:** en el celular, las partes se eligen con un selector.
+
+**Publicación:** el PR del backend y, cuando esté arriba, el del front. Sin migración ni variables.

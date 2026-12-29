@@ -2,11 +2,12 @@
 
 **Carpeta**: `specs/081-modulos-super-admin` (rama de trabajo: `dev`) · **Creada**: 2026-12-29
 
-**Estado**: Aprobada por el dueño del producto (2026-12-29); parte 1, publicada (PR back #132, front #129); parte 2, en `dev`
+**Estado**: Aprobada por el dueño del producto (2026-12-29); parte 1, publicada (PR back #132, front #129); parte 2, publicada (PR back #133, front #130); parte 3,
+en `dev`
 
 **Repos**:
 - **agenda-front:** las pantallas de `/admin`.
-- **agenda-backend:** las cifras que faltan. La parte 1 no lleva migración; la 2 lleva la 076.
+- **agenda-backend:** las cifras que faltan. Sólo la parte 2 lleva migración, la 076.
 - **La beta:** no lo lleva.
 
 **Depende de**: el Resumen (spec 080), Cobros (068 y 069), la analítica (016, 057 y 066) y Prospectos (075 a 079).
@@ -59,6 +60,16 @@ maneja el super admin». Vio las 12 propuestas y las aprobó. Se hacen en tres p
   lista dice cuándo entró cada una y se exporta.
 - **Categorías:** los negocios y las citas de 30 días por tipo, cuántas se usan, las que llevan historia clínica y la lista.
 
+## Escenarios de la parte 3 *(obligatorio)*
+
+- **Actividad:** las acciones, los emails y los intentos fallidos de hoy, y los últimos 14 días. Las tarjetas abren su pestaña. Los filtros van
+  en una línea.
+- **WhatsApp:** los mensajes enviados y no enviados en el mes, cuántos profesionales respondieron y lo de hoy frente al tope. El chat, igual.
+- **Configuración:** siete partes, cada una con su dirección, y arriba el «Estado de la plataforma», que lleva a donde se arregla lo que falta.
+  Cambiar de parte no pierde lo que se estaba escribiendo.
+- **Base de datos:** cuánto ocupa y cómo creció, cuándo se llenaría, qué hacer, qué ocupa más y qué se borra solo. Lo técnico, en un desplegable.
+- **Filtros de todas las listas:** en una línea, con selectores, y los nombres de los negocios enteros (pedido del dueño, 2026-12-29).
+
 ### Casos límite
 
 - **La API anterior** (en la ventana de publicación): lo que no trae no se muestra; el resto funciona.
@@ -81,8 +92,10 @@ maneja el super admin». Vio las 12 propuestas y las aprobó. Se hacen en tres p
 - **RF-010:** de quién entra cada día sólo se guarda la cantidad, sin el super admin y en la hora de Ecuador, 400 días. Con menos de 3 días
   contados, la gráfica lo dice.
 - **RF-011:** el ingreso por plan suma las mensualidades de los negocios activos (RF-001).
+- **RF-012:** las cifras de Actividad y de WhatsApp son sólo cantidades por día, en la hora de Ecuador: sin nombres, teléfonos ni textos.
+- **RF-013:** el estado dice si falta la clave del aviso de prospectos, nunca la clave. Lo que no se pudo leer no sale.
 
 ## Criterios de éxito *(obligatorio)*
 
 - **CE-001:** a 1222 × 865, la primera pantalla de cada módulo muestra sus cifras y una gráfica entera.
-- **CE-002:** nada de lo que se podía hacer en los cuatro módulos se pierde.
+- **CE-002:** nada de lo que se podía hacer en los módulos se pierde.

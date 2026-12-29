@@ -465,6 +465,7 @@ async function systemHealth(): Promise<PlatformStats["health"]> {
     backup: backup ?? null,
     database: database ? { sizeBytes: Math.round(database.sizeBytes), limitBytes: config.databaseLimitBytes } : null,
     security: { failedLogins24h: row!.failedLogins, accountsOnAlert: row!.accountsOnAlert },
+    prospectsKey: config.prospectsCron !== null,
     emailsByDay: emailDays,
   };
 }

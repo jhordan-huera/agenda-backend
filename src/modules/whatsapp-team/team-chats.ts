@@ -1,7 +1,8 @@
 import { authorizeSuperAdmin, type RequestContext } from "../../core/context.ts";
-import { isUuid, many, pool } from "../../core/db/pool.ts";
+import { isUuid, many, one, pool } from "../../core/db/pool.ts";
 import { AppError } from "../../core/http/errors.ts";
-import type { WhatsAppTeamChat, WhatsAppTeamConversation, WhatsAppTeamMessage } from "../../shared/types/index.ts";
+import { DEFAULT_TIMEZONE } from "../../shared/lib/constants/app.ts";
+import type { WhatsAppTeamChat, WhatsAppTeamConversation, WhatsAppTeamMessage, WhatsAppTeamMonth } from "../../shared/types/index.ts";
 import { prepare, type QueuedMessage } from "./team-pass.ts";
 import { maskPhone, normalizePhone } from "./team-phone.ts";
 
@@ -74,6 +75,41 @@ async function loadChats(professionalId: string | null): Promise<WhatsAppTeamCha
 export async function teamChats(ctx: RequestContext): Promise<WhatsAppTeamChat[]> {
   authorizeSuperAdmin(ctx);
   return loadChats(null);
+}
+
+/** Los mensajes de este mes por día (spec 081), en la hora de Ecuador: los que salieron, los que fallaron y los que respondieron. */
+export async function teamMonth(ctx: RequestContext): Promise<WhatsAppTeamMonth> {
+  authorizeSuperAdmin(ctx);
+  const month = `date_trunc('month', now() at time zone $1)`;
+  const [days, people] = await Promise.all([
+    many<WhatsAppTeamMonth["days"][number]>(
+      pool,
+      `with days as (select generate_series(${month}::date, (now() at time zone $1)::date, interval '1 day')::date as day),
+            m as (
+              select (coalesce(sent_at, created_at) at time zone $1)::date as day,
+                     count(*) filter (where status = 'sent' and kind <> 'received')::int as sent,
+                     count(*) filter (where status = 'failed')::int as failed,
+                     count(*) filter (where kind = 'received')::int as received
+                from whatsapp_team_messages
+               where coalesce(sent_at, created_at) >= ${month} at time zone $1
+               group by 1
+            )
+       select d.day as date, coalesce(m.sent, 0) as sent, coalesce(m.failed, 0) as failed, coalesce(m.received, 0) as received
+         from days d left join m on m.day = d.day
+        order by d.day`,
+      [DEFAULT_TIMEZONE],
+    ),
+    one<Pick<WhatsAppTeamMonth, "reached" | "replied">>(
+      pool,
+      `select count(*) filter (where sent)::int as reached, count(*) filter (where sent and received)::int as replied
+         from (select bool_or(status = 'sent' and kind <> 'received') as sent, bool_or(kind = 'received') as received
+                 from whatsapp_team_messages
+                where professional_id is not null and coalesce(sent_at, created_at) >= ${month} at time zone $1
+                group by professional_id) people`,
+      [DEFAULT_TIMEZONE],
+    ),
+  ]);
+  return { days, ...people! };
 }
 
 /** Una conversación, del más viejo al más nuevo y lo que está en cola al final, con el texto que saldría ahora. */

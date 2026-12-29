@@ -11,6 +11,7 @@ DELETE /api/businesses/:businessId/team/:userId
 DELETE /api/patient/account
 GET /
 GET /api
+GET /api/admin/activity/days
 GET /api/admin/analytics
 GET /api/admin/analytics/months
 GET /api/admin/audit-logs
@@ -43,6 +44,7 @@ GET /api/admin/whatsapp
 GET /api/admin/whatsapp-team
 GET /api/admin/whatsapp-team/chats
 GET /api/admin/whatsapp-team/chats/:professionalId
+GET /api/admin/whatsapp-team/days
 GET /api/auth/session
 GET /api/auth/two-factor
 GET /api/businesses/:businessId
