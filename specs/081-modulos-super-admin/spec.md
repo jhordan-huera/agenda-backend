@@ -2,11 +2,11 @@
 
 **Carpeta**: `specs/081-modulos-super-admin` (rama de trabajo: `dev`) · **Creada**: 2026-12-29
 
-**Estado**: Aprobada por el dueño del producto (2026-12-29); parte 1 en `dev`, sin publicar
+**Estado**: Aprobada por el dueño del producto (2026-12-29); parte 1, publicada (PR back #132, front #129); parte 2, en `dev`
 
 **Repos**:
 - **agenda-front:** las pantallas de `/admin`.
-- **agenda-backend:** las cifras que faltan. La parte 1 no lleva migración.
+- **agenda-backend:** las cifras que faltan. La parte 1 no lleva migración; la 2 lleva la 076.
 - **La beta:** no lo lleva.
 
 **Depende de**: el Resumen (spec 080), Cobros (068 y 069), la analítica (016, 057 y 066) y Prospectos (075 a 079).
@@ -49,6 +49,16 @@ maneja el super admin». Vio las 12 propuestas y las aprobó. Se hacen en tres p
 3. **Entonces** ve cómo terminaron las citas, y «Sin cerrar» lo lleva a «Comparar».
 4. **Entonces** las cinco pestañas siguen igual.
 
+## Escenarios de la parte 2 *(obligatorio)*
+
+- **Calendario:** las citas del mes o de la semana frente al periodo anterior, el promedio, el día más lleno y hoy; el mes con su intensidad,
+  la tarjeta grande con los negocios de un día y las citas por día de la semana. Un día abre su panel, como antes.
+- **Planes:** cada plan con su precio, sus negocios, lo que deja al mes y lo que incluye; el ingreso por plan y los precios, que se cambian con
+  «Editar». Las solicitudes sin responder, arriba.
+- **Usuarios:** las cuentas, las que entraron en la semana, las que no tienen negocio (filtra la lista), cuántas entran cada día y por rol. La
+  lista dice cuándo entró cada una y se exporta.
+- **Categorías:** los negocios y las citas de 30 días por tipo, cuántas se usan, las que llevan historia clínica y la lista.
+
 ### Casos límite
 
 - **La API anterior** (en la ventana de publicación): lo que no trae no se muestra; el resto funciona.
@@ -68,6 +78,9 @@ maneja el super admin». Vio las 12 propuestas y las aprobó. Se hacen en tres p
 - **RF-007:** los colores salen de la paleta del panel; ámbar, rojo y verde, sólo donde significan algo y siempre con su texto.
 - **RF-008:** en el celular todo va en tarjetas y nada se sale, de 280 a 2560 px. Se mide también a 1222 × 865.
 - **RF-009:** sin datos de pacientes.
+- **RF-010:** de quién entra cada día sólo se guarda la cantidad, sin el super admin y en la hora de Ecuador, 400 días. Con menos de 3 días
+  contados, la gráfica lo dice.
+- **RF-011:** el ingreso por plan suma las mensualidades de los negocios activos (RF-001).
 
 ## Criterios de éxito *(obligatorio)*
 

@@ -1,10 +1,11 @@
-# Reporte: los módulos del super admin, parte 1
+# Reporte: los módulos del super admin
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Parte 1 en `dev`, sin publicar · **Fecha**: 2026-12-29 · **Repos**: los dos · **Migración**: ninguna
+**Estado**: Parte 1, publicada (2026-12-29, PR back #132, front #129). Parte 2, en `dev`, sin publicar · **Repos**: los dos · **Migración**: la parte 1,
+ninguna; la 2, `076_cuentas_por_dia.sql`
 
-## Resumen
+## Parte 1
 
 Negocios, Cobros, Prospectos y Analítica siguen el estilo del Resumen: las cifras con su mini gráfica, las gráficas y la lista.
 
@@ -37,3 +38,25 @@ Pasan todas las suites del backend y las 26 comprobaciones del front.
 1. PR `dev` → `main` del backend y, cuando esté arriba, el del front: la API de antes no acepta «Significa que respondió». Sin migración ni
    variables.
 2. Las gráficas por día salen cuando el cron vuelve a preparar la foto, en su próxima pasada después de las 06:00.
+
+## Parte 2
+
+Calendario, Planes, Usuarios y Categorías, en el mismo estilo.
+
+| Requisito | Resultado | Cómo se comprobó |
+|---|---|---|
+| RF-008 – De 280 a 2560 px | Cumple | Las cuatro páginas en 10 anchos, también a 1222 × 865, y en oscuro |
+| RF-010 – Cuántas cuentas entran cada día | Cumple | `account-days.test.ts`: cada una una vez, sin el super admin, en la hora de Ecuador y sin guardar quiénes |
+| RF-011 – El ingreso por plan | Cumple | `check:admin-modules` |
+| CE-002 – Nada se pierde | Cumple | 16 casos en local: paneles, precios, solicitudes, exportar, API anterior y fallas |
+
+Pasan todas las suites del backend y las 27 comprobaciones del front.
+
+**Cambios respecto a la propuesta**
+
+- **Planes:** la tarjeta grande es la del plan de pago con más negocios.
+- **Usuarios:** «Entraron esta semana» y «Sin negocio» llevan una barra con su parte: no se guarda su historia.
+- **Categorías:** conserva editar y eliminar en cada fila.
+
+**Publicación:** primero la migración 076, después el PR del backend y, cuando esté arriba, el del front. Sin variables. La gráfica de cada día
+empieza el día en que se publique y sale con 3 días.

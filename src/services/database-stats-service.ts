@@ -82,6 +82,7 @@ export const QUERY_TEXT_MAX = 160;
  * - rate_limits: al vencer cada cuenta (deleteExpiredRateLimits);
  * - backup_runs: BACKUP_RUNS_DAYS = 365 (scripts/backup.ts);
  * - database_stats: DATABASE_STATS_KEEP_DAYS = 400 (esta foto diaria);
+ * - daily_active_accounts: KEEP_DAYS = 400 (saveAccountDay, spec 081);
  * - calendar_invites: se borran en cascada con su cita o su agenda (migración 048);
  * - waitlist_entries: WAITLIST_KEEP_CLOSED_DAYS = 30 después de cerrarse; waitlist_freed_slots: 2 días después de
  *   procesarse (queueWaitlistOffers, spec 047);
@@ -158,6 +159,7 @@ export const TABLE_INFO: Record<string, { label: string; retention: string }> = 
   analytics_snapshots: { label: "Fotos de la analítica", retention: "30 días" },
   analytics_month_snapshots: { label: "Fotos de la analítica por mes", retention: "Nunca" },
   database_stats: { label: "Historial del tamaño de la base", retention: "400 días" },
+  daily_active_accounts: { label: "Cuántas cuentas entran cada día", retention: "400 días" },
   backup_runs: { label: "Copias de seguridad registradas", retention: "1 año" },
   platform_settings: { label: "Configuración de la plataforma", retention: "Nunca (una fila)" },
   schema_migrations: { label: "Migraciones aplicadas", retention: "Nunca" },

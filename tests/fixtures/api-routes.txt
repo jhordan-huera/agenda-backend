@@ -38,6 +38,7 @@ GET /api/admin/referral-rewards
 GET /api/admin/stats
 GET /api/admin/users
 GET /api/admin/users/:userId
+GET /api/admin/users/days
 GET /api/admin/whatsapp
 GET /api/admin/whatsapp-team
 GET /api/admin/whatsapp-team/chats
