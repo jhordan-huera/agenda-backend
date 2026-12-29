@@ -391,6 +391,49 @@ console.log("Las mensualidades (spec 029)");
   insert("due", 4);
   overview = await stats();
   ok(overview.billing?.inReview === 1 && overview.billing.overdue === 1, "cuenta 1 comprobante por revisar y 1 atrasado (no el que sigue «Por pagar»)", overview.billing);
+  // Spec 080: de quién es lo más antiguo sin resolver.
+  ok(
+    overview.billing?.oldest?.inReview?.business.id === clinicId && overview.billing.oldest.inReview.amount === 9.99 && overview.billing.oldest.inReview.daysLate === 40,
+    "dice de quién es el comprobante que más espera, cuánto es y cuántos días lleva (spec 080)",
+    overview.billing?.oldest,
+  );
+  ok(overview.billing?.oldest?.overdue?.daysLate === 5, "y el atrasado, no el que sigue «Por pagar»", overview.billing?.oldest);
+  sql(`delete from billing_charges where business_id = '${clinicId}'`);
+}
+
+console.log("Lo cobrado (spec 080)");
+{
+  const start = (await stats()).billing!;
+  ok(
+    start.paid?.byMonth.length === 6 && start.paid.byMonth.at(-1)!.month === before.growth.from.slice(0, 7) && start.paid.byMonth.at(-2)!.month === before.growth.previousFrom.slice(0, 7),
+    "trae seis meses, el actual al final",
+    start.paid,
+  );
+  ok(start.oldest?.inReview === null && start.oldest.overdue === null, "sin cobros abiertos, no hay ninguno que resolver", start.oldest);
+  let day = 0;
+  const pay = (at: string, amount: number, status = "paid") =>
+    sql(`insert into billing_charges (business_id, due_date, base_amount, amount, status, paid_method, paid_at)
+         values ('${clinicId}', '2020-01-01'::date + ${day++}, ${amount}, ${amount}, '${status}', ${status === "paid" ? `'transfer', '${at}'` : "null, null"})`);
+  pay(instant("current"), 10.5);
+  pay(instant("previous"), 7);
+  const outside = instant("outside");
+  // Un día después del periodo, para no depender de la hora: si cae en este mes, no hay fuera de periodo que probar.
+  const nextDay = outside && sql(`select '${outside}'::timestamptz + interval '1 day'`);
+  const isOutside = Boolean(nextDay) && sql(`select to_char('${nextDay}'::timestamptz at time zone 'America/Guayaquil', 'YYYY-MM')`) === before.growth.previousFrom.slice(0, 7);
+  if (isOutside) pay(nextDay, 100);
+  pay("", 50, "void");
+  const now = (await stats()).billing!;
+  const cents = (value: number) => Math.round(value * 100);
+  ok(cents(now.paid!.current - start.paid!.current) === 1050, "suma lo confirmado este mes, sin lo anulado", now.paid);
+  ok(cents(now.paid!.previous - start.paid!.previous) === 700, "y lo compara con los mismos días del mes pasado", now.paid);
+  ok(
+    cents(now.paid!.byMonth.at(-2)!.amount - start.paid!.byMonth.at(-2)!.amount) === (isOutside ? 10700 : 700),
+    "el mes pasado sale entero en los seis meses",
+    now.paid,
+  );
+  const month = (await admin("GET", `/admin/billing?month=${before.growth.from.slice(0, 7)}`)).body;
+  ok(cents(month.amounts.paid) === cents(now.paid!.current), "es lo mismo que «Cobrado» en Cobros", [month.amounts, now.paid]);
+  ok(JSON.stringify(now.next ?? null) === JSON.stringify(month.upcoming[0] ?? null), "y el próximo cobro es el primero de «Próximos cobros»", [now.next, month.upcoming[0]]);
   sql(`delete from billing_charges where business_id = '${clinicId}'`);
 }
 

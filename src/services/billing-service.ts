@@ -41,6 +41,8 @@ import type {
   ISODate,
   PlanId,
   PlanPrices,
+  PlatformBilling,
+  PlatformBillingCharge,
 } from "../shared/types/index.ts";
 import { logAudit } from "../core/audit.ts";
 import { authorize, authorizeSuperAdmin, parseInput, type Actor, type AuditActor, type RequestContext } from "../core/context.ts";
@@ -580,6 +582,61 @@ export async function billingCounts(db: Db): Promise<{ inReview: number; overdue
     [BILLING_OVERDUE_DAYS],
   );
   return { inReview: row?.inReview ?? 0, overdue: row?.overdue ?? 0 };
+}
+
+/** Los meses de «Cobrado por mes» en el Resumen (spec 080), con el actual. */
+const PAID_MONTHS = 6;
+
+/**
+ * Los cobros en el Resumen de /admin (spec 080): las cifras de billingCounts, lo cobrado (como «Cobrado» en Cobros: por el día
+ * del pago en la zona del negocio), de quién es lo más antiguo sin resolver y el próximo cobro. `at`: el momento.
+ */
+export async function billingOverview(db: Db, at: Date = new Date()): Promise<PlatformBilling> {
+  const today = todayIn(DEFAULT_TIMEZONE, at);
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const previousStart = addMonthsISO(monthStart, -1);
+  // Los mismos días del mes pasado; si fue más corto, el mes entero.
+  const sameDay = addDaysISO(previousStart, daysBetween(monthStart, today));
+  const previousTo = sameDay < monthStart ? sameDay : endOfMonthISO(previousStart);
+  const months = Array.from({ length: PAID_MONTHS }, (_, index) => addMonthsISO(monthStart, index + 1 - PAID_MONTHS).slice(0, 7));
+  const oldest = (filter: "in_review" | "overdue") =>
+    one<PlatformBillingCharge>(
+      db,
+      `select json_build_object('id', b.id, 'name', b.name) as business, c.amount, greatest(0, ${DAYS_SINCE_SQL}) as "daysLate"
+         from billing_charges c join businesses b on b.id = c.business_id
+        where ${FILTER_SQL[filter]}
+        order by c.due_date, b.name
+        limit 1`,
+      [at.toISOString()],
+    );
+  const [counts, paid, previous, inReview, overdue, upcoming] = await Promise.all([
+    billingCounts(db),
+    many<{ month: string; amount: number }>(
+      db,
+      `select to_char(${MONTH_DATE_SQL}, 'YYYY-MM') as month, sum(c.amount) as amount
+         from billing_charges c join businesses b on b.id = c.business_id
+        where c.status = 'paid' and ${MONTH_DATE_SQL} >= $1::date
+        group by 1`,
+      [`${months[0]}-01`],
+    ),
+    one<{ amount: number }>(
+      db,
+      `select coalesce(sum(c.amount), 0) as amount
+         from billing_charges c join businesses b on b.id = c.business_id
+        where c.status = 'paid' and ${MONTH_DATE_SQL} between $1::date and $2::date`,
+      [previousStart, previousTo],
+    ),
+    oldest("in_review"),
+    oldest("overdue"),
+    upcomingCharges(db, at),
+  ]);
+  const byMonth = months.map((month) => ({ month, amount: paid.find((row) => row.month === month)?.amount ?? 0 }));
+  return {
+    ...counts,
+    paid: { current: byMonth.at(-1)!.amount, previous: previous?.amount ?? 0, byMonth },
+    oldest: { inReview, overdue },
+    next: upcoming[0] ?? null,
+  };
 }
 
 /* --------------------------------------------------------- El comprobante -- */

@@ -70,7 +70,7 @@ import { discardTemporaryPasswords } from "./password-recovery.ts";
 import { discardedEmailSql, emailQuotaStatus } from "./email-limits.ts";
 import { ADMIN_AUDIT_QUERY, parseAuditFilters, queryAuditLogs } from "./activity-service.ts";
 import { businessAnalytics } from "./analytics-service.ts";
-import { adminBusinessBilling, billingCounts, ensureBillingSchedule, voidSuspendedCharges } from "./billing-service.ts";
+import { adminBusinessBilling, billingCounts, billingOverview, ensureBillingSchedule, voidSuspendedCharges } from "./billing-service.ts";
 import { findTeamMember, listTeamMembers } from "./account-service.ts";
 import { logAudit } from "../core/audit.ts";
 import { insertBusiness, isSlugTaken } from "./business-factory.ts";
@@ -531,8 +531,8 @@ export const adminService = {
       ).then((row) => row!),
       platformGrowth(),
       systemHealth(),
-      // El cobro de las mensualidades (spec 029): comprobantes por revisar y cobros atrasados.
-      billingCounts(pool),
+      // Los cobros (specs 029 y 080): lo que falta por resolver, lo cobrado y el próximo cobro.
+      billingOverview(pool),
     ]);
     // El reparto por plan, sólo con los activos: va junto a «N negocios activos» (spec 015).
     const businessesByPlan = Object.fromEntries(PLANS.map((plan) => [plan.id, 0])) as Record<PlanId, number>;
