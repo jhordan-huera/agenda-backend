@@ -131,6 +131,9 @@ const envSchema = z.object({
   // cron de GitHub (la API no la necesita). Sin ella el cron no vincula ni envía nada por WhatsApp.
   // Corta, avisa y queda apagado: no detiene el cron (los emails siguen).
   WHATSAPP_SESSION_KEY: z.string().trim().optional(),
+  // El aviso de la mañana de los prospectos (spec 079): la clave con la que el cron se lo pide a la API, la misma en GitHub
+  // y en Lambda. Sin ella no sale; la lista del panel funciona igual.
+  PROSPECTS_CRON_SECRET: z.string().trim().optional(),
   // Sólo para las pruebas: en lugar de WhatsApp, una carpeta de este equipo (lo enviado y lo recibido en archivos).
   WHATSAPP_TEAM_FAKE_DIR: z.string().trim().optional(),
   /** Sólo en las pruebas: el Google falso de los prospectos (spec 076). */
@@ -237,6 +240,23 @@ function whatsappTeamTarget(): WhatsAppTeamTarget | null {
   // Con datos de prueba, sin el WhatsApp falso ni un teléfono de prueba no se envía nada.
   if (!real && !fakeDir && !redirectTo) return null;
   return { sessionKey: env.WHATSAPP_SESSION_KEY, fakeDir, redirectTo };
+}
+
+/** Con qué clave y a qué dirección pide el cron el aviso de los prospectos (spec 079), o null si falta o está mal. */
+function prospectsCron(appUrl: string): { secret: string; url: string } | null {
+  const secret = env.PROSPECTS_CRON_SECRET;
+  if (!secret) return null;
+  if (secret.length < 32) {
+    console.warn("Aviso de los prospectos apagado: PROSPECTS_CRON_SECRET debe tener al menos 32 caracteres.");
+    return null;
+  }
+  const url = (env.API_PUBLIC_URL || appUrl).replace(/\/+$/, "");
+  // La clave va en una cabecera: nunca sin cifrar, salvo a este equipo.
+  if (!isUrl(url) || (!url.startsWith("https://") && !LOCAL_HOSTS.has(new URL(url).hostname))) {
+    console.warn("Aviso de los prospectos apagado: API_PUBLIC_URL no es una dirección https.");
+    return null;
+  }
+  return { secret, url };
 }
 
 /** El bot de Telegram (spec 062), o null si faltan sus datos. */
@@ -490,6 +510,8 @@ export const config = {
   telegram: telegramBot(appUrl),
   /** Avisos por WhatsApp al equipo (spec 071). null: el cron no vincula ni envía (sin WHATSAPP_SESSION_KEY). */
   whatsappTeam: whatsappTeamTarget(),
+  /** La clave y la dirección del aviso de los prospectos (spec 079). null: no sale. */
+  prospectsCron: prospectsCron(appUrl),
   /** El origen del Google falso de las pruebas (spec 076); null con datos reales, aunque la variable esté puesta. */
   googleScriptTestUrl: isProduction || hosted || productionDbFromHere ? null : (env.GOOGLE_SCRIPT_TEST_URL ?? null),
   /** El tope diario de WhatsApp, también sin el servidor configurado (lo muestra el panel del super admin). */

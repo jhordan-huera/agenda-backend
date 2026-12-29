@@ -67,6 +67,8 @@ export interface NoticeDataByKind {
    * pago del cobro (de él sale el mes). Sólo lo ve el super admin.
    */
   billing_receipt: { businessName: string; amount: number; dueDate: ISODate };
+  /** null: están en el Excel, que la API no lee (spec 079). */
+  prospects_today: { counts: { followUps: number; fresh: number } | null };
   /**
    * Lista de espera (spec 047): nunca el nombre de quien espera (el aviso se guarda 30 días y la persona puede
    * salir antes). `professionalName` null: «Cualquiera»; `agendas`: sólo se nombra con más de una agenda.
@@ -126,6 +128,7 @@ export const TO_CLOSE_URL = `/dashboard/calendar?${TO_CLOSE_PARAM}=1`;
 export const waitlistUrl = (date?: ISODate) => `/dashboard/calendar?${date ? `date=${date}&` : ""}${WAITLIST_PARAM}=1`;
 /** /admin → Cobros, que se abre con los comprobantes por revisar (spec 029). */
 export const BILLING_URL = "/admin/billing";
+const PROSPECTS_TODAY_URL = "/admin/prospects?lista=hoy";
 
 /** «Márcala…» o «Márcalas Completada o No asistió para que la agenda y los reportes cuadren.» */
 const closeThem = (count: number) => `${count === 1 ? "Márcala" : "Márcalas"} Completada o No asistió para que la agenda y los reportes cuadren.`;
@@ -252,6 +255,14 @@ const BUILDERS: { [K in NoticeKind]: Builder<K> } = {
     title: "Comprobante de mensualidad",
     body: `${businessName} · ${formatUsdAmount(amount)} · mensualidad de ${formatDate(dueDate, "MMMM")}`,
     url: BILLING_URL,
+  }),
+  // Sin nombres: sólo cuántos (spec 079).
+  prospects_today: ({ counts }) => ({
+    title: counts ? `${plural(counts.followUps + counts.fresh, "prospecto", "prospectos")} para hoy` : "Tu lista de prospectos de hoy",
+    body: counts
+      ? [counts.followUps && plural(counts.followUps, "seguimiento", "seguimientos"), counts.fresh && plural(counts.fresh, "nuevo", "nuevos")].filter(Boolean).join(" y ")
+      : "Ábrela para ver a quién escribirle.",
+    url: PROSPECTS_TODAY_URL,
   }),
 };
 

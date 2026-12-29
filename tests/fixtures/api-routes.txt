@@ -32,6 +32,7 @@ GET /api/admin/plan-prices
 GET /api/admin/plan-requests
 GET /api/admin/platform-admins
 GET /api/admin/prospects
+GET /api/admin/prospects/opt-outs
 GET /api/admin/prospects/options
 GET /api/admin/referral-rewards
 GET /api/admin/stats
@@ -204,6 +205,7 @@ POST /api/patient/logout-all
 POST /api/patient/qr
 POST /api/patient/reset/:token
 POST /api/patient/signup
+POST /api/prospects/daily-notice
 POST /api/public/appointments/:token/cancel
 POST /api/public/appointments/:token/confirm
 POST /api/public/businesses/:slug/bookings

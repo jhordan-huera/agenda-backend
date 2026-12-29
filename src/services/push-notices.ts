@@ -1,3 +1,4 @@
+import { config } from "../core/config.ts";
 import { many, one, pool, type Db } from "../core/db/pool.ts";
 import {
   EVENING_SUMMARY_HOUR,
@@ -16,6 +17,7 @@ import {
   hasPushRecipients,
   insertPush,
   processPushQueue,
+  schedulePushDelivery,
   type PushAudience,
   type PushMessageInput,
   type PushQueueReport,
@@ -763,6 +765,29 @@ export async function queueLoginAttackNotice(alerts: { account: string; attempts
     () => insertPush(pool, { platform: true }, { kind: "login_attack", ...text, tag: `intentos-${hour}`, urgency: "high", dedupeKey }),
     { inTransaction: false },
   );
+}
+
+/**
+ * La lista del día de los prospectos (spec 079), en la campana y en el celular del super admin: sólo cuántos (null: están en el
+ * Excel, que la API no lee). `devices`: cuántos celulares tienen los avisos activados; quien apagó éste no cuenta como «sin celular».
+ */
+export async function queueProspectsNotice(today: string, counts: { followUps: number; fresh: number } | null) {
+  const text = phoneText("prospects_today", { counts });
+  const dedupeKey = `prospectos:${today}`;
+  await addPlatformNotice(pool, { kind: "prospects_today", text, dedupeKey }, { inTransaction: false });
+  await guardedPush(
+    pool,
+    "prospects_today",
+    () => insertPush(pool, { platform: true }, { kind: "prospects_today", ...text, tag: "prospectos", urgency: "normal", dedupeKey }),
+    { inTransaction: false },
+  );
+  schedulePushDelivery();
+  const row = await one<{ devices: number }>(
+    pool,
+    `select count(*)::int as devices from push_subscriptions s join users u on u.id = s.user_id
+      where u.is_active and u.platform_role = 'super_admin' and s.signed_out_at is null`,
+  );
+  return { text, devices: config.webPush ? (row?.devices ?? 0) : 0 };
 }
 
 /** Lo que hizo el cron con los avisos en el celular (va en cron_runs.report: sólo cifras). */

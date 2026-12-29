@@ -41,5 +41,6 @@ publicRoutes.use(pendingPublicRoutes, publicCalendarRoutes);
 export const telegramWebhookRoutes = webhookRoutesWith({ changeAppointmentStatus });
 
 export { calendarFeedRoutes } from "./modules/telegram/index.ts";
+export { prospectsCronRoutes } from "./modules/prospects/index.ts";
 export { whatsappWebhookRoutes } from "./modules/whatsapp/index.ts";
 export { pushRoutes } from "./routes/push-routes.ts";

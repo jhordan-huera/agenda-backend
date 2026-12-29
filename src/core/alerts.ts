@@ -13,6 +13,8 @@ export interface Alert {
   /** Escala de ntfy: 3 normal, 4 alta, 5 urgente. */
   priority: 3 | 4 | 5;
   tags: string[];
+  /** Página del panel que abre al tocarlo (por defecto, la actividad). */
+  click?: string;
 }
 
 const pending = new Set<Promise<void>>();
@@ -28,7 +30,7 @@ async function post(alert: Alert): Promise<void> {
       message: alert.message,
       priority: alert.priority,
       tags: alert.tags,
-      click: `${config.appUrl}/admin/activity`,
+      click: `${config.appUrl}${alert.click ?? "/admin/activity"}`,
     }),
     signal: AbortSignal.timeout(10_000),
   });

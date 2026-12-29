@@ -96,6 +96,8 @@ jobs:
           # Avisos por WhatsApp al equipo (spec 071): la clave con la que se cifra la sesión del chip en la base (32 o más
           # caracteres, sólo aquí). Sin ella no se vincula ni se envía nada por WhatsApp.
           WHATSAPP_SESSION_KEY: ${{ secrets.WHATSAPP_SESSION_KEY }}
+          # El aviso de la mañana de los prospectos (spec 079): la misma clave que en Lambda. Se le pide a API_PUBLIC_URL.
+          PROSPECTS_CRON_SECRET: ${{ secrets.PROSPECTS_CRON_SECRET }}
           # Sólo en "Run workflow" con la casilla marcada; en las pasadas programadas va vacía.
           MONTHLY_REPORT_NOW: ${{ inputs.informe_mensual_ahora }}
         run: node scripts/cron.ts
