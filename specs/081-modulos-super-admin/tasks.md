@@ -1,0 +1,23 @@
+# Tareas: los módulos del super admin
+
+**Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Rama**: `dev` en los dos repos
+
+## Parte 1
+
+- [X] T001 Tipos en el front, copiados al backend.
+- [X] T002 `monthlyFee` y `recent` de cada negocio, con su prueba.
+- [X] T003 `paid` y `onTime` en Cobros, con su prueba.
+- [X] T004 Las citas por día en la foto y en los meses ya preparados, con su prueba.
+- [X] T005 Piezas comunes.
+- [X] T006 Negocios.
+- [X] T007 Cobros.
+- [X] T008 Prospectos y «Cuenta como respuesta».
+- [X] T009 Analítica.
+- [X] T010 Recorrido de 280 a 2560 px, en claro y en oscuro.
+- [X] T011 Constitución, reporte y todas las pruebas. La spec 080, como publicada.
+- [ ] T012 Publicar (cuando el dueño lo pida).
+
+## Parte 2 y parte 3
+
+- [ ] Calendario, Planes, Usuarios y Categorías.
+- [ ] Actividad, WhatsApp, Configuración y Base de datos.

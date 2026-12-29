@@ -10,4 +10,4 @@
 - [X] T006 La salud en una tarjeta; quitar lo que ya no se usa.
 - [X] T007 Recorrido de 320 a 1440 px, en claro y en oscuro.
 - [X] T008 Constitución, reporte y todas las pruebas.
-- [ ] T009 Publicar (cuando el dueño lo pida).
+- [X] T009 Publicar (cuando el dueño lo pida).

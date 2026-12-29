@@ -25,6 +25,7 @@ import {
 } from "../shared/lib/validations/admin.ts";
 import { RECEIPT_MAX_BYTES, RECEIPT_UPLOAD_ATTEMPTS, receiptInputSchema } from "../shared/lib/validations/payment.ts";
 import type {
+  AnalyticsMonth,
   AdminBillingCharge,
   AdminBillingFilter,
   AdminBillingList,
@@ -41,6 +42,7 @@ import type {
   ISODate,
   PlanId,
   PlanPrices,
+  PaidMonths,
   PlatformBilling,
   PlatformBillingCharge,
 } from "../shared/types/index.ts";
@@ -242,6 +244,21 @@ async function feeOf(db: Db, target: Pick<BillingTarget, "businessId" | "plan" |
     planPrice: planMonthlyPrice(target.plan, agendas, planPrices),
     agendas,
   };
+}
+
+/** Un negocio con sus agendas activas, para calcular muchas mensualidades en una sola consulta. */
+const TARGETS_SQL = `select t.*, (select count(*)::int from professionals p where p.business_id = t."businessId" and p.is_active) as "activeAgendas"
+  from`;
+const feeWith = (target: BillingTarget & { activeAgendas: number }, planPrices: PlanPrices) =>
+  effectiveMonthlyFee(target, target.plan !== "business" ? 1 : (target.maxProfessionals ?? target.activeAgendas), planPrices);
+
+/** Lo que paga al mes cada negocio que genera cobros, por su id, para la lista de /admin → Negocios (spec 081). Los demás no están. */
+export async function monthlyFees(db: Db): Promise<Map<string, number>> {
+  const [targets, planPrices] = await Promise.all([
+    many<BillingTarget & { activeAgendas: number }>(db, `${TARGETS_SQL} (${TARGET_SQL} where ${BILLABLE_SQL}) t`),
+    getPlanPrices(db),
+  ]);
+  return new Map(targets.map((target) => [target.businessId, feeWith(target, planPrices)]));
 }
 
 /** Lo que paga un cobro: la mensualidad, el descuento de las recomendaciones libres y las que usa. */
@@ -515,8 +532,7 @@ type UpcomingTarget = BillingTarget & { billingDay: number; billingStart: ISODat
 export async function upcomingCharges(db: Db, at: Date = new Date()): Promise<AdminUpcomingCharge[]> {
   const targets = await many<UpcomingTarget>(
     db,
-    `select t.*, (select count(*)::int from professionals p where p.business_id = t."businessId" and p.is_active) as "activeAgendas"
-       from (${TARGET_SQL} where ${BILLABLE_SQL}) t`,
+    `${TARGETS_SQL} (${TARGET_SQL} where ${BILLABLE_SQL}) t`,
   );
   if (targets.length === 0) return [];
   const ids = targets.map((target) => target.businessId);
@@ -534,8 +550,7 @@ export async function upcomingCharges(db: Db, at: Date = new Date()): Promise<Ad
   const billedDues = new Set(billed.map((row) => `${row.businessId}:${row.dueDate}`));
   const upcoming: AdminUpcomingCharge[] = [];
   for (const target of targets) {
-    const agendas = target.plan !== "business" ? 1 : (target.maxProfessionals ?? target.activeAgendas);
-    const monthlyFee = effectiveMonthlyFee(target, agendas, planPrices);
+    const monthlyFee = feeWith(target, planPrices);
     if (monthlyFee <= 0) continue;
     const due = nextDueFrom(todayIn(target.timezone, at), target.billingDay, target.billingStart);
     const dueDate = billedDues.has(`${target.businessId}:${due}`) ? nextDueFrom(addDaysISO(due, 1), target.billingDay, target.billingStart) : due;
@@ -584,8 +599,61 @@ export async function billingCounts(db: Db): Promise<{ inReview: number; overdue
   return { inReview: row?.inReview ?? 0, overdue: row?.overdue ?? 0 };
 }
 
-/** Los meses de «Cobrado por mes» en el Resumen (spec 080), con el actual. */
+/** Los meses de «Cobrado», con el que se mira, en el Resumen y en Cobros. */
 const PAID_MONTHS = 6;
+
+/** Los últimos PAID_MONTHS meses hasta `month`, del más antiguo al más nuevo. */
+const paidWindow = (month: AnalyticsMonth): AnalyticsMonth[] =>
+  Array.from({ length: PAID_MONTHS }, (_, index) => addMonthsISO(`${month}-01`, index + 1 - PAID_MONTHS).slice(0, 7));
+
+/**
+ * Lo cobrado (como «Cobrado» en Cobros: por el día del pago, en la zona del negocio) en `month` y los cinco meses anteriores. El mes en
+ * curso se compara con los mismos días del anterior; uno pasado, con el anterior entero.
+ */
+async function paidMonths(db: Db, month: AnalyticsMonth, today: ISODate): Promise<PaidMonths> {
+  const monthStart = `${month}-01`;
+  const previousStart = addMonthsISO(monthStart, -1);
+  // Los mismos días del mes pasado; si fue más corto, el mes entero.
+  const sameDay = month === today.slice(0, 7) ? addDaysISO(previousStart, daysBetween(monthStart, today)) : monthStart;
+  const previousTo = sameDay < monthStart ? sameDay : endOfMonthISO(previousStart);
+  const months = paidWindow(month);
+  const [paid, previous] = await Promise.all([
+    many<{ month: string; amount: number }>(
+      db,
+      `select to_char(${MONTH_DATE_SQL}, 'YYYY-MM') as month, sum(c.amount) as amount
+         from billing_charges c join businesses b on b.id = c.business_id
+        where c.status = 'paid' and ${MONTH_DATE_SQL} between $1::date and $2::date
+        group by 1`,
+      [`${months[0]}-01`, endOfMonthISO(monthStart)],
+    ),
+    one<{ amount: number }>(
+      db,
+      `select coalesce(sum(c.amount), 0) as amount
+         from billing_charges c join businesses b on b.id = c.business_id
+        where c.status = 'paid' and ${MONTH_DATE_SQL} between $1::date and $2::date`,
+      [previousStart, previousTo],
+    ),
+  ]);
+  const byMonth = months.map((key) => ({ month: key, amount: paid.find((row) => row.month === key)?.amount ?? 0 }));
+  return { current: byMonth.at(-1)!.amount, previous: previous?.amount ?? 0, byMonth };
+}
+
+/**
+ * «Pagan a tiempo» (spec 081): de los cobros que vencieron en los meses de paidMonths, pagados o ya atrasados, los que se pagaron antes de
+ * llegar a «Atrasados». Cuenta el día en que mandó el comprobante, si todavía está, y no el de la revisión.
+ */
+async function paidOnTime(db: Db, month: AnalyticsMonth, at: Date): Promise<{ count: number; total: number }> {
+  const row = await one<{ count: number; total: number }>(
+    db,
+    `select count(*)::int as total,
+            count(*) filter (where c.status = 'paid' and (least(c.paid_at, r.sent_at) at time zone b.timezone)::date - c.due_date < ${BILLING_OVERDUE_DAYS})::int as count
+       from billing_charges c join businesses b on b.id = c.business_id
+       left join lateral (select max(x.created_at) as sent_at from billing_receipts x where x.charge_id = c.id and x.status = 'ready') r on true
+      where (c.status = 'paid' or ${FILTER_SQL.overdue}) and c.due_date between $2::date and $3::date`,
+    [at.toISOString(), `${paidWindow(month)[0]}-01`, endOfMonthISO(`${month}-01`)],
+  );
+  return row!;
+}
 
 /**
  * Los cobros en el Resumen de /admin (spec 080): las cifras de billingCounts, lo cobrado (como «Cobrado» en Cobros: por el día
@@ -593,12 +661,6 @@ const PAID_MONTHS = 6;
  */
 export async function billingOverview(db: Db, at: Date = new Date()): Promise<PlatformBilling> {
   const today = todayIn(DEFAULT_TIMEZONE, at);
-  const monthStart = `${today.slice(0, 7)}-01`;
-  const previousStart = addMonthsISO(monthStart, -1);
-  // Los mismos días del mes pasado; si fue más corto, el mes entero.
-  const sameDay = addDaysISO(previousStart, daysBetween(monthStart, today));
-  const previousTo = sameDay < monthStart ? sameDay : endOfMonthISO(previousStart);
-  const months = Array.from({ length: PAID_MONTHS }, (_, index) => addMonthsISO(monthStart, index + 1 - PAID_MONTHS).slice(0, 7));
   const oldest = (filter: "in_review" | "overdue") =>
     one<PlatformBillingCharge>(
       db,
@@ -609,31 +671,16 @@ export async function billingOverview(db: Db, at: Date = new Date()): Promise<Pl
         limit 1`,
       [at.toISOString()],
     );
-  const [counts, paid, previous, inReview, overdue, upcoming] = await Promise.all([
+  const [counts, paid, inReview, overdue, upcoming] = await Promise.all([
     billingCounts(db),
-    many<{ month: string; amount: number }>(
-      db,
-      `select to_char(${MONTH_DATE_SQL}, 'YYYY-MM') as month, sum(c.amount) as amount
-         from billing_charges c join businesses b on b.id = c.business_id
-        where c.status = 'paid' and ${MONTH_DATE_SQL} >= $1::date
-        group by 1`,
-      [`${months[0]}-01`],
-    ),
-    one<{ amount: number }>(
-      db,
-      `select coalesce(sum(c.amount), 0) as amount
-         from billing_charges c join businesses b on b.id = c.business_id
-        where c.status = 'paid' and ${MONTH_DATE_SQL} between $1::date and $2::date`,
-      [previousStart, previousTo],
-    ),
+    paidMonths(db, today.slice(0, 7), today),
     oldest("in_review"),
     oldest("overdue"),
     upcomingCharges(db, at),
   ]);
-  const byMonth = months.map((month) => ({ month, amount: paid.find((row) => row.month === month)?.amount ?? 0 }));
   return {
     ...counts,
-    paid: { current: byMonth.at(-1)!.amount, previous: previous?.amount ?? 0, byMonth },
+    paid,
     oldest: { inReview, overdue },
     next: upcoming[0] ?? null,
   };
@@ -1088,7 +1135,8 @@ export const adminBillingService = {
     const month = query.month === undefined ? null : parseInput(adminBillingMonthSchema, query.month);
     const status = typeof query.status === "string" && query.status !== "" ? query.status : undefined;
     const filter = month && status === undefined ? null : parseInput(adminBillingFilterSchema, status);
-    const currentMonth = todayIn(DEFAULT_TIMEZONE, at).slice(0, 7);
+    const today = todayIn(DEFAULT_TIMEZONE, at);
+    const currentMonth = today.slice(0, 7);
 
     const params: unknown[] = [at.toISOString()];
     let scope = "true";
@@ -1099,7 +1147,7 @@ export const adminBillingService = {
     const pendingFirst = filter === "in_review" || filter === "due" || filter === "overdue";
     const order = month ? MONTH_ORDER_SQL : pendingFirst ? "c.due_date, b.name" : "c.updated_at desc";
 
-    const [rows, totals, upcoming] = await Promise.all([
+    const [rows, totals, upcoming, paid, onTime] = await Promise.all([
       many<AdminChargeRow>(
         pool,
         `select ${CHARGE_COLUMNS}, json_build_object('id', b.id, 'name', b.name) as business,
@@ -1125,6 +1173,8 @@ export const adminBillingService = {
       ),
       // Los próximos cobros sólo tienen sentido en el mes actual (spec 069).
       month === currentMonth ? upcomingCharges(pool, at) : Promise.resolve([]),
+      month ? paidMonths(pool, month, today) : undefined,
+      month ? paidOnTime(pool, month, at) : undefined,
     ]);
     const { counts, amounts, months } = totals!;
     return {
@@ -1138,6 +1188,7 @@ export const adminBillingService = {
       amounts,
       months: [...new Set([...months, currentMonth])].sort().reverse(),
       upcoming,
+      ...(paid && onTime ? { paid, onTime } : {}),
     };
   },
 

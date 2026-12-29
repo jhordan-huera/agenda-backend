@@ -437,6 +437,24 @@ console.log("Lo cobrado (spec 080)");
   sql(`delete from billing_charges where business_id = '${clinicId}'`);
 }
 
+console.log("La lista de negocios (spec 081)");
+{
+  // Un negocio de pago con su día de cobro, como lo deja el cron.
+  sql("update subscriptions s set billing_day = 5, billing_start = current_date from businesses b where b.id = s.business_id and s.plan <> 'free' and b.owner_id is not null");
+  const all = (await admin("GET", "/admin/businesses")).body as AdminBusinessSummary[];
+  const { upcoming } = (await admin("GET", `/admin/billing?month=${before.growth.from.slice(0, 7)}`)).body as { upcoming: { business: { id: string }; baseAmount: number }[] };
+  ok(upcoming.length > 0 && upcoming.every((item) => all.find((row) => row.business.id === item.business.id)?.monthlyFee === item.baseAmount), "la mensualidad de cada negocio es la de su próximo cobro", upcoming);
+  ok(all.filter((row) => row.monthlyFee! > 0).length === upcoming.length && all.every((row) => row.subscription?.plan !== "free" || row.monthlyFee === 0), "los demás, en cero", all.map((row) => [row.subscription?.plan, row.monthlyFee]));
+  const byHand = (id: string) =>
+    Number(sql(`select count(*) from appointments a join businesses b on b.id = a.business_id
+                 where b.id = '${id}' and a.status <> 'cancelled' and a.date between (now() at time zone b.timezone)::date - 29 and (now() at time zone b.timezone)::date`));
+  ok(all.every((row) => row.recent!.length === 10 && row.recent!.reduce((sum, value) => sum + value, 0) === byHand(row.business.id)), "sus citas de 30 días, hoy incluido y sin las canceladas", all.map((row) => row.recent));
+  const last = all.find((row) => row.business.id === clinicId)!.recent!;
+  ok(last.at(-1) === Number(sql(`select count(*) from appointments a join businesses b on b.id = a.business_id
+     where b.id = '${clinicId}' and a.status <> 'cancelled' and a.date between (now() at time zone b.timezone)::date - 2 and (now() at time zone b.timezone)::date`)), "el último tramo son los tres últimos días", last);
+  sql("update subscriptions set billing_day = null, billing_start = null");
+}
+
 console.log("Privacidad");
 const raw = JSON.stringify(await stats());
 ok(!raw.includes("@"), "la respuesta no trae ningún email ni cuenta", raw.slice(0, 300));

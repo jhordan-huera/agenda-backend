@@ -1422,7 +1422,7 @@ export interface PlatformBilling {
    * Lo cobrado, en dólares, por el día en que se confirmó el pago (como «Cobrado» en Cobros): lo que va del mes, los mismos
    * días del mes pasado y los últimos seis meses, el actual al final.
    */
-  paid?: GrowthPair & { byMonth: { month: AnalyticsMonth; amount: number }[] };
+  paid?: PaidMonths;
   /** El comprobante que más lleva esperando y el cobro más atrasado, para decir de quién son. */
   oldest?: { inReview: PlatformBillingCharge | null; overdue: PlatformBillingCharge | null };
   /** El próximo cobro (spec 069), o null si ningún negocio genera cobros. */
@@ -1461,6 +1461,10 @@ export interface AdminBusinessSummary {
   referralCode: string;
   /** Quién lo recomendó (el id de otro negocio), o null. */
   referredBy: string | null;
+  /** Lo que paga al mes hoy, en dólares: 0 si no genera cobros (spec 081). Una API anterior no lo trae. */
+  monthlyFee?: number;
+  /** Sus citas sin cancelar de los últimos 30 días, hoy incluido, en 10 tramos de 3 días (spec 081). */
+  recent?: number[];
 }
 
 export interface AdminBusinessDetail extends AdminBusinessSummary {
@@ -1684,7 +1688,17 @@ export interface AdminBillingList {
   months: AnalyticsMonth[];
   /** Los próximos cobros de cada negocio que se cobra (spec 069): sólo con el mes actual; con otro, vacía. */
   upcoming: AdminUpcomingCharge[];
+  /**
+   * Lo cobrado en el mes elegido y en los cinco anteriores (spec 081), sólo con `month`. `previous`: los mismos días del mes anterior si
+   * está en curso; si no, ese mes entero.
+   */
+  paid?: PaidMonths;
+  /** De los cobros que vencieron en esos seis meses, pagados o atrasados, los que se pagaron sin llegar a estar atrasados. */
+  onTime?: { count: number; total: number };
 }
+
+/** Lo cobrado por mes, en dólares, por el día en que se confirmó el pago; el mes mirado, al final. */
+export type PaidMonths = GrowthPair & { byMonth: { month: AnalyticsMonth; amount: number }[] };
 
 /**
  * El próximo cobro de un negocio (spec 069): no se guarda, se calcula al pedir la lista. Su próximo día de pago que
@@ -1737,6 +1751,15 @@ export type HealthGroup = "healthy" | "risk" | "critical";
  * mitad, con 5 puntos de diferencia o más), parecida, o null si no se puede comparar (pocos datos).
  */
 export type VersusType = "above" | "below" | "similar" | null;
+
+/** Las cifras de cada día de un periodo, del primero al último (spec 081). `revenue`: el precio de las atendidas. */
+export interface AnalyticsDays {
+  appointments: number[];
+  online: number[];
+  completed: number[];
+  noShow: number[];
+  revenue: number[];
+}
 
 /**
  * Las cifras de un negocio en el periodo (R2–R7). Las tasas son fracciones de 0 a 1 (0,25 = 25 %);
@@ -1835,6 +1858,8 @@ export interface BusinessAnalytics {
     /** El negocio se creó dentro del periodo. */
     createdInPeriod: boolean;
   };
+  /** Día a día, para las gráficas (spec 081): el periodo y el anterior. Las fotos de antes de la 081 no lo tienen. */
+  daily?: { current: AnalyticsDays; previous: AnalyticsDays };
 }
 
 /** Las cifras de un tipo de negocio (R3), sólo con sus negocios activos. */
@@ -3101,6 +3126,8 @@ export interface ProspectStatusOption {
   highlighted: boolean;
   /** Ya no hay nada que hacer con ellos: van al final y sus fechas no avisan. */
   closed: boolean;
+  /** Quien llega aquí respondió: cuenta en las gráficas (spec 081). Sin elegirlo, lo deduce `countsAsReply`. */
+  replied?: boolean;
   /** Lo que sigue y en cuántos días: se pone solo. null: nada. */
   followUp: { step: string; days: number } | null;
   /** Borradores por orden de uso. Sin ellos se escribe a mano. */

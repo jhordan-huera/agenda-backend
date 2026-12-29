@@ -1,0 +1,75 @@
+# Especificación: los módulos del super admin, con sus gráficas
+
+**Carpeta**: `specs/081-modulos-super-admin` (rama de trabajo: `dev`) · **Creada**: 2026-12-29
+
+**Estado**: Aprobada por el dueño del producto (2026-12-29); parte 1 en `dev`, sin publicar
+
+**Repos**:
+- **agenda-front:** las pantallas de `/admin`.
+- **agenda-backend:** las cifras que faltan. La parte 1 no lleva migración.
+- **La beta:** no lo lleva.
+
+**Depende de**: el Resumen (spec 080), Cobros (068 y 069), la analítica (016, 057 y 066) y Prospectos (075 a 079).
+
+## Pedido
+
+El dueño, el 2026-12-29: «dame nuevas vistas mejoradas, más profesionales, presentables y adecuadas, con gráficas, de todos los módulos que
+maneja el super admin». Vio las 12 propuestas y las aprobó. Se hacen en tres partes, y él decide cuándo se publica cada una:
+
+1. **Negocios, Cobros, Prospectos y Analítica.**
+2. Calendario, Planes, Usuarios y Categorías.
+3. Actividad, WhatsApp, Configuración y Base de datos.
+
+## Escenarios de la parte 1 *(obligatorio)*
+
+### Historia 1 - Negocios (Prioridad: P1)
+
+1. **Entonces** ve cuántos están activos, lo que suman las mensualidades, los que están cerca de su límite y los que no se usan.
+2. **Cuando** toca «Cerca del límite» o «Sin uso», **entonces** la lista muestra sólo ésos.
+3. **Entonces** ve las altas de seis meses y los negocios por tipo.
+4. **Entonces** la lista dice de cada uno sus citas de 30 días, el uso de su plan, su mensualidad y su último uso.
+
+### Historia 2 - Cobros (Prioridad: P1)
+
+1. **Entonces** la tarjeta grande muestra lo cobrado en el mes elegido y en los cinco anteriores.
+2. **Entonces** ve cómo se reparte el dinero del mes: cobrado, por revisar, atrasado y por pagar. Sin nada pendiente, «Todo al día».
+3. **Entonces** sabe cuántos pagan a tiempo y cuánto espera de los próximos cobros.
+4. **Entonces** revisa, confirma y anula como hasta ahora.
+
+### Historia 3 - Prospectos (Prioridad: P1)
+
+1. **Entonces** la lista de hoy es lo primero, con su avance.
+2. **Entonces** ve cuántos hay en cada estado, los negocios a los que escribió cada semana y cuántos respondieron, y dónde responden más.
+3. **Entonces** elige en «Configurar» qué estados cuentan como respuesta.
+
+### Historia 4 - Analítica (Prioridad: P1)
+
+1. **Entonces** ve las citas, las reservas online, las inasistencias y los negocios sanos, con su cambio.
+2. **Entonces** la tarjeta grande muestra las citas o los ingresos día a día, frente al periodo anterior.
+3. **Entonces** ve cómo terminaron las citas, y «Sin cerrar» lo lleva a «Comparar».
+4. **Entonces** las cinco pestañas siguen igual.
+
+### Casos límite
+
+- **La API anterior** (en la ventana de publicación): lo que no trae no se muestra; el resto funciona.
+- **Una foto de la analítica sin los días:** la tarjeta grande dice que salen con la próxima.
+- **Negocios en varias monedas:** los ingresos no se suman, como hasta ahora.
+- **Pocos mensajes:** una especialidad entra en «Dónde responden más» desde 5 negocios escritos.
+- **Sin cobros, sin altas o sin mensajes:** cada gráfica dice qué falta.
+
+## Requisitos *(obligatorio)*
+
+- **RF-001:** las mensualidades suman lo que paga cada negocio activo hoy (su precio especial o el de su plan), como su próximo cobro.
+- **RF-002:** «Cobrado» va por el día en que se confirmó. El mes en curso se compara con los mismos días del anterior; uno pasado, con el mes entero.
+- **RF-003:** «Pagan a tiempo»: de los cobros que vencieron en esos seis meses, los que no llegaron a estar atrasados.
+- **RF-004:** las citas de cada día suman lo mismo que las cifras de la foto, también al quitar un negocio suspendido.
+- **RF-005:** los meses ya preparados reciben sus días sin cambiar ninguna otra cifra.
+- **RF-006:** ningún nombre de estado de los prospectos está escrito en el código. Nada de los prospectos se guarda en la base.
+- **RF-007:** los colores salen de la paleta del panel; ámbar, rojo y verde, sólo donde significan algo y siempre con su texto.
+- **RF-008:** en el celular todo va en tarjetas y nada se sale, de 280 a 2560 px. Se mide también a 1222 × 865.
+- **RF-009:** sin datos de pacientes.
+
+## Criterios de éxito *(obligatorio)*
+
+- **CE-001:** a 1222 × 865, la primera pantalla de cada módulo muestra sus cifras y una gráfica entera.
+- **CE-002:** nada de lo que se podía hacer en los cuatro módulos se pierde.

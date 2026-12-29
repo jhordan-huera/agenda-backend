@@ -29,6 +29,8 @@ import type {
 } from "../shared/types/index.ts";
 import { authorizeSuperAdmin, parseInput, type RequestContext } from "../core/context.ts";
 import { countsForPlanSql } from "../core/plan-limits.ts";
+import { dailyFigures, fillMonthDays } from "./analytics-daily.ts";
+import { windowParams, WINDOWS } from "./analytics-windows.ts";
 
 /**
  * Analítica del super admin (spec 016). El cron de GitHub prepara cada mañana una «foto» con las cifras
@@ -103,10 +105,10 @@ export const SNAPSHOT_HOUR = 6;
 export const SNAPSHOT_KEEP_DAYS = 30;
 
 /**
- * La versión de las fotos: 2 desde la spec 057 (con `counts`, `demand` y los totales nuevos de la plataforma). Si la
- * foto de hoy es de una versión anterior, la próxima pasada del cron la vuelve a preparar.
+ * La versión de las fotos: 2 desde la spec 057 (con `counts`, `demand` y los totales nuevos de la plataforma) y 3 desde la
+ * 081 (con `daily`). Si la foto de hoy es de una versión anterior, la próxima pasada del cron la vuelve a preparar.
  */
-export const SNAPSHOT_VERSION = 2;
+export const SNAPSHOT_VERSION = 3;
 /** «Mes a mes»: los últimos 12 meses, contando el mes en curso. */
 export const SERIES_MONTHS = 12;
 /** Meses sin foto que prepara el cron en una pasada (el primer día son todos los de antes de la 057). */
@@ -142,44 +144,6 @@ const SESSION_AUDIT_DAYS = 90;
 const DAY_MS = 86_400_000;
 
 /* ---------------------------------------------------------- Consultas SQL ---- */
-
-/**
- * Los periodos de cada negocio, en su zona: $1 es «ahora» (timestamptz), $2 los días (null en un mes) y $3 el
- * día 1 del mes (null en 30 o 90 días). `cur_from` y `cur_to` son el periodo [desde, hasta) y `prev_from` y
- * `prev_to`, el anterior:
- * - N días: [hoy − N, hoy), frente a los N días de antes;
- * - un mes cerrado: del día 1 al último, frente al mes anterior completo;
- * - el mes en curso: del día 1 hasta hoy (sin contarlo), frente a los mismos días del mes anterior, o al mes
- *   anterior completo si es más corto (spec 057).
- * `month_*` es el mes en curso (el tope del plan). Una zona que no existe (guardada antes de validarlas) cuenta
- * como la de Ecuador: un negocio así no deja sin foto a todos los demás.
- */
-const WINDOWS = `zones as materialized (select name from pg_timezone_names),
-  win as (
-    select x.id, x.timezone, x.today, p.cur_from, p.cur_to, p.prev_from, p.prev_to,
-           date_trunc('month', x.today)::date as month_from,
-           (date_trunc('month', x.today) + interval '1 month')::date as month_to,
-           p.cur_from::timestamp at time zone x.timezone as cur_from_at,
-           p.cur_to::timestamp at time zone x.timezone as cur_to_at
-      from (select b.id, z.timezone, ($1::timestamptz at time zone z.timezone)::date as today
-              from businesses b
-             cross join lateral (select coalesce((select zones.name from zones where zones.name = b.timezone), '${DEFAULT_TIMEZONE}') as timezone) z) x
-     cross join lateral (
-       select m.cur_from, m.cur_to, m.prev_from,
-              case when $3::date is null or m.cur_to >= m.month_end then m.cur_from
-                   else least(m.cur_from, m.prev_from + (m.cur_to - m.cur_from)) end as prev_to
-         from (select case when $3::date is null then x.today - $2::int else $3::date end as cur_from,
-                      case when $3::date is null then x.today
-                           else least(($3::date + interval '1 month')::date, x.today) end as cur_to,
-                      case when $3::date is null then x.today - 2 * $2::int
-                           else ($3::date - interval '1 month')::date end as prev_from,
-                      ($3::date + interval '1 month')::date as month_end) m
-     ) p
-  )`;
-
-/** Los parámetros de WINDOWS: «ahora», los días y el día 1 del mes. */
-const windowParams = (period: AnalyticsPeriod, now: Date): unknown[] =>
-  "month" in period ? [now.toISOString(), null, `${period.month}-01`] : [now.toISOString(), period.days, null];
 
 interface BaseRow {
   id: string;
@@ -796,12 +760,13 @@ export async function buildSnapshot(
   const range = periodRange(period, now);
   const days = range.days;
   const params = windowParams(period, now);
-  const [base, appointments, activity, beforeAfter, demand] = await Promise.all([
+  const [base, appointments, activity, beforeAfter, demand, daysOf] = await Promise.all([
     baseRows(db, params),
     appointmentRows(db, params),
     activityRows(db, params),
     beforeAfterRows(db, params),
     demandRows(db, params),
+    dailyFigures(db, params),
   ]);
   const byId = <T extends { businessId: string }>(rows: T[]) => new Map(rows.map((row) => [row.businessId, row]));
   const appointmentsOf = byId(appointments);
@@ -897,6 +862,7 @@ export async function buildSnapshot(
         confirmedReached: count(a?.confirmedReached),
         createdInPeriod: row.createdInPeriod,
       },
+      daily: daysOf(row.id),
     };
   });
 
@@ -1134,6 +1100,7 @@ export async function refreshMonths({ now = new Date(), force = false }: { now?:
     )
   )?.month;
   if (!first) return { prepared: 0, pending: 0 };
+  await fillMonthDays(db, now, MONTHS_PER_PASS);
   const missing: AnalyticsMonth[] = [];
   for (let month = first; month < previous; month = nextMonth(month)) {
     if (force || !preparedOn.has(month)) missing.push(month);

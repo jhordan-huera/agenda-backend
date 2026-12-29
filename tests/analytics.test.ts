@@ -576,7 +576,21 @@ ok(
   adoption,
 );
 console.log("Los totales nuevos de la plataforma (spec 057)");
-ok(snapshot.version === 2 && snapshot90.version === 2 && snapshot.month === undefined && snapshot.businesses.every((biz) => biz.counts), "la foto es de la versión 2, sin mes, y cada negocio trae sus cuentas");
+ok(snapshot.version === 3 && snapshot90.version === 3 && snapshot.month === undefined && snapshot.businesses.every((biz) => biz.counts), "la foto es de la versión 3, sin mes, y cada negocio trae sus cuentas");
+const added = (values: number[]) => Math.round(values.reduce((total, value) => total + value, 0) * 100) / 100;
+ok(
+  [snapshot, snapshot90].every((photo) =>
+    photo.businesses.every(({ daily, counts, ...biz }) =>
+      Object.values(daily!.current).every((values) => values.length === photo.periodDays) &&
+      Object.values(daily!.previous).every((values) => values.length === photo.periodDays) &&
+      same(
+        [added(daily!.current.appointments), added(daily!.current.online), added(daily!.current.completed), added(daily!.current.noShow), added(daily!.current.revenue), added(daily!.previous.appointments)],
+        [biz.appointments, counts!.online, counts!.completed, counts!.noShow, Math.round(biz.estimatedRevenue * 100) / 100, biz.previousAppointments],
+      ),
+    ),
+  ),
+  "día a día (spec 081): cada negocio suma lo mismo que sus cifras, en este periodo y en el anterior",
+);
 const counted = (pick: (counts: NonNullable<BusinessAnalytics["counts"]>) => number) => sumOf((biz) => pick(biz.counts!));
 const rate = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 10_000) / 10_000 : null);
 const inDollars = snapshot.businesses.filter((biz) => biz.currency === "USD");
