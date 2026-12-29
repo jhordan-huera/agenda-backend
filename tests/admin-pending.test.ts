@@ -35,7 +35,8 @@ charge("rejected", 100);
 let now = await pending();
 ok(now.billing.inReview === 1 && now.billing.overdue === 1, "1 comprobante por revisar y 1 atrasada; ni la que sigue en plazo, ni la pagada, ni la rechazada", now);
 const stats = (await admin("GET", "/admin/stats")).body as PlatformStats;
-ok(same(stats.billing, now.billing), "las mismas cifras que el Resumen", [stats.billing, now.billing]);
+// El Resumen trae además lo cobrado y de quién es lo más antiguo (spec 080); las cifras, las mismas.
+ok(same({ inReview: stats.billing?.inReview, overdue: stats.billing?.overdue }, now.billing), "las mismas cifras que el Resumen", [stats.billing, now.billing]);
 r = await admin("POST", `/admin/billing/charges/${review}/approve`);
 now = await pending();
 ok(r.status < 300 && now.billing.inReview === 0 && now.billing.overdue === 1, "al aprobar el comprobante, baja", [r.status, now]);

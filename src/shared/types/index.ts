@@ -1411,7 +1411,29 @@ export interface PlatformStats {
    * El cobro de las mensualidades (spec 029): los comprobantes por revisar y los cobros atrasados (por pagar
    * desde hace BILLING_OVERDUE_DAYS días o más). Una API anterior no lo trae.
    */
-  billing?: { inReview: number; overdue: number };
+  billing?: PlatformBilling;
+}
+
+/** Los cobros en el Resumen del super admin. Lo de la spec 080 es opcional: una API anterior no lo trae. */
+export interface PlatformBilling {
+  inReview: number;
+  overdue: number;
+  /**
+   * Lo cobrado, en dólares, por el día en que se confirmó el pago (como «Cobrado» en Cobros): lo que va del mes, los mismos
+   * días del mes pasado y los últimos seis meses, el actual al final.
+   */
+  paid?: GrowthPair & { byMonth: { month: AnalyticsMonth; amount: number }[] };
+  /** El comprobante que más lleva esperando y el cobro más atrasado, para decir de quién son. */
+  oldest?: { inReview: PlatformBillingCharge | null; overdue: PlatformBillingCharge | null };
+  /** El próximo cobro (spec 069), o null si ningún negocio genera cobros. */
+  next?: AdminUpcomingCharge | null;
+}
+
+export interface PlatformBillingCharge {
+  business: { id: string; name: string };
+  amount: number;
+  /** Días desde su día de pago, en la zona del negocio. */
+  daysLate: number;
 }
 
 /**

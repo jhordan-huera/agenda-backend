@@ -345,6 +345,11 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   Sin nada por revisar, atrasado ni por pagar, la franja cede su lugar a la tarjeta «Todo al día», con lo cobrado, y en
   el mes actual salen los «Próximos cobros»: cada negocio que se cobra, su próximo día de pago y el monto esperado, con
   la misma cuenta que el cobro y el email de aviso. En la franja, las cifras en cero dicen «Nada» (spec 069, 2026-12-22).
+- El Resumen del super admin es un «Centro de control» (spec 080, 2026-12-29): arriba, «Por resolver» (lo mismo que los números
+  del menú y, además, lo que esté en rojo en el sistema; sin nada, «Todo al día»); después, las cifras del mes con su mini gráfica, la
+  tarjeta grande con el degradado del panel para el día a día, lo cobrado en seis meses (como «Cobrado» en Cobros) y el próximo cobro, las
+  citas por negocio, los planes, las oportunidades con los prospectos de hoy, y la salud del sistema en una sola tarjeta. Sin animaciones. Los
+  prospectos se leen aparte, como mucho cada 10 minutos: el Resumen nunca espera por la hoja de Google.
 - La analítica de /admin (spec 016) sólo la ve el super admin, sólo con cifras por negocio (nunca
   datos de pacientes), y se prepara una vez al día con el cron, fuera de Vercel (2026-10-15). Sólo
   salen los negocios activos: un suspendido no está ni en las cifras ni en los totales, y si se suspende
@@ -595,4 +600,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.79.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29
+**Versión**: 1.80.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29
