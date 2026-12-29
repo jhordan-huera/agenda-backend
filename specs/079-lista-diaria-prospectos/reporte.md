@@ -2,7 +2,7 @@
 
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
-**Estado**: Implementada en `dev`, sin publicar · **Fecha**: 2026-12-29 · **Repos**: los dos · **Migración**: 075
+**Estado**: Publicada (PR back #129, front #125) · **Fecha**: 2026-12-29 · **Repos**: los dos · **Migración**: 075
 
 ## Resumen
 
