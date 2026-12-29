@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { auditLogColumns, auditLogConnectionColumns, notificationColumns } from "../core/db/columns.ts";
 import { many, one, pool, type Db } from "../core/db/pool.ts";
-import type { AuditLog, AuditLogPage, EmailNotification } from "../shared/types/index.ts";
-import { authorize, parseInput, type RequestContext } from "../core/context.ts";
+import type { ActivityDay, AuditLog, AuditLogPage, EmailNotification } from "../shared/types/index.ts";
+import { authorize, authorizeSuperAdmin, parseInput, type RequestContext } from "../core/context.ts";
+import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 
 const AUDIT_ENTITY_TYPES = [
   "appointment",
@@ -35,6 +36,30 @@ export const auditFiltersSchema = z.object({
   limit: z.coerce.number().int().min(1).max(1000).default(50),
 });
 export type AuditFilters = z.infer<typeof auditFiltersSchema>;
+
+/** Los días de la gráfica de /admin → Actividad: los mismos que los de los emails del Resumen. */
+const CHART_DAYS = 14;
+
+/** GET /api/admin/activity/days (spec 081): cuántas acciones y cuántos intentos fallidos hubo cada uno de los últimos 14 días. */
+export async function listActivityDays(ctx: RequestContext): Promise<ActivityDay[]> {
+  authorizeSuperAdmin(ctx);
+  return many<ActivityDay>(
+    pool,
+    `with days as (select generate_series((now() at time zone $1)::date - ($2::int - 1), (now() at time zone $1)::date, interval '1 day')::date as day),
+          logs as (
+            select (l.created_at at time zone $1)::date as day,
+                   count(*) filter (where l.entity_type not in ('session', 'clinical_record'))::int as actions,
+                   count(*) filter (where l.action = 'session.login_failed')::int as failed
+              from audit_logs l
+             where l.created_at >= ((now() at time zone $1)::date - ($2::int - 1))::timestamp at time zone $1
+             group by 1
+          )
+     select d.day as date, coalesce(l.actions, 0) as actions, coalesce(l.failed, 0) as "failedLogins"
+       from days d left join logs l on l.day = d.day
+      order by d.day`,
+    [DEFAULT_TIMEZONE, CHART_DAYS],
+  );
+}
 
 /** Sólo los parámetros con valor (la query string puede traer vacíos o repetidos). */
 export function parseAuditFilters(query: Record<string, unknown>): AuditFilters {

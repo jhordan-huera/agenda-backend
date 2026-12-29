@@ -5,6 +5,7 @@ import { handle, limitRequests } from "../core/http/handlers.ts";
 import { requireSuperAdminTwoFactor } from "../core/http/session.ts";
 import { adminCalendarService } from "../services/admin-calendar-service.ts";
 import { listAccountDays } from "../services/account-days.ts";
+import { listActivityDays } from "../services/activity-service.ts";
 import { adminService, platformService } from "../services/admin-service.ts";
 import { analyticsService } from "../services/analytics-service.ts";
 import { adminBillingService } from "../services/billing-service.ts";
@@ -472,6 +473,10 @@ adminRoutes.get(
 adminRoutes.post(
   "/platform-admins",
   handle((req) => adminService.addPlatformAdmin(req.ctx, req.body)),
+);
+adminRoutes.get(
+  "/activity/days",
+  handle((req) => listActivityDays(req.ctx)),
 );
 adminRoutes.get(
   "/audit-logs",

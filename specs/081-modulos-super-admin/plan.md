@@ -38,3 +38,10 @@
   `GET /admin/users/days`. `GET /admin/users` suma `lastSignInAt`.
 - **Pantallas:** `calendar/` (cifras, tarjeta del día y por día de la semana), `plans/`, `users/` y `categories/`.
 - **Pruebas:** `account-days.test.ts`, `check:admin-modules`, `check:admin-calendar` y el recorrido de 280 a 2560 px.
+
+## Parte 3
+
+- **Servidor:** `GET /admin/activity/days` (14 días) y `GET /admin/whatsapp-team/days` (el mes), sólo para el super admin; `health.prospectsKey` en
+  `GET /admin/stats`. Sin migración: salen de lo que ya se guarda.
+- **Pantallas:** `activity/`, `whatsapp-chat/month-figures.tsx`, `settings/` y `database/`. Los filtros, en `filter-select.tsx`.
+- **Pruebas:** `admin-days.test.ts`, `check:admin-modules` y el recorrido de 280 a 2560 px.

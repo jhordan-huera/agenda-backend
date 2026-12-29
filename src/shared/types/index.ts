@@ -1404,6 +1404,8 @@ export interface PlatformStats {
     database: { sizeBytes: number; limitBytes: number } | null;
     /** Intentos fallidos de inicio de sesión en 24 h y cuentas con 10 o más en la última hora. */
     security: { failedLogins24h: number; accountsOnAlert: number };
+    /** Si está la clave con que el cron pide el aviso de los prospectos (spec 079). Una API anterior no lo trae. */
+    prospectsKey?: boolean;
     /** Emails de los últimos 14 días (hoy el último), en Ecuador: enviados y fallidos (sin los descartados). */
     emailsByDay: { date: ISODate; sent: number; failed: number }[];
   };
@@ -2118,6 +2120,15 @@ export interface AdminAuditLog extends AuditLog {
   /** Sólo en los eventos de sesión: desde dónde se conectó. */
   ip: string | null;
   userAgent: string | null;
+}
+
+/** GET /api/admin/activity/days (spec 081): lo de un día en la actividad, en la hora de Ecuador. Sólo cifras. */
+export interface ActivityDay {
+  date: ISODate;
+  /** Lo que alguien hizo, sin los inicios de sesión ni la historia clínica. */
+  actions: number;
+  /** Intentos fallidos de inicio de sesión. */
+  failedLogins: number;
 }
 
 /** La ficha de una cuenta en /admin → Usuarios (spec 072). */
@@ -3034,6 +3045,15 @@ export interface WhatsAppTeamStatus {
   /** Negocios habilitados por el super admin y números que respondieron BAJA. */
   enabledBusinesses: number;
   optedOut: number;
+}
+
+/** GET /api/admin/whatsapp-team/days (spec 081): los mensajes del chip este mes, en la hora de Ecuador. Al empezar el siguiente, se borran. */
+export interface WhatsAppTeamMonth {
+  /** Del día 1 a hoy. */
+  days: { date: ISODate; sent: number; failed: number; received: number }[];
+  /** A cuántos profesionales les llegó algo y cuántos de ellos respondieron. */
+  reached: number;
+  replied: number;
 }
 
 /** Un mensaje del chat con un profesional en /admin → WhatsApp (spec 074). */
