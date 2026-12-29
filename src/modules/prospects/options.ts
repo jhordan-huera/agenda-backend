@@ -2,10 +2,10 @@ import { z } from "zod";
 import { authorizeSuperAdmin, parseInput, type RequestContext } from "../../core/context.ts";
 import { one, pool } from "../../core/db/pool.ts";
 import { AppError } from "../../core/http/errors.ts";
-import type { ProspectOptions } from "../../shared/types/index.ts";
+import type { DayOfWeek, ProspectOptions } from "../../shared/types/index.ts";
 
 /**
- * Lo que el dueño configura de los prospectos (spec 078): estados, anotaciones, prioridades y mensajes. Vive en la base
+ * Lo que el dueño configura de los prospectos (spec 078): estados, anotaciones, prioridades, mensajes y la lista del día (spec 079). Vive en la base
  * (`prospects_options`, con los valores de siempre desde la migración 073): aquí sólo se comprueba que tenga sentido.
  */
 
@@ -37,6 +37,17 @@ const statusSchema = z.strictObject({
     .nullable(),
 });
 
+const dailySchema = z.strictObject({
+  limit: z.int("La cantidad va sin decimales.").min(1, "Al menos 1 negocio al día.").max(30, "Hasta 30 negocios al día, para cuidar tu número."),
+  maxNew: z.int("La cantidad va sin decimales.").min(0, "Los nuevos van desde 0.").max(30, "Hasta 30 nuevos al día."),
+  notify: z.boolean(),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Elige la hora del aviso."),
+  days: z
+    .array(z.union([0, 1, 2, 3, 4, 5, 6].map((day) => z.literal(day as DayOfWeek))))
+    .min(1, "Elige al menos un día para el aviso.")
+    .refine((days) => new Set(days).size === days.length, "Hay un día repetido."),
+});
+
 const optionsSchema: z.ZodType<ProspectOptions> = z
   .strictObject({
     statuses: z.array(statusSchema).min(2, "Deja al menos dos estados.").max(15, "Son demasiados estados: hasta 15."),
@@ -59,6 +70,7 @@ const optionsSchema: z.ZodType<ProspectOptions> = z
         }),
       )
       .max(20, "Son demasiados mensajes: hasta 20."),
+    daily: dailySchema.optional(),
   })
   .superRefine((options, ctx) => {
     const wrong = (message: string) => ctx.addIssue({ code: "custom", message });
@@ -78,6 +90,7 @@ const optionsSchema: z.ZodType<ProspectOptions> = z
     for (const kind of options.noteKinds) if (kind.status !== null && !known(kind.status)) wrong(`Elige a qué estado pasa «${kind.name}».`);
     for (const status of options.statuses) if (status.closed && status.followUp) wrong(`«${status.name}» cierra: no lleva próximo paso.`);
     if (options.messages.filter((message) => message.words.length === 0).length !== 1) wrong("Deja un solo mensaje sin palabras: el de las demás especialidades.");
+    if (options.daily && options.daily.maxNew > options.daily.limit) wrong("Los nuevos no pueden ser más que el total del día.");
     const followUps = options.statuses.flatMap(({ name, followUpMessages = [] }) => {
       if (repeated(followUpMessages)) wrong(`Hay mensajes de seguimiento repetidos en «${name}».`);
       return followUpMessages.map((text) => ({ name, text }));
@@ -104,11 +117,15 @@ export async function saveOptions(ctx: RequestContext, input: unknown): Promise<
   const options = parseInput(optionsSchema, input);
   // Una pestaña de la versión anterior no conoce los seguimientos y los borraría al guardar.
   const hasField = options.statuses.some((status) => status.followUpMessages !== undefined);
-  const saved = await pool.query(
-    `update prospects_options set options = $1, updated_at = now()
-     where $2::boolean or not jsonb_path_exists(options, '$.statuses[*].followUpMessages')`,
+  // Tampoco conoce la lista del día: se queda la que había.
+  const saved = await one<{ options: ProspectOptions }>(
+    pool,
+    `update prospects_options
+        set options = case when $1::jsonb ? 'daily' then $1::jsonb else $1::jsonb || jsonb_build_object('daily', options -> 'daily') end, updated_at = now()
+      where $2::boolean or not jsonb_path_exists(options, '$.statuses[*].followUpMessages')
+      returning options`,
     [JSON.stringify(options), hasField],
   );
-  if (!saved.rowCount) throw new AppError("conflict", "Recarga la página para conservar los mensajes de seguimiento.");
-  return options;
+  if (!saved) throw new AppError("conflict", "Recarga la página para conservar los mensajes de seguimiento.");
+  return saved.options;
 }

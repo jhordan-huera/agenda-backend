@@ -54,6 +54,7 @@ import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
 import type { EmailType } from "../shared/types/index.ts";
 import { purgeOldMessages, queueWhatsAppReminders, runWhatsAppPass, type WhatsAppPassReport } from "../modules/whatsapp/index.ts";
 import { changeAppointmentStatus } from "../modules/appointments/index.ts";
+import { requestDailyNotice, type DailyNoticeRequest } from "../modules/prospects/index.ts";
 import { runTelegramJobs, type TelegramCronReport } from "../modules/telegram/index.ts";
 import { runWhatsAppTeamPass, type WhatsAppTeamReport } from "../modules/whatsapp-team/index.ts";
 
@@ -303,6 +304,8 @@ export interface ScheduledTasksReport {
   whatsapp?: (WhatsAppPassReport & { queued: number; purged: number }) | null;
   /** Avisos por Telegram (spec 062): el bot, las agendas de la mañana, el envío y la limpieza. null: sin configurar. */
   telegram?: TelegramCronReport | null;
+  /** El aviso de la mañana de los prospectos (spec 079): sólo si salió, sin cifras. */
+  prospects?: DailyNoticeRequest;
   /**
    * Avisos por WhatsApp al equipo (spec 071): el chip, vincular, lo recibido y lo enviado. null: sin
    * WHATSAPP_SESSION_KEY o falló la pasada.
@@ -582,6 +585,8 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
     return null;
   });
   const whatsappPurged = await purgeOldMessages().catch(() => 0);
+  // El aviso de la mañana de los prospectos (spec 079): lo arma la API, que puede leer la hoja. No lanza.
+  const prospects = await requestDailyNotice();
   // Las limpiezas no cortan la pasada (spec 070): si una falla (el almacenamiento caído, por ejemplo), se
   // registra, el informe la nombra y el cron sigue con los avisos, la analítica y su registro. Lo que no
   // borraron se reintenta en la próxima pasada.
@@ -687,6 +692,7 @@ export async function runScheduledTasks({ monthlyReportNow = false }: { monthlyR
     controlReminders: controlReminders.queued,
     whatsapp: whatsappPass && { ...whatsappPass, queued: whatsappQueued.queued, purged: whatsappPurged },
     telegram,
+    prospects,
     whatsappTeam,
     monthlyReports: monthlyReports.queued,
     emails,

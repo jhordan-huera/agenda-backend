@@ -1018,6 +1018,18 @@ Sin las tres primeras no sale nada por Telegram y el panel lo muestra sin config
 Mal escritas, la API avisa en el registro (sin el valor) y deja Telegram apagado. Sin `TELEGRAM_SUPPORT_CHAT_ID`, el
 bot le responde al profesional que el soporte por Telegram todavía no está disponible.
 
+### Aviso de la mañana de los prospectos (spec 079)
+
+/admin → Prospectos → «Lista de hoy» propone a quién escribirle; los mensajes los envía siempre una persona. El cron mira en
+`prospects_options` si toca avisar (hora, días y `notified_on`) y se lo pide a la API con `POST /api/prospects/daily-notice`. La API
+lee la hoja, cuenta con las reglas de `src/shared/lib/prospects.ts` y avisa en la campana y en el celular (por ntfy si no hay ninguno
+con los avisos activados), sólo con cifras. Si Google no contesta, se reintenta hasta 4 horas después.
+
+| Variable | Dónde | Valor |
+|---|---|---|
+| `PROSPECTS_CRON_SECRET` | Secretos de GitHub y Lambda, el mismo valor | 32 caracteres al azar o más. Sin ella no sale el aviso; la lista funciona igual |
+| `API_PUBLIC_URL` | Sólo el cron: `secrets.AWS_LAMBDA_URL` | A dónde se le pide |
+
 ## Avisos por WhatsApp al equipo (specs 071 y 077)
 
 Los profesionales pueden recibir por WhatsApp los avisos de su agenda desde un chip aparte de Agenda360, vinculado

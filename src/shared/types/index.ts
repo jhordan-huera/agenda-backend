@@ -2437,9 +2437,10 @@ export interface DatabaseStats {
 
 /**
  * Tipos de aviso en el celular (Web Push). Los ocho primeros son del propietario del negocio y los
- * seis siguientes, del super admin (ver src/lib/constants/push.ts). `test` es el aviso de prueba:
+ * siete siguientes, del super admin (ver src/lib/constants/push.ts). `test` es el aviso de prueba:
  * siempre sale y no se puede apagar. `morning_summary` y `reminders_sent` son de la spec 021, y
- * `billing_receipt` (un propietario subió el comprobante de su mensualidad), de la spec 029.
+ * `billing_receipt` (un propietario subió el comprobante de su mensualidad), de la spec 029;
+ * `prospects_today` (la lista del día de los prospectos), de la spec 079.
  */
 export type PushKind =
   | "booking"
@@ -2461,6 +2462,7 @@ export type PushKind =
   | "login_attack"
   | "reminders_sent"
   | "billing_receipt"
+  | "prospects_today"
   | "test";
 
 /** Lo que necesita el front antes de activar los avisos (GET /api/push/config). */
@@ -3096,6 +3098,22 @@ export interface ProspectOptions {
   priorities: string[];
   /** El primer mensaje. Vale el primero cuya especialidad contiene una de sus palabras; el que no tiene palabras, para las demás. */
   messages: { name: string; words: string[]; text: string }[];
+  /** La lista del día (spec 079). Falta sólo en lo que manda una pestaña abierta desde antes. */
+  daily?: ProspectDaily;
+}
+
+/** La lista del día de los prospectos y su aviso de la mañana (spec 079). */
+export interface ProspectDaily {
+  /** A cuántos escribirles en un día, como mucho. */
+  limit: number;
+  /** De ésos, cuántos por primera vez. */
+  maxNew: number;
+  /** Avisar en el celular. */
+  notify: boolean;
+  /** La hora del aviso, en la de Ecuador. */
+  time: TimeString;
+  /** Los días del aviso; 0 es domingo. */
+  days: DayOfWeek[];
 }
 
 /** Lo que ve el propietario en sus ajustes de avisos. */

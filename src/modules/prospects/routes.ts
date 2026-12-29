@@ -1,5 +1,9 @@
-import { Router } from "express";
-import { handle } from "../../core/http/handlers.ts";
+import { Router, type RequestHandler } from "express";
+import { config } from "../../core/config.ts";
+import { AppError } from "../../core/http/errors.ts";
+import { handle, limitRequests } from "../../core/http/handlers.ts";
+import { sameSecret } from "../../core/http/secrets.ts";
+import { readOptOuts, sendDailyNotice } from "./daily-notice.ts";
 import { readOptions, saveOptions } from "./options.ts";
 import { readProspects, saveProspects } from "./prospects-file.ts";
 import { changeSheet, connectSheet, disconnectSheet, sheetCode, updateSheetStatuses } from "./sheet-connection.ts";
@@ -27,6 +31,11 @@ prospectsAdminRoutes.put(
   "/prospects/options",
   handle((req) => saveOptions(req.ctx, req.body)),
 );
+// Los teléfonos que pidieron BAJA: no salen en la lista del día (spec 079).
+prospectsAdminRoutes.get(
+  "/prospects/opt-outs",
+  handle((req) => readOptOuts(req.ctx)),
+);
 // { ops: ProspectOp[] }: sólo con la hoja conectada.
 prospectsAdminRoutes.post(
   "/prospects/changes",
@@ -49,4 +58,29 @@ prospectsAdminRoutes.post(
 prospectsAdminRoutes.delete(
   "/prospects/sheet",
   handle((req) => disconnectSheet(req.ctx)),
+);
+
+/**
+ * El pedido del cron para el aviso de la mañana (spec 079), en /api/prospects: antes de la cabecera anti-CSRF y de la sesión, y sólo
+ * con la cabecera `x-cron-secret`. No devuelve nada de los prospectos.
+ */
+export const prospectsCronRoutes = Router();
+
+/** Los intentos con una clave equivocada, por IP: 20 cada 15 minutos. Los del cron no cuentan. */
+const wrongSecretLimit = limitRequests({
+  name: "prospects-cron",
+  windowMinutes: 15,
+  max: 20,
+  message: "Demasiados intentos con una clave equivocada. Espera unos minutos.",
+});
+
+const requireCronSecret: RequestHandler = (req, res, next) => {
+  const received = req.headers["x-cron-secret"];
+  if (config.prospectsCron && typeof received === "string" && sameSecret(received, config.prospectsCron.secret)) return next();
+  return wrongSecretLimit(req, res, (error?: unknown) => next(error ?? new AppError("unauthorized", "Clave del cron inválida.")));
+};
+prospectsCronRoutes.post(
+  "/daily-notice",
+  requireCronSecret,
+  handle(async () => ({ status: await sendDailyNotice() })),
 );

@@ -570,6 +570,13 @@ export function describeTelegramLine(report: ScheduledTasksReport): string {
   );
 }
 
+/** "· aviso de los prospectos: enviado" (spec 079), sólo cuando tocaba. Sin cifras: el registro es público. */
+export function describeProspectsLine(report: ScheduledTasksReport): string {
+  if (!report.prospects || report.prospects === "not_due") return "";
+  const detail = { sent: "enviado", empty: "nadie para hoy", no_key: "falta PROSPECTS_CRON_SECRET", failed: "falló (se reintenta en la próxima pasada)" }[report.prospects];
+  return ` · aviso de los prospectos: ${detail}`;
+}
+
 /**
  * "· avisos de la mañana: N · recordatorios: mañana N negocios · noche N negocios" (spec 021). Sólo cifras:
  * el registro es público.
@@ -723,6 +730,7 @@ async function main(): Promise<void> {
         `${describeRemindersLine(report)}` +
         `${describeWhatsAppLine(report)}` +
         `${describeTelegramLine(report)}` +
+        `${describeProspectsLine(report)}` +
         `${describeWhatsAppTeamLine(report)}` +
         `${describeDatabaseLine(report)}` +
         `${describeAnalyticsLine(report)} · ${report.durationMs} ms`,

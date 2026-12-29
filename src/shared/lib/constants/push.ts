@@ -40,6 +40,7 @@ export const PLATFORM_PUSH_KINDS = [
   "login_attack",
   "reminders_sent",
   "billing_receipt",
+  "prospects_today",
 ] as const satisfies readonly PushKind[];
 
 /** Los que se pueden apagar: todos menos el aviso de prueba. */
@@ -80,6 +81,10 @@ export const PUSH_KIND_LABELS: Record<MutablePushKind, { label: string; descript
   billing_receipt: {
     label: "Comprobantes de mensualidades",
     description: "Cuando un propietario sube el comprobante de su mensualidad, para revisarlo en Cobros.",
+  },
+  prospects_today: {
+    label: "Prospectos del día",
+    description: "Por la mañana, a cuántos negocios te toca escribirles. La hora y los días, en Prospectos → Configurar.",
   },
 };
 

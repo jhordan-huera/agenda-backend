@@ -19,6 +19,7 @@ import {
   patientRoutes,
   publicRoutes,
   pushRoutes,
+  prospectsCronRoutes,
   telegramWebhookRoutes,
   userRoutes,
   whatsappWebhookRoutes,
@@ -57,10 +58,11 @@ app.disable("x-powered-by");
  * /api/health (comprobación tras publicar), la raíz (comprobación de arranque del adaptador) y la entrada de los
  * mensajes de WhatsApp (spec 060): la llama Evolution, no el navegador, y entra sólo con su propia clave
  * (`x-webhook-secret`, ver src/modules/whatsapp/routes.ts). Y la del bot de Telegram (spec 062), con su cabecera
- * (`x-telegram-bot-api-secret-token`, ver src/modules/telegram/routes.ts).
+ * (`x-telegram-bot-api-secret-token`, ver src/modules/telegram/routes.ts). Y el pedido del cron para el aviso de los
+ * prospectos (spec 079), con la suya (`x-cron-secret`, ver src/modules/prospects/routes.ts).
  */
 const PROXY_FREE_PATHS = new Set(["/", "/api/health"]);
-const WEBHOOK_PATHS = new Set(["/api/whatsapp/webhook", "/api/telegram/webhook"]);
+const WEBHOOK_PATHS = new Set(["/api/whatsapp/webhook", "/api/telegram/webhook", "/api/prospects/daily-notice"]);
 if (config.onLambda) {
   if (config.proxySecret) {
     app.use((req, res, next) => {
@@ -173,6 +175,8 @@ api.use("/files", fileRoutes);
 api.use("/whatsapp", whatsappWebhookRoutes);
 // Lo que llega al bot de Telegram (spec 062): sin la cabecera anti-CSRF ni sesión; entra sólo con su clave.
 api.use("/telegram", telegramWebhookRoutes);
+// El aviso de la mañana de los prospectos (spec 079): lo pide el cron de GitHub; entra sólo con su clave.
+api.use("/prospects", prospectsCronRoutes);
 // La agenda del profesional en el calendario del celular (spec 062): los calendarios no mandan la cabecera anti-CSRF.
 // Fuera de /public, para no pasar por su caché: lleva la suya, corta.
 api.use("/calendar", calendarFeedRoutes);
