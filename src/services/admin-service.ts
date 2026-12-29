@@ -70,7 +70,7 @@ import { discardTemporaryPasswords } from "./password-recovery.ts";
 import { discardedEmailSql, emailQuotaStatus } from "./email-limits.ts";
 import { ADMIN_AUDIT_QUERY, parseAuditFilters, queryAuditLogs } from "./activity-service.ts";
 import { businessAnalytics } from "./analytics-service.ts";
-import { adminBusinessBilling, billingCounts, billingOverview, ensureBillingSchedule, voidSuspendedCharges } from "./billing-service.ts";
+import { adminBusinessBilling, billingCounts, billingOverview, ensureBillingSchedule, monthlyFees, voidSuspendedCharges } from "./billing-service.ts";
 import { findTeamMember, listTeamMembers } from "./account-service.ts";
 import { logAudit } from "../core/audit.ts";
 import { insertBusiness, isSlugTaken } from "./business-factory.ts";
@@ -141,6 +141,9 @@ const growthPeriodsSql = (tz: string) => `periods as (
                    (date_trunc('month', now() at time zone ${tz}) - interval '1 month') at time zone ${tz} as prev_start) m
   )`;
 
+/** Los tramos de `recent` (spec 081): los últimos 30 días, hoy incluido, de 3 en 3. */
+const RECENT = { days: 30, step: 3 } as const;
+
 /**
  * Resumen de negocios (con propietario, suscripción, uso del plan, última actividad y crecimiento:
  * citas agendadas en lo que va del mes frente a los mismos días del mes pasado, ver growthPeriodsSql).
@@ -185,9 +188,19 @@ async function summarizeBusinesses(db: Db, businessId?: string): Promise<AdminBu
     [businessId ?? null, DEFAULT_TIMEZONE],
   );
   const ids = rows.map((row) => row.id);
-  const [owners, subscriptions] = await Promise.all([
+  const [owners, subscriptions, fees, recent] = await Promise.all([
     many<User>(db, `select ${userColumns()} from users where id = any($1::uuid[])`, [rows.map((row) => row.ownerId)]),
     many<Subscription>(db, `select ${subscriptionColumns()} from subscriptions where business_id = any($1::uuid[])`, [ids]),
+    monthlyFees(db),
+    many<{ businessId: string; slot: number; appointments: number }>(
+      db,
+      `select a.business_id as "businessId", (a.date - t.today + ${RECENT.days - 1}) / ${RECENT.step} as slot, count(*)::int as appointments
+         from appointments a join businesses b on b.id = a.business_id
+        cross join lateral (select (now() at time zone b.timezone)::date as today) t
+        where a.business_id = any($1::uuid[]) and a.status <> 'cancelled' and a.date > t.today - ${RECENT.days} and a.date <= t.today
+        group by 1, 2`,
+      [ids],
+    ),
   ]);
 
   return rows.map((row) => {
@@ -213,6 +226,11 @@ async function summarizeBusinesses(db: Db, businessId?: string): Promise<AdminBu
       // El programa de referidos (spec 023): el buscador de «Recomendado por» también encuentra el código.
       referralCode,
       referredBy,
+      monthlyFee: fees.get(business.id) ?? 0,
+      recent: Array.from(
+        { length: RECENT.days / RECENT.step },
+        (_, slot) => recent.find((row) => row.businessId === business.id && row.slot === slot)?.appointments ?? 0,
+      ),
     };
   });
 }

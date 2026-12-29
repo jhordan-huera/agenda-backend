@@ -198,7 +198,7 @@ ok(same(periodRange({ days: 30 }, NOW), { from: "2026-11-10", to: "2026-12-10", 
 
 console.log("Noviembre (cerrado) frente a octubre");
 const nov = await buildSnapshot({ month: "2026-11" }, NOW);
-ok(nov.version === 2 && nov.periodDays === 30 && nov.from === "2026-11-01" && nov.to === "2026-12-01" && nov.month?.month === "2026-11", "la foto: versión 2, 30 días, su mes", [nov.version, nov.periodDays, nov.from, nov.to, nov.month]);
+ok(nov.version === 3 && nov.periodDays === 30 && nov.from === "2026-11-01" && nov.to === "2026-12-01" && nov.month?.month === "2026-11", "la foto: versión 3, 30 días, su mes", [nov.version, nov.periodDays, nov.from, nov.to, nov.month]);
 ok(
   same(nov.businesses.map((b) => b.id).sort(), [M.id, Y.id, W.id].sort()),
   "M, Y y W: sin Z (creado en diciembre), sin H (suspendido) ni los demo",
@@ -317,6 +317,20 @@ ok(saved.platform.adoption.bell.businesses === 1 && saved.platform.outcomes?.unc
 ok(equal(await monthSnapshot("2026-11"), saved), "lo guardado es lo que devolvió");
 const higher = { ...fresh, businesses: fresh.businesses.map((b) => (b.id === M.id ? { ...b, value: { ...b.value, timelyCancellations: 3 } } : b)) };
 ok(of(keepPurged(saved, higher), M)!.value.timelyCancellations === 3, "si la nueva es mayor, queda la nueva");
+
+console.log("Los días de un mes (spec 081)");
+{
+  const days = mNov.daily!;
+  const filled = (values: number[]) => values.flatMap((value, index) => (value ? [[index + 1, value]] : []));
+  ok(days.current.appointments.length === 30 && days.previous.appointments.length === 31, "30 días de noviembre frente a los 31 de octubre", [days.current.appointments.length, days.previous.appointments.length]);
+  ok(days.current.appointments[0] === 1 && days.current.appointments[29] === 1 && days.previous.appointments[30] === 1, "cada cita en su día: el 1, el 30 y el 31 de octubre", [filled(days.current.appointments), filled(days.previous.appointments)]);
+  ok(of(dec, M)!.daily!.current.appointments.length === 9 && of(dec, W)!.daily!.current.appointments.length === 10, "el mes en curso, hasta ayer en la zona de cada negocio");
+  // Una foto de antes: sin los días y con una cifra que ya no saldría igual.
+  sql(`update analytics_month_snapshots set data = jsonb_set(data, '{businesses}', (select jsonb_agg(b - 'daily') from jsonb_array_elements(data->'businesses') b))`);
+  const { fillMonthDays } = await import("../src/services/analytics-daily.ts");
+  ok((await fillMonthDays(pool, NOW, 24)) === 1 && (await fillMonthDays(pool, NOW, 24)) === 0, "a un mes ya preparado se le agregan una sola vez");
+  ok(equal(await monthSnapshot("2026-11"), saved), "y ninguna otra cifra cambia");
+}
 
 console.log("Los suspendidos");
 sql(`update businesses set status = 'suspended' where id = '${Y.id}'`);

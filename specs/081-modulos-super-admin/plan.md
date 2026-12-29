@@ -1,0 +1,33 @@
+# Plan: los módulos del super admin, parte 1
+
+**Spec**: [spec.md](./spec.md) · **Rama**: `dev` · **Fecha**: 2026-12-29
+
+## Constitución
+
+- **II (privacidad):** sólo cifras, nombres de negocios y lo que ya estaba en la hoja de prospectos. ✓
+- **III (Cobros y analítica, «Tablero compacto»):** se suman las gráficas; la franja pasa a tarjetas y nada de lo que filtraba se pierde. Se
+  actualiza el texto en los dos repos. ✓
+- **Costo:** las citas por día van en la foto que prepara el cron, no en la página. ✓
+- **Sin animaciones** fuera de la analítica. ✓
+
+## Servidor
+
+1. **Negocios:** `GET /admin/businesses` suma `monthlyFee` (la cuenta de los próximos cobros, `monthlyFees` en `billing-service.ts`) y
+   `recent` (citas de los últimos 30 días, en 10 tramos de 3).
+2. **Cobros:** `GET /admin/billing?month=` suma `paid` (`paidMonths`, que también usa el Resumen) y `onTime`.
+3. **Analítica:** `analytics-daily.ts`. Cada negocio de la foto lleva `daily`: por día, sus citas, las online, las atendidas, las inasistencias
+   y los ingresos, del periodo y del anterior. Versión 3 de la foto; `fillMonthDays` completa los meses ya preparados.
+
+## Pantallas
+
+1. **Piezas comunes** en `features/admin/`: `figure-card.tsx`, `month-columns.tsx` y `split-bar.tsx`; `Panel` y `Sparkline`, del Resumen.
+2. **Negocios:** `features/admin/businesses/`, con sus cálculos en `businesses.ts`.
+3. **Cobros:** la tarjeta grande y la del mes, en `features/admin/billing/`.
+4. **Prospectos:** `prospect-figures.ts` y sus tres tarjetas. `replied`, opcional, en cada estado configurado.
+5. **Analítica:** `analytics-days.ts`, las tarjetas de cifras, la tarjeta grande y «Cómo terminaron».
+
+## Pruebas
+
+- Servidor: `admin-overview`, `billing-month`, `analytics`, `analytics-months` y `prospects-options`.
+- Reglas del navegador: `check:businesses`, `check:billing-board`, `check:prospects` y `check:analytics-view`.
+- Recorrido de 280 a 2560 px y a 1222 × 865, en claro y en oscuro, y con la API anterior.

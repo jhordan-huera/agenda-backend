@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/080-resumen-super-admin` (rama de trabajo: `dev`) · **Creada**: 2026-12-29
 
-**Estado**: Aprobada por el dueño del producto (2026-12-29); en `dev`, sin publicar
+**Estado**: Aprobada por el dueño del producto (2026-12-29); publicada el 2026-12-29 (PR back #131, front #127 y #128)
 
 **Repos**:
 - **agenda-front:** la pantalla nueva de `/admin`.

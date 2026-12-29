@@ -28,6 +28,7 @@ const statusSchema = z.strictObject({
   color: z.string().regex(/^#[0-9a-f]{6}$/i, "Elige el color otra vez.").nullable(),
   highlighted: z.boolean(),
   closed: z.boolean(),
+  replied: z.boolean().optional(),
   followUpMessages: z.array(messageText).max(5, "Hasta 5 mensajes de seguimiento por estado.").optional(),
   followUp: z
     .strictObject({

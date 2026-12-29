@@ -102,6 +102,24 @@ console.log("Con el mes y un estado");
 const paid = await view({ month: "2031-02", status: "paid" });
 ok(same(ids(paid), [paidFebruary]) && same(paid.counts, february.counts), "la lista es de ese estado y las cifras, de todo el mes", paid.counts);
 
+console.log("Lo cobrado en seis meses y quién paga a tiempo (spec 081)");
+ok(
+  same(march.paid?.byMonth.map((item) => [item.month, item.amount]), [["2030-10", 0], ["2030-11", 0], ["2030-12", 0], ["2031-01", 0], ["2031-02", 14.99], ["2031-03", 29.99]]),
+  "los seis meses, del más antiguo al elegido",
+  march.paid,
+);
+ok(march.paid?.current === march.amounts.paid && march.paid.previous === 0, "este mes, lo mismo que «Cobrado»; el 28 de febrero todavía no cuenta el 20 de marzo", march.paid);
+ok((await view({ month: "2031-03" }, new Date("2031-03-29T15:00:00Z"))).paid?.previous === 14.99, "el 29 de marzo se compara con todo febrero, que fue más corto");
+ok(february.paid?.current === 14.99 && february.paid.byMonth.at(-1)?.month === "2031-02", "un mes pasado termina en ese mes", february.paid);
+ok(april.paid?.current === 0 && april.paid.previous === 29.99, "en abril, frente a lo cobrado en marzo", april.paid);
+// En la ventana: pagados a tiempo, el del 28 de febrero; tarde, los dos de enero; y dos atrasados sin pagar.
+ok(same(march.onTime, { total: 5, count: 1 }), "a tiempo, 1 de 5: los anulados y los que siguen en plazo no cuentan", march.onTime);
+sql(`insert into billing_receipts (charge_id, status, file_name, content_type, size_bytes, storage_path, created_at)
+     values ('${paidMarch}', 'ready', 'pago.png', 'image/png', 10, 'prueba/a-tiempo.png', '2031-01-31T15:00:00Z')`);
+ok(same((await view({ month: "2031-03" })).onTime, { total: 5, count: 2 }), "cuenta el día en que mandó el comprobante, no el de la revisión");
+sql("delete from billing_receipts where storage_path = 'prueba/a-tiempo.png'");
+ok((await view({})).paid === undefined, "sin mes no se calcula");
+
 console.log("El tope de la lista");
 sql(`insert into billing_charges (business_id, due_date, base_amount, amount, status, paid_at)
      select '${FISIO}', date '2000-01-01' + n, 1, 1, 'paid', '2031-03-12T15:00:00Z' from generate_series(1, 205) n`);

@@ -338,18 +338,21 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   (comprobantes por revisar y mensualidades atrasadas, no las que siguen en plazo), «Planes» (solicitudes sin
   responder, que también se resuelven ahí) y «Resumen» (descuentos por referidos sin aplicar). Baja al
   resolverlo, no al verlo; sin nada pendiente no hay número (spec 067, 2026-12-20).
-- «Cobros» del super admin es un «Tablero compacto» (spec 068, 2026-12-20): una franja con el dinero por revisar,
-  atrasado, por pagar y cobrado, que también filtra; una fila por cobro y un panel con el comprobante y la decisión. Con
-  el mes actual sale todo lo pendiente, también lo de meses anteriores; con uno pasado, sólo lo suyo. «Cobrado» va por la
-  fecha en que se confirmó. «Confirmar pago» no pide otra ventana. Las fotos se ven en el panel; los PDF, en otra pestaña.
-  Sin nada por revisar, atrasado ni por pagar, la franja cede su lugar a la tarjeta «Todo al día», con lo cobrado, y en
-  el mes actual salen los «Próximos cobros»: cada negocio que se cobra, su próximo día de pago y el monto esperado, con
-  la misma cuenta que el cobro y el email de aviso. En la franja, las cifras en cero dicen «Nada» (spec 069, 2026-12-22).
+- «Cobros» del super admin (specs 068, 069 y 081): una tarjeta grande con lo cobrado en el mes elegido y en los cinco anteriores; al lado, el
+  dinero cobrado, por revisar, atrasado y por pagar, quién paga a tiempo y lo que se espera; debajo, una fila por cobro, que se filtra por su
+  estado, y un panel con el comprobante y la decisión. Con el mes actual sale todo lo pendiente, también lo de meses anteriores; con uno
+  pasado, sólo lo suyo. «Cobrado» va por la fecha en que se confirmó. «Confirmar pago» no pide otra ventana. Las fotos se ven en el panel; los
+  PDF, en otra pestaña. Sin nada por revisar, atrasado ni por pagar dice «Todo al día». En el mes actual salen los «Próximos cobros»: cada
+  negocio que se cobra, su próximo día de pago y el monto esperado, con la misma cuenta que el cobro y el email de aviso.
 - El Resumen del super admin es un «Centro de control» (spec 080, 2026-12-29): arriba, «Por resolver» (lo mismo que los números
   del menú y, además, lo que esté en rojo en el sistema; sin nada, «Todo al día»); después, las cifras del mes con su mini gráfica, la
   tarjeta grande con el degradado del panel para el día a día, lo cobrado en seis meses (como «Cobrado» en Cobros) y el próximo cobro, las
   citas por negocio, los planes, las oportunidades con los prospectos de hoy, y la salud del sistema en una sola tarjeta. Sin animaciones. Los
   prospectos se leen aparte, como mucho cada 10 minutos: el Resumen nunca espera por la hoja de Google.
+- Los módulos del super admin siguen el estilo del Resumen (spec 081, 2026-12-29): arriba, las cifras con su cambio y su mini gráfica; después,
+  las gráficas, y al final la lista. Una cifra sin historia lleva qué parte es, no una curva inventada. «Negocios» suma las mensualidades de los
+  activos y abre en lista. En «Prospectos», las gráficas salen de la hoja o del Excel, sin guardar nada, y el dueño elige en «Configurar» qué
+  estados cuentan como respuesta. En la analítica, la tarjeta grande lleva las citas o los ingresos de cada día, que prepara el cron con la foto.
 - La analítica de /admin (spec 016) sólo la ve el super admin, sólo con cifras por negocio (nunca
   datos de pacientes), y se prepara una vez al día con el cron, fuera de Vercel (2026-10-15). Sólo
   salen los negocios activos: un suspendido no está ni en las cifras ni en los totales, y si se suspende
@@ -506,9 +509,9 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   son los que ya significan algo, como los de la salud. Un pastel tiene como mucho 5 partes y «Otros». Cada gráfica
   tiene su frase para los lectores de pantalla, su ayuda con las cifras exactas y «Ver como tabla»; alto fijo, sin
   animación y, al cambiar de periodo, la anterior queda hasta que llega la nueva.
-- La analítica del super admin es un «Tablero compacto» (spec 066, 2026-12-17): una franja de cifras clave en todas
+- La analítica del super admin es un «Tablero compacto» (specs 066 y 081): las cifras clave en todas
   las pestañas y tarjetas de la misma altura en cada fila, sin donas. Ahí, y sólo ahí, las gráficas pueden moverse al
-  abrir una pestaña (las barras crecen desde su base y el panel entra con un fundido) y las cifras de la franja pueden
+  abrir una pestaña (las barras crecen desde su base y el panel entra con un fundido) y las cifras clave pueden
   contar hasta su valor, todo en menos de un segundo, nada al filtrar, buscar u ordenar y nada con
   `prefers-reduced-motion`. «Ver como tabla» va sólo donde las cifras no se ven escritas ni en una tabla de la misma
   pestaña.
@@ -600,4 +603,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.80.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29
+**Versión**: 1.81.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29
