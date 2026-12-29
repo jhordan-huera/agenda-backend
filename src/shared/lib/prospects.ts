@@ -146,7 +146,7 @@ export function mobileOf(phone: string): string | null {
 }
 
 export interface DailyList {
-  /** A quién falta escribirle, en orden: primero los seguimientos. */
+  /** A quién falta escribirle, en orden: primero los nuevos. */
   pending: Prospect[];
   followUps: number;
   fresh: number;
@@ -155,8 +155,8 @@ export interface DailyList {
 }
 
 /**
- * A quién escribirle hoy: los seguimientos de hoy o atrasados y, si queda lugar, los nuevos por prioridad. Lo que ya se escribió hoy
- * cuenta en los dos topes: son para cuidar el número. No salen los cerrados, los que no tienen un celular válido, los que pidieron
+ * A quién escribirle hoy: los nuevos por prioridad, con sus lugares reservados (`maxNew`, 2026-12-29), y en los demás los seguimientos de
+ * hoy o atrasados. Si faltan nuevos, sus lugares son para los seguimientos; al revés no. Lo que ya se escribió hoy cuenta en los dos topes: son para cuidar el número. No salen los cerrados, los que no tienen un celular válido, los que pidieron
  * BAJA (`optOuts`, con cualquier formato) ni los que se saltaron hoy (`skipped`).
  */
 export function dailyList(
@@ -186,15 +186,22 @@ export function dailyList(
     used.add(mobile);
     return true;
   };
+  // De uno en uno: el celular de quien no entró no le quita el lugar a otro.
+  const take = (candidates: Prospect[], places: number) => {
+    const taken: Prospect[] = [];
+    for (const prospect of candidates) {
+      if (taken.length >= places) break;
+      if (available(prospect)) taken.push(prospect);
+    }
+    return taken;
+  };
   const room = Math.max(0, limit - now.size);
-  const due = prospects.filter((prospect) => !isNew(prospect) && isDue(prospect, today, options)).sort(byTurn).filter(available).slice(0, room);
   const newToday = [...now].filter((name) => !before.has(name)).length;
-  const newRoom = Math.max(0, Math.min(room - due.length, maxNew - newToday));
   // Uno nuevo con una fecha puesta para después espera a ese día.
-  const fresh = prospects
-    .filter((prospect) => isNew(prospect) && (prospect.nextDate === null || prospect.nextDate <= today))
-    .sort((a, b) => rank(a) - rank(b) || a.row - b.row)
-    .filter(available)
-    .slice(0, newRoom);
-  return { pending: [...due, ...fresh], followUps: due.length, fresh: fresh.length, written: now.size };
+  const fresh = take(
+    prospects.filter((prospect) => isNew(prospect) && (prospect.nextDate === null || prospect.nextDate <= today)).sort((a, b) => rank(a) - rank(b) || a.row - b.row),
+    Math.max(0, Math.min(room, maxNew - newToday)),
+  );
+  const due = take(prospects.filter((prospect) => !isNew(prospect) && isDue(prospect, today, options)).sort(byTurn), room - fresh.length);
+  return { pending: [...fresh, ...due], followUps: due.length, fresh: fresh.length, written: now.size };
 }

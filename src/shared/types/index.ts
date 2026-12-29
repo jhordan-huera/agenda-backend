@@ -3106,7 +3106,7 @@ export interface ProspectOptions {
 export interface ProspectDaily {
   /** A cuántos escribirles en un día, como mucho. */
   limit: number;
-  /** De ésos, cuántos por primera vez. */
+  /** De ésos, los lugares reservados para quienes faltan por contactar: tampoco entran más. */
   maxNew: number;
   /** Avisar en el celular. */
   notify: boolean;

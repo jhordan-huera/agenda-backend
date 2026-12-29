@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/079-lista-diaria-prospectos` (rama de trabajo: `dev`) · **Creada**: 2026-12-29
 
-**Estado**: Aprobada por el dueño del producto (2026-12-29); implementada en `dev`, sin publicar
+**Estado**: Aprobada por el dueño del producto (2026-12-29); publicada el mismo día (PR back #129, front #125)
 
 **Repos**:
 - **agenda-front:** la lista, su configuración y las reglas para elegir.
@@ -47,7 +47,9 @@ profesionales) y aprobó otra forma: el sistema prepara la lista de cada día y 
 ## Requisitos *(obligatorio)*
 
 - **RF-001:** el sistema nunca envía un mensaje a un prospecto: lo envía una persona.
-- **RF-002:** primero los seguimientos de hoy y atrasados; después los nuevos, por prioridad.
+- **RF-002:** primero los nuevos, por prioridad, con sus lugares reservados (5 de 10); después los seguimientos de hoy y atrasados. Si
+  faltan nuevos, sus lugares son para los seguimientos. (Cambiado por el dueño el 2026-12-29: antes iban primero los seguimientos y, con
+  10 pendientes, no entraba ningún nuevo.)
 - **RF-003:** lo que ya se escribió hoy cuenta en el tope del día y en el de nuevos.
 - **RF-004:** no salen los cerrados, los que no tienen un celular válido ni los que pidieron BAJA.
 - **RF-005:** el aviso sale una vez al día y sólo lleva cifras.

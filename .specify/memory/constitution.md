@@ -251,7 +251,8 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   prioridad va al inicio de las notas, no en una columna aparte de la hoja. Los estados y lo que sigue en cada uno,
   lo que se anota, las prioridades y los mensajes se configuran en el panel y viven en la base: el código no trae
   ninguna lista (2026-12-23).
-- La lista del día de los prospectos propone a quién escribirle, con un tope de negocios y otro de nuevos, y avisa por
+- La lista del día de los prospectos propone a quién escribirle: primero los nuevos, con sus lugares reservados, y después los
+  seguimientos, con un tope de negocios al día. La prioridad de un prospecto sólo cuenta mientras falta contactarlo. Avisa por
   la mañana sólo con cifras. El sistema nunca escribe solo: cada mensaje lo envía una persona. No propone a quien
   pidió BAJA. El cron sólo pide el aviso; lo arma la API, que tiene la clave de la hoja (2026-12-29).
 - Todo cambio de estado de una cita se le avisa al paciente por email (con copia al profesional) y
@@ -482,7 +483,8 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
 - Los colores salen de los tokens del tema (`--ink`, `--primary`, `--accent`…): cada negocio, y
   cada super admin para su panel, personaliza los suyos, así que no se fijan colores que ignoren la
   marca ni el modo.
-- Primero el celular: las cuadrículas llevan `grid-cols-1` de base y nada se sale de la pantalla.
+- Primero el celular: las cuadrículas llevan `grid-cols-1` de base y nada se sale de la pantalla. En el celular las
+  listas y las tablas van en tarjetas: una tabla lleva `table-cards` y cada celda su `data-label` (2026-12-29).
 - Accesible: cada campo con su etiqueta, foco visible, contraste suficiente, `prefers-reduced-motion`
   respetado y textos que tengan sentido con lector de pantalla.
 - La página de reservas es la «Cabecera de marca» (spec 055, 2026-12-02): una franja ancha del color del
@@ -593,4 +595,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.78.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29
+**Versión**: 1.79.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29
