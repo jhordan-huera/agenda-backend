@@ -1196,15 +1196,16 @@ export const adminService = {
   async listUsers(ctx: RequestContext): Promise<AdminUserSummary[]> {
     authorizeSuperAdmin(ctx);
     const [users, memberships] = await Promise.all([
-      many<User>(pool, `select ${userColumns()} from users order by created_at desc`),
+      many<User & { lastSignInAt: string | null }>(pool, `select ${userColumns("u")}, ${LAST_SIGN_IN_SQL} as "lastSignInAt" from users u order by u.created_at desc`),
       many<{ userId: string; businessId: string; businessName: string; role: BusinessRole }>(
         pool,
         `select bu.user_id as "userId", bu.business_id as "businessId", b.name as "businessName", bu.role
            from business_users bu join businesses b on b.id = bu.business_id`,
       ),
     ]);
-    return users.map((user) => ({
+    return users.map(({ lastSignInAt, ...user }) => ({
       user,
+      lastSignInAt,
       memberships: memberships
         .filter((m) => m.userId === user.id)
         .map(({ businessId, businessName, role }) => ({ businessId, businessName, role })),

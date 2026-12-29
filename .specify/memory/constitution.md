@@ -352,7 +352,7 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
 - Los módulos del super admin siguen el estilo del Resumen (spec 081, 2026-12-29): arriba, las cifras con su cambio y su mini gráfica; después,
   las gráficas, y al final la lista. Una cifra sin historia lleva qué parte es, no una curva inventada. «Negocios» suma las mensualidades de los
   activos y abre en lista. En «Prospectos», las gráficas salen de la hoja o del Excel, sin guardar nada, y el dueño elige en «Configurar» qué
-  estados cuentan como respuesta. En la analítica, la tarjeta grande lleva las citas o los ingresos de cada día, que prepara el cron con la foto.
+  estados cuentan como respuesta. En «Usuarios» se anota cuántas cuentas de los negocios entran cada día, nunca cuáles. En la analítica, la tarjeta grande lleva las citas o los ingresos de cada día, que prepara el cron con la foto.
 - La analítica de /admin (spec 016) sólo la ve el super admin, sólo con cifras por negocio (nunca
   datos de pacientes), y se prepara una vez al día con el cron, fuera de Vercel (2026-10-15). Sólo
   salen los negocios activos: un suspendido no está ni en las cifras ni en los totales, y si se suspende
@@ -603,4 +603,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.81.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29
+**Versión**: 1.82.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29

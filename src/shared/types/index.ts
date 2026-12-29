@@ -2103,6 +2103,14 @@ export interface PlatformAdmin {
 export interface AdminUserSummary {
   user: User;
   memberships: { businessId: string; businessName: string; role: BusinessRole }[];
+  /** El inicio de sesión más reciente o el último uso de una sesión abierta (null si nunca entró). Una API anterior no lo trae. */
+  lastSignInAt?: ISODateTime | null;
+}
+
+/** GET /api/admin/users/days (spec 081): cuántas cuentas de los negocios usaron el panel un día. Sólo la cantidad. */
+export interface AccountDay {
+  date: ISODate;
+  accounts: number;
 }
 
 export interface AdminAuditLog extends AuditLog {

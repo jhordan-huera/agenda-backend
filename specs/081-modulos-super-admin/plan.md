@@ -1,4 +1,4 @@
-# Plan: los módulos del super admin, parte 1
+# Plan: los módulos del super admin
 
 **Spec**: [spec.md](./spec.md) · **Rama**: `dev` · **Fecha**: 2026-12-29
 
@@ -31,3 +31,10 @@
 - Servidor: `admin-overview`, `billing-month`, `analytics`, `analytics-months` y `prospects-options`.
 - Reglas del navegador: `check:businesses`, `check:billing-board`, `check:prospects` y `check:analytics-view`.
 - Recorrido de 280 a 2560 px y a 1222 × 865, en claro y en oscuro, y con la API anterior.
+
+## Parte 2
+
+- **Servidor:** migración `076_cuentas_por_dia.sql` (`daily_active_accounts`); `account-days.ts` anota la cifra en cada pasada del cron y la da en
+  `GET /admin/users/days`. `GET /admin/users` suma `lastSignInAt`.
+- **Pantallas:** `calendar/` (cifras, tarjeta del día y por día de la semana), `plans/`, `users/` y `categories/`.
+- **Pruebas:** `account-days.test.ts`, `check:admin-modules`, `check:admin-calendar` y el recorrido de 280 a 2560 px.

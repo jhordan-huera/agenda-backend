@@ -15,9 +15,18 @@
 - [X] T009 Analítica.
 - [X] T010 Recorrido de 280 a 2560 px, en claro y en oscuro.
 - [X] T011 Constitución, reporte y todas las pruebas. La spec 080, como publicada.
-- [ ] T012 Publicar (cuando el dueño lo pida).
+- [X] T012 Publicar (cuando el dueño lo pida).
 
-## Parte 2 y parte 3
+## Parte 2
 
-- [ ] Calendario, Planes, Usuarios y Categorías.
+- [X] T013 Migración 076, el conteo del cron y su prueba.
+- [X] T014 Calendario.
+- [X] T015 Planes.
+- [X] T016 Usuarios.
+- [X] T017 Categorías.
+- [X] T018 `check:admin-modules` y recorrido de 280 a 2560 px, en claro y en oscuro.
+- [ ] T019 Publicar (cuando el dueño lo pida), con la migración antes.
+
+## Parte 3
+
 - [ ] Actividad, WhatsApp, Configuración y Base de datos.
