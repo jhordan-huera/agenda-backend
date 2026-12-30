@@ -49,7 +49,7 @@ export interface AppointmentEmailData {
    * Pago por transferencia: las cuentas de la agenda (vale cualquiera; la primera es la principal) y
    * el enlace para subir el comprobante (null: no aplica).
    */
-  payment: { bankAccounts: BankAccount[]; url: string } | null;
+  payment: { bankAccounts: BankAccount[]; url: string; atVisit?: boolean } | null;
   /**
    * Zona horaria del negocio (p. ej. America/Guayaquil). En las citas virtuales la hora lleva la
    * zona ("10:00 (hora de Ecuador, GMT-5)"): el paciente puede estar en otro país.
@@ -1466,8 +1466,15 @@ export const emailTemplates = {
           paymentReminderDetails(item, one ? "Tu cita" : `Cita ${index + 1}`),
           ...(one || !sameAccounts ? transferAccounts(accountsOf(item)) : []),
           ...(item.payment ? [{ kind: "button", label: "Enviar el comprobante", url: item.payment.url } satisfies EmailBlock] : []),
+          // Abre la página de pago con la opción a la vista: el enlace solo no marca nada (los correos abren los enlaces para revisarlos).
+          ...(item.payment?.atVisit ? [{ kind: "link", label: "Pagaré en la consulta", url: `${item.payment.url}?consulta=1` } satisfies EmailBlock] : []),
         ]),
-        { kind: "note", text: "Si ya lo enviaste por WhatsApp, puedes ignorar este mensaje." },
+        {
+          kind: "note",
+          text: items.some((item) => item.payment?.atVisit)
+            ? "Si ya lo enviaste por WhatsApp, puedes ignorar este mensaje. Si prefieres pagar en la consulta, avísanos con «Pagaré en la consulta» y no te lo recordaremos más."
+            : "Si ya lo enviaste por WhatsApp, puedes ignorar este mensaje.",
+        },
       ],
     });
   },

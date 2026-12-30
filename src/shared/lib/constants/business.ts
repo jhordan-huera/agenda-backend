@@ -318,7 +318,7 @@ export const PAYMENT_REMINDERS_PER_APPOINTMENT = 3;
 export const PAYMENT_REMINDER_HOUR = 9;
 
 /** Apagado y, al activarlo, los 3 días anteriores a la cita: lo mismo que la migración 055. */
-export const DEFAULT_PAYMENT_REMINDERS: PaymentReminderSettings = { enabled: false, days: "before_three" };
+export const DEFAULT_PAYMENT_REMINDERS: PaymentReminderSettings = { enabled: false, days: "before_three", atVisit: false };
 
 /** El ajuste del negocio (apagado si un backend anterior aún no lo manda). */
 export function paymentRemindersOf(business: { paymentReminders?: PaymentReminderSettings } | null | undefined): PaymentReminderSettings {
@@ -420,3 +420,6 @@ export const DEFAULT_WEEKLY_SCHEDULE: { dayOfWeek: DayOfWeek; isActive: boolean;
     isActive: value !== 0,
     intervals: [value === 6 ? { start: "09:00", end: "13:00" } : { start: "08:00", end: "17:00" }],
   }));
+
+/** «Primeros pasos» (spec 082): a los cuántos días sin citas se avisa al super admin. 0: no se avisa. */
+export const STALLED_DAYS_OPTIONS = [0, 1, 2, 3, 5, 7, 14] as const;

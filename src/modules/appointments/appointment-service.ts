@@ -190,6 +190,7 @@ export const appointmentService = {
         receiptAt: null,
         paidAt: null,
         paidOrigin: null,
+        payAtVisitAt: null,
         clientConfirmations: [],
         series: null,
         cancelDetails,

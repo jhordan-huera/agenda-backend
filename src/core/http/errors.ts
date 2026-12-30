@@ -90,7 +90,7 @@ export function isDatabaseUnavailable(error: unknown): boolean {
   const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
   return (
     (typeof code === "string" && CONNECTION_ERROR_CODES.has(code)) ||
-    (typeof message === "string" && /connection terminated|timeout exceeded when trying to connect/i.test(message))
+    (typeof message === "string" && /connection terminated|timeout exceeded when trying to connect|query read timeout/i.test(message))
   );
 }
 

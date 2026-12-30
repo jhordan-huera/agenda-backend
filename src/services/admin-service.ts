@@ -70,6 +70,7 @@ import { discardTemporaryPasswords } from "./password-recovery.ts";
 import { discardedEmailSql, emailQuotaStatus } from "./email-limits.ts";
 import { ADMIN_AUDIT_QUERY, parseAuditFilters, queryAuditLogs } from "./activity-service.ts";
 import { businessAnalytics } from "./analytics-service.ts";
+import { firstStepsOf } from "../modules/first-steps/index.ts";
 import { adminBusinessBilling, billingCounts, billingOverview, ensureBillingSchedule, monthlyFees, voidSuspendedCharges } from "./billing-service.ts";
 import { findTeamMember, listTeamMembers } from "./account-service.ts";
 import { logAudit } from "../core/audit.ts";
@@ -188,10 +189,11 @@ async function summarizeBusinesses(db: Db, businessId?: string): Promise<AdminBu
     [businessId ?? null, DEFAULT_TIMEZONE],
   );
   const ids = rows.map((row) => row.id);
-  const [owners, subscriptions, fees, recent] = await Promise.all([
+  const [owners, subscriptions, fees, steps, recent] = await Promise.all([
     many<User>(db, `select ${userColumns()} from users where id = any($1::uuid[])`, [rows.map((row) => row.ownerId)]),
     many<Subscription>(db, `select ${subscriptionColumns()} from subscriptions where business_id = any($1::uuid[])`, [ids]),
     monthlyFees(db),
+    firstStepsOf(db, ids),
     many<{ businessId: string; slot: number; appointments: number }>(
       db,
       `select a.business_id as "businessId", (a.date - t.today + ${RECENT.days - 1}) / ${RECENT.step} as slot, count(*)::int as appointments
@@ -227,6 +229,7 @@ async function summarizeBusinesses(db: Db, businessId?: string): Promise<AdminBu
       referralCode,
       referredBy,
       monthlyFee: fees.get(business.id) ?? 0,
+      firstSteps: steps.get(business.id),
       recent: Array.from(
         { length: RECENT.days / RECENT.step },
         (_, slot) => recent.find((row) => row.businessId === business.id && row.slot === slot)?.appointments ?? 0,
@@ -1086,11 +1089,13 @@ export const adminService = {
       const turningOn = next.enabled && !before.enabled;
       // Los días sólo cambian con el interruptor encendido; al apagarlo se conservan.
       const days = next.enabled ? (next.days ?? before.days) : before.days;
-      if (next.enabled === before.enabled && days === before.days) return current;
+      // «Pagaré en la consulta» (spec 082), igual que los días.
+      const atVisit = next.enabled ? (next.atVisit ?? before.atVisit ?? true) : (before.atVisit ?? true);
+      if (next.enabled === before.enabled && days === before.days && atVisit === before.atVisit) return current;
       const business = (await one<Business>(
         db,
-        `update businesses set payment_reminders = $2, payment_reminder_days = $3 where id = $1 returning ${businessColumns()}`,
-        [businessId, next.enabled, days],
+        `update businesses set payment_reminders = $2, payment_reminder_days = $3, payment_at_visit = $4 where id = $1 returning ${businessColumns()}`,
+        [businessId, next.enabled, days, atVisit],
       ))!;
       const label = (on: boolean) => (on ? "Sí" : "No");
       const changes: AuditChange[] = [];
@@ -1100,6 +1105,7 @@ export const adminService = {
       if (days !== before.days) {
         changes.push({ label: "Días de los recordatorios", before: paymentReminderDaysLabel(before.days), after: paymentReminderDaysLabel(days) });
       }
+      if (atVisit !== before.atVisit) changes.push({ label: "Dejar pagar en la consulta", before: label(before.atVisit ?? true), after: label(atVisit) });
       await logAudit(db, {
         businessId,
         actor,
@@ -1110,7 +1116,9 @@ export const adminService = {
           ? `Activó «Pedir el comprobante de pago» en ${business.name}: ${paymentReminderDaysLabel(days).toLowerCase()}`
           : !next.enabled
             ? `Desactivó «Pedir el comprobante de pago» en ${business.name}`
-            : `Cambió los días de los recordatorios del comprobante en ${business.name}: ${paymentReminderDaysLabel(days).toLowerCase()}`,
+            : days === before.days
+              ? `${atVisit ? "Dejó" : "Ya no deja"} elegir «Pagaré en la consulta» en ${business.name}`
+              : `Cambió los días de los recordatorios del comprobante en ${business.name}: ${paymentReminderDaysLabel(days).toLowerCase()}`,
         changes,
       });
       return business;

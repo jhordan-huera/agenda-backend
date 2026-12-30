@@ -36,6 +36,7 @@ GET /api/admin/prospects
 GET /api/admin/prospects/opt-outs
 GET /api/admin/prospects/options
 GET /api/admin/referral-rewards
+GET /api/admin/stalled-notice
 GET /api/admin/stats
 GET /api/admin/users
 GET /api/admin/users/:userId
@@ -72,6 +73,7 @@ GET /api/businesses/:businessId/export/clients
 GET /api/businesses/:businessId/export/clinical
 GET /api/businesses/:businessId/export/surveys
 GET /api/businesses/:businessId/export/waitlist
+GET /api/businesses/:businessId/first-steps
 GET /api/businesses/:businessId/loyalty
 GET /api/businesses/:businessId/loyalty/benefits
 GET /api/businesses/:businessId/loyalty/members
@@ -185,6 +187,8 @@ POST /api/businesses/:businessId/clinical-notes/:noteId/addenda
 POST /api/businesses/:businessId/clinical-templates
 POST /api/businesses/:businessId/control-reminders/:appointmentId/remove
 POST /api/businesses/:businessId/export/attachments/:attachmentId
+POST /api/businesses/:businessId/first-steps/close
+POST /api/businesses/:businessId/first-steps/link
 POST /api/businesses/:businessId/loyalty/benefits
 POST /api/businesses/:businessId/loyalty/rewards/:rewardId/redeem
 POST /api/businesses/:businessId/notices/:noticeId/read
@@ -215,6 +219,7 @@ POST /api/public/businesses/:slug/bookings
 POST /api/public/businesses/:slug/clients/lookup
 POST /api/public/businesses/:slug/waitlist
 POST /api/public/control-reminders/:token/opt-out
+POST /api/public/payments/:token/at-visit
 POST /api/public/payments/:token/receipts
 POST /api/public/payments/:token/receipts/:receiptId/complete
 POST /api/public/surveys/:token
@@ -241,6 +246,7 @@ PUT /api/admin/plan-prices
 PUT /api/admin/prospects
 PUT /api/admin/prospects/options
 PUT /api/admin/settings
+PUT /api/admin/stalled-notice
 PUT /api/admin/users/:userId/password
 PUT /api/auth/required-phones
 PUT /api/auth/theme-mode

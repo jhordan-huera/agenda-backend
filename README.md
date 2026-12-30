@@ -615,6 +615,8 @@ Todas las rutas cuelgan de `/api`. Respuestas JSON; los errores tienen la forma
   tipo, asunto, fecha y estado), que sirve para no repetir recordatorios, el cupo de Gmail, la
   analítica y el historial del negocio. Antes del 2026-11-10 era a los 30 días.
 - **Conexiones**: en Lambda, 2 por instancia por defecto (`DATABASE_POOL_MAX`); en Vercel, 3; en local, 10.
+- **Tiempos máximos** (spec 082): la API publicada espera 8 s para conectar y 15 s por consulta (`DATABASE_QUERY_TIMEOUT_MS`; 0, sin límite) y
+  responde un 503. Ni en local ni en el cron.
 - **Aviso de espacio**: la copia de seguridad diaria informa el tamaño de la base y avisa por ntfy
   (prioridad alta) si pasa de 350 MB (`DATABASE_WARN_MB`) de los 500 MB del plan gratis de Supabase.
 - El hash de referencia del login es fijo: no se calcula bcrypt en cada arranque del servidor.

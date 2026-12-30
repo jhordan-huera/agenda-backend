@@ -242,6 +242,31 @@ export type PaymentReminderDays = "before_three" | "after_booking" | "before_and
 export interface PaymentReminderSettings {
   enabled: boolean;
   days: PaymentReminderDays;
+  /** El paciente puede elegir «Pagaré en la consulta» y dejar de recibirlos (spec 082). Una API anterior no lo trae: no. */
+  atVisit?: boolean;
+}
+
+/** «Primeros pasos» de un negocio nuevo (spec 082), en el orden en que se muestran. */
+export type FirstStep = "logo" | "services" | "link" | "appointment";
+
+export interface FirstSteps {
+  /** false: completados, ocultados o el negocio ya tenía citas. */
+  open: boolean;
+  steps: { key: FirstStep; done: boolean }[];
+}
+
+/** Un negocio activo que pasó los días elegidos sin ninguna cita (spec 082), en /admin. */
+export interface StalledBusiness {
+  id: string;
+  name: string;
+  /** Días desde que se creó. */
+  days: number;
+}
+
+/** A los cuántos días sin citas se avisa al super admin (spec 082); 0: no se avisa. */
+export interface StalledNotice {
+  days: number;
+  businesses: StalledBusiness[];
 }
 
 /** "own": sólo los pacientes con citas en su agenda o que registró él. */
@@ -594,6 +619,8 @@ export interface Appointment {
   paymentToken: string;
   /** Último comprobante de pago que envió el paciente; null: ninguno. */
   receiptAt: ISODateTime | null;
+  /** El paciente eligió «Pagaré en la consulta» (spec 082); null: no. Una API anterior no lo trae. */
+  payAtVisitAt?: ISODateTime | null;
   /** Cuándo se marcó como pagada; null: sin marcar. */
   paidAt: ISODateTime | null;
   /**
@@ -1463,6 +1490,8 @@ export interface AdminBusinessSummary {
   referralCode: string;
   /** Quién lo recomendó (el id de otro negocio), o null. */
   referredBy: string | null;
+  /** Los primeros pasos que lleva (spec 082), también con la lista oculta. Una API anterior no lo trae. */
+  firstSteps?: FirstSteps["steps"];
   /** Lo que paga al mes hoy, en dólares: 0 si no genera cobros (spec 081). Una API anterior no lo trae. */
   monthlyFee?: number;
   /** Sus citas sin cancelar de los últimos 30 días, hoy incluido, en 10 tramos de 3 días (spec 081). */
@@ -2297,6 +2326,10 @@ export interface PublicPayment {
   /** El negocio ya marcó la cita como pagada. */
   paid: boolean;
   receiptsEnabled: boolean;
+  /** Puede elegir «Pagaré en la consulta» (spec 082): el negocio lo permite y la cita aún no empieza. */
+  canPayAtVisit?: boolean;
+  /** Ya lo eligió: no le llegan más recordatorios de esta cita. */
+  payAtVisit?: boolean;
 }
 
 /** Página «Tu cita» (/cita/:token), sin sesión: el token es la autorización (spec 010). */
@@ -2506,7 +2539,8 @@ export interface DatabaseStats {
  * siete siguientes, del super admin (ver src/lib/constants/push.ts). `test` es el aviso de prueba:
  * siempre sale y no se puede apagar. `morning_summary` y `reminders_sent` son de la spec 021, y
  * `billing_receipt` (un propietario subió el comprobante de su mensualidad), de la spec 029;
- * `prospects_today` (la lista del día de los prospectos), de la spec 079.
+ * `prospects_today` (la lista del día de los prospectos), de la spec 079, y `business_stalled` (un negocio
+ * nuevo que sigue sin citas), de la spec 082.
  */
 export type PushKind =
   | "booking"
@@ -2529,6 +2563,7 @@ export type PushKind =
   | "reminders_sent"
   | "billing_receipt"
   | "prospects_today"
+  | "business_stalled"
   | "test";
 
 /** Lo que necesita el front antes de activar los avisos (GET /api/push/config). */

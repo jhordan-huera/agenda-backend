@@ -69,6 +69,8 @@ export interface NoticeDataByKind {
   billing_receipt: { businessName: string; amount: number; dueDate: ISODate };
   /** null: están en el Excel, que la API no lee (spec 079). */
   prospects_today: { counts: { followUps: number; fresh: number } | null };
+  /** Un negocio nuevo sin ninguna cita (spec 082): su nombre y los días que lleva. */
+  business_stalled: { businessId: string; businessName: string; days: number };
   /**
    * Lista de espera (spec 047): nunca el nombre de quien espera (el aviso se guarda 30 días y la persona puede
    * salir antes). `professionalName` null: «Cualquiera»; `agendas`: sólo se nombra con más de una agenda.
@@ -263,6 +265,11 @@ const BUILDERS: { [K in NoticeKind]: Builder<K> } = {
       ? [counts.followUps && plural(counts.followUps, "seguimiento", "seguimientos"), counts.fresh && plural(counts.fresh, "nuevo", "nuevos")].filter(Boolean).join(" y ")
       : "Ábrela para ver a quién escribirle.",
     url: PROSPECTS_TODAY_URL,
+  }),
+  business_stalled: ({ businessId, businessName, days }) => ({
+    title: "Un negocio nuevo sigue sin citas",
+    body: `${businessName} · ${plural(days, "día", "días")} desde que se registró`,
+    url: `/admin/businesses/${businessId}`,
   }),
 };
 

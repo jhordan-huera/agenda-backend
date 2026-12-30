@@ -41,6 +41,7 @@ export const PLATFORM_PUSH_KINDS = [
   "reminders_sent",
   "billing_receipt",
   "prospects_today",
+  "business_stalled",
 ] as const satisfies readonly PushKind[];
 
 /** Los que se pueden apagar: todos menos el aviso de prueba. */
@@ -85,6 +86,10 @@ export const PUSH_KIND_LABELS: Record<MutablePushKind, { label: string; descript
   prospects_today: {
     label: "Prospectos del día",
     description: "Por la mañana, a cuántos negocios te toca escribirles. La hora y los días, en Prospectos → Configurar.",
+  },
+  business_stalled: {
+    label: "Negocios sin empezar",
+    description: "Un negocio nuevo que lleva los días que elijas sin ninguna cita. Una sola vez por negocio.",
   },
 };
 
