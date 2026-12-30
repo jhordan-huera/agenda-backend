@@ -36,4 +36,5 @@
 - [X] T024 Configuración por partes y «Estado de la plataforma».
 - [X] T025 Base de datos.
 - [X] T026 Recorrido de 280 a 2560 px, en claro y en oscuro, y todas las pruebas.
-- [ ] T027 Publicar (cuando el dueño lo pida).
+- [X] T027 Publicar (cuando el dueño lo pida).
+- [X] T028 La línea de tiempo de Actividad, que faltó al publicar la parte 3.

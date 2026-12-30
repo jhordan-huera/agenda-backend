@@ -353,7 +353,8 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   las gráficas, y al final la lista. Una cifra sin historia lleva qué parte es, no una curva inventada. «Negocios» suma las mensualidades de los
   activos y abre en lista. En «Prospectos», las gráficas salen de la hoja o del Excel, sin guardar nada, y el dueño elige en «Configurar» qué
   estados cuentan como respuesta. En «Usuarios» se anota cuántas cuentas de los negocios entran cada día, nunca cuáles. En la analítica, la tarjeta grande lleva las citas o los ingresos de cada día, que prepara el cron con la foto.
-  «Actividad» y «WhatsApp» muestran sólo cuántos por día, nunca de quién. «Configuración» va por partes, cada una con su dirección, y «General»
+  «Actividad» y «WhatsApp» muestran sólo cuántos por día, nunca de quién. La lista de «Actividad» es una línea de tiempo: el ícono dice qué fue y
+  el color, si pide atención (ámbar), falló (rojo) o entró un pago o volvió un servicio (verde). «Configuración» va por partes, cada una con su dirección, y «General»
   empieza con el «Estado de la plataforma»: lo que falta, en ámbar y con el enlace a donde se arregla. «Base de datos» dice primero cuánto
   ocupa, cuándo se llenaría y qué hacer; lo técnico, en «Ver el detalle técnico».
 - Los filtros de las listas del super admin van en una línea, junto al buscador, con selectores: no filas de botones con su número. Los nombres
@@ -608,4 +609,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.83.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29
+**Versión**: 1.83.1 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29

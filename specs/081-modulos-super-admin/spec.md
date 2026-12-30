@@ -3,7 +3,7 @@
 **Carpeta**: `specs/081-modulos-super-admin` (rama de trabajo: `dev`) · **Creada**: 2026-12-29
 
 **Estado**: Aprobada por el dueño del producto (2026-12-29); parte 1, publicada (PR back #132, front #129); parte 2, publicada (PR back #133, front #130); parte 3,
-en `dev`
+publicada (PR back #134, front #131)
 
 **Repos**:
 - **agenda-front:** las pantallas de `/admin`.
@@ -63,7 +63,7 @@ maneja el super admin». Vio las 12 propuestas y las aprobó. Se hacen en tres p
 ## Escenarios de la parte 3 *(obligatorio)*
 
 - **Actividad:** las acciones, los emails y los intentos fallidos de hoy, y los últimos 14 días. Las tarjetas abren su pestaña. Los filtros van
-  en una línea.
+  en una línea y la lista es una línea de tiempo, con un ícono según lo que pasó.
 - **WhatsApp:** los mensajes enviados y no enviados en el mes, cuántos profesionales respondieron y lo de hoy frente al tope. El chat, igual.
 - **Configuración:** siete partes, cada una con su dirección, y arriba el «Estado de la plataforma», que lleva a donde se arregla lo que falta.
   Cambiar de parte no pierde lo que se estaba escribiendo.
