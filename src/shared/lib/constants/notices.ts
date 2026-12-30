@@ -32,6 +32,7 @@ export const PLATFORM_NOTICE_KINDS = [
   "reminders_sent",
   "billing_receipt",
   "prospects_today",
+  "business_stalled",
 ] as const satisfies readonly NoticeKind[];
 
 export type PlatformNoticeKind = (typeof PLATFORM_NOTICE_KINDS)[number];

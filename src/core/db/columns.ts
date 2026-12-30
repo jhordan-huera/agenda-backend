@@ -54,11 +54,11 @@ const businessOwnColumns = columns({
 
 /**
  * Las columnas del negocio y «Pedir el comprobante de pago» (spec 039) como `paymentReminders`:
- * `{ enabled, days }`. `alias`: el de la tabla businesses en la consulta.
+ * `{ enabled, days, atVisit }` (`atVisit`: deja pagar en la consulta, spec 082). `alias`: el de la tabla businesses en la consulta.
  */
 export const businessColumns = (alias?: string) => {
   const c = (column: string) => (alias ? `${alias}.${column}` : column);
-  return `${businessOwnColumns(alias)}, json_build_object('enabled', ${c("payment_reminders")}, 'days', ${c("payment_reminder_days")}) as "paymentReminders",
+  return `${businessOwnColumns(alias)}, json_build_object('enabled', ${c("payment_reminders")}, 'days', ${c("payment_reminder_days")}, 'atVisit', ${c("payment_at_visit")}) as "paymentReminders",
     json_build_object('facebook', ${c("facebook_url")}, 'instagram', ${c("instagram_url")}, 'tiktok', ${c("tiktok_url")}) as "socialLinks"`;
 };
 
@@ -168,6 +168,7 @@ const appointmentBaseColumns = columns({
   arrivedAt: "arrived_at",
   paymentToken: "payment_token",
   receiptAt: "receipt_at",
+  payAtVisitAt: "pay_at_visit_at",
   paidAt: "paid_at",
   paidOrigin: "paid_origin",
   createdAt: "created_at",

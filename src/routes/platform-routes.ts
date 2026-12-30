@@ -134,6 +134,12 @@ publicRoutes.post(
   receiptLimit,
   handle((req) => paymentService.completeUpload(req.params.token, req.params.receiptId)),
 );
+// «Pagaré en la consulta» (spec 082): nunca con GET, porque los correos abren los enlaces para revisarlos.
+publicRoutes.post(
+  "/payments/:token/at-visit",
+  receiptLimit,
+  handle((req) => paymentService.setAtVisit(req.params.token, req.body)),
+);
 
 // Página «Tu cita» (/cita/:token, spec 010): ver la cita, «Confirmo que voy» y «Cancelar mi cita». El
 // token (128 bits al azar) es la autorización, como en el pago; el límite frena a quien intente

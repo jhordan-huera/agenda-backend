@@ -205,7 +205,7 @@ ok(
 console.log("El super admin lo activa");
 r = await admin("PUT", SWITCH, { enabled: true, defaultMode: "before", days: "before_three" });
 ok(
-  r.status === 400 && /Sólo se elige si se activa y qué días/.test(r.body?.error?.message) && !(await businessNow()).paymentReminders.enabled,
+  r.status === 400 && /Sólo se elige si se activa, qué días/.test(r.body?.error?.message) && !(await businessNow()).paymentReminders.enabled,
   "el PUT de /admin ya no acepta un modo por defecto: 400, y no cambia nada",
   r.body,
 );
@@ -392,6 +392,69 @@ ok(
 );
 ok((await run(day(4, 6))) === 0 && remindersTo(p7) === 0 && remindersTo(p8) === 0, "después de la cita, nunca", [stateOf(a7), stateOf(a8)]);
 retire([a7, a8, a9, a10, a11]);
+
+/* ======================================================================================== */
+console.log("«Pagaré en la consulta» (spec 082)");
+await admin("PUT", SWITCH, { enabled: true, days: "before_three" });
+const atVisit = (id: string, value: unknown) => anonymous()("POST", `/public/payments/${tokenOf(id)}/at-visit`, { atVisit: value });
+const paymentPage = async (id: string) => (await anonymous()("GET", `/public/payments/${tokenOf(id)}`)).body;
+const flagged = (id: string) => sql(`select pay_at_visit_at is not null from appointments where id = '${id}'`) === "t";
+const visitLogs = async (id: string) =>
+  [...(await businessAudit("appointment.pay_at_visit")), ...(await businessAudit("appointment.pay_by_transfer"))].filter((log) => log.entityId === id);
+const v1 = patient("Olga Paga Allá");
+const v2 = patient("Pablo Transfiere Siempre");
+const b1 = appointment({ client: v1, date: day(6, 5), start: "10:00" });
+const b2 = appointment({ client: v2, date: day(6, 5), start: "11:00" });
+ok((await run(day(6, 2))) === 2, "el martes, las dos");
+email = lastReminderTo(v1);
+ok(
+  !!email && email.body.includes(`/pago/${tokenOf(b1)}?consulta=1`) && email.html.includes("Pagaré en la consulta") && email.body.includes("no te lo recordaremos más"),
+  "el email ofrece «Pagaré en la consulta», con su enlace",
+  email?.body.slice(-500),
+);
+let page = await paymentPage(b1);
+ok(page.canPayAtVisit === true && page.payAtVisit === false && !flagged(b1), "abrir el enlace sólo lo ofrece: no marca nada", page);
+r = await atVisit(b1, "sí");
+ok(r.status === 400 && !flagged(b1), "un valor que no es sí o no: 400", r.body);
+r = await anonymous()("POST", `/public/payments/${"0".repeat(32)}/at-visit`, { atVisit: true });
+ok(r.status === 404, "un enlace que no existe: 404", r.status);
+r = await atVisit(b1, true);
+ok(r.status === 200 && r.body.payAtVisit === true && flagged(b1), "al tocar el botón queda marcada", r.body);
+ok((await atVisit(b1, true)).status === 200 && (await visitLogs(b1)).length === 1, "repetirlo no cambia nada ni deja otra entrada");
+let visitLog = (await visitLogs(b1))[0];
+ok(visitLog?.actorName === "Paciente" && /^Avisó que pagará en la consulta: Olga Paga Allá/.test(visitLog.summary), "queda en la actividad, a nombre del paciente", visitLog);
+const seen = (await ricardo("GET", `${B}/appointments/${b1}`)).body;
+ok(Boolean(seen.payAtVisitAt) && seen.status === "confirmed" && seen.clientConfirmations.length === 0, "el negocio lo ve, y ni cambia el estado ni confirma que va", seen);
+ok((await run(day(6, 3))) === 1 && remindersTo(v1) === 1 && remindersTo(v2) === 2, "el miércoles, sólo el otro: a ella no le llega ninguno más");
+r = await atVisit(b1, false);
+ok(r.status === 200 && r.body.payAtVisit === false && !flagged(b1) && (await visitLogs(b1)).length === 2, "puede volver a la transferencia, con su entrada", r.body);
+ok((await run(day(6, 4))) === 2 && remindersTo(v1) === 2, "y vuelven los recordatorios");
+await atVisit(b1, true);
+ok((await uploadReceipt(b1)) === 200 && !flagged(b1), "si al final sube el comprobante, la marca se quita sola");
+r = await atVisit(b1, true);
+ok(r.status === 409 && !flagged(b1), "con el comprobante enviado ya no se elige: 409", r.body);
+
+const switchLogs = (await businessAudit("platform.payment_reminders_changed")).length;
+await atVisit(b2, true);
+r = await admin("PUT", SWITCH, { enabled: true, atVisit: false });
+logs = await businessAudit("platform.payment_reminders_changed");
+ok(
+  r.status === 200 && r.body.paymentReminders.atVisit === false && logs.length === switchLogs + 1 &&
+    logs[0].summary === "Ya no deja elegir «Pagaré en la consulta» en Clínica Dental Sonrisa" &&
+    JSON.stringify(changesOf(logs[0])) === JSON.stringify(["Dejar pagar en la consulta: Sí → No"]),
+  "el super admin lo apaga en un negocio que exige el pago antes, con su entrada",
+  logs[0],
+);
+page = await paymentPage(b2);
+ok(page.canPayAtVisit === false && page.payAtVisit === true, "ya no se ofrece; quien lo había elegido lo conserva", page);
+ok((await atVisit(b2, false)).status === 200 && (await atVisit(b2, true)).status === 409, "y puede volver a la transferencia, pero no elegirlo otra vez");
+const v3 = patient("Queta Sin Opción");
+const b3 = appointment({ client: v3, date: day(7, 5), start: "10:00" });
+ok((await run(day(7, 2))) === 1 && !lastReminderTo(v3)!.body.includes("en la consulta"), "el email tampoco lo ofrece");
+await admin("PUT", SWITCH, { enabled: true, atVisit: true });
+sql(`update appointments set date = '${addDaysISO(today, -1)}' where id = '${b3}'`);
+ok((await paymentPage(b3)).canPayAtVisit === false && (await atVisit(b3, true)).status === 409, "una cita que ya empezó, tampoco");
+retire([b1, b2, b3]);
 
 /* ======================================================================================== */
 console.log("Se detienen con el comprobante, el pago, la cancelación y «No asistió»");

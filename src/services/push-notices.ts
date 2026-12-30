@@ -9,6 +9,7 @@ import {
 import { describeNotice, type NoticeAppointment, type NoticeDataByKind, type NoticeText, type RemindersBatch } from "../shared/lib/notices.ts";
 import type { Appointment, AppointmentStatus, Business, ISODate, NoticeKind, TimeString } from "../shared/types/index.ts";
 import { shortName } from "../core/masking.ts";
+import { runStalledNotices } from "../modules/first-steps/index.ts";
 import { addAppointmentNotice, addPlatformNotice, noticePatientsSql } from "./panel-notices.ts";
 import {
   cleanupPush,
@@ -702,6 +703,27 @@ export async function queueRemindersSentNotices(
   return result;
 }
 
+/**
+ * Un negocio nuevo que lleva los días elegidos sin ninguna cita (spec 082): al super admin, en la campana y en el celular, una sola vez por
+ * negocio. Sólo el nombre y los días. El sistema no le escribe al negocio.
+ */
+export async function queueStalledBusinessNotices(tally?: PanelTally): Promise<number> {
+  let queued = 0;
+  await runStalledNotices(async (business) => {
+    const text = phoneText("business_stalled", { businessId: business.id, businessName: business.name, days: business.days });
+    const dedupeKey = `sin-empezar:${business.id}`;
+    const saved = await addPlatformNotice(pool, { kind: "business_stalled", text, dedupeKey }, { inTransaction: false });
+    if (tally) tally.panel += saved;
+    queued += await guardedPush(
+      pool,
+      "business_stalled",
+      () => insertPush(pool, { platform: true }, { kind: "business_stalled", ...text, tag: `sin-empezar-${business.id}`, urgency: "normal", dedupeKey }),
+      { inTransaction: false },
+    );
+  });
+  return queued;
+}
+
 /** Una tanda de recordatorios que salió en esta pasada, para ntfy y el registro del cron (spec 021). */
 export interface RemindersSent {
   batch: RemindersBatch;
@@ -842,6 +864,7 @@ export async function runPushJobs(input: {
     ],
     ["cambios de cuenta", () => queueAccountSecurityNotices(input.accountChanges, tally)],
     ["intentos fallidos", () => queueLoginAttackNotice(input.loginAttacks, input.until, tally)],
+    ["negocios sin empezar", () => queueStalledBusinessNotices(tally)],
   ];
   for (const [name, step] of steps) {
     try {

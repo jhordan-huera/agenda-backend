@@ -70,6 +70,15 @@ const confirmsAttendance = (appointment: Appointment, timezone: string) =>
   !appointment.clientConfirmations.some((confirmation) => confirmation.clientId === appointment.clientId) &&
   minutesUntilStart(appointment.date, appointment.startTime, getZonedNow(timezone)) > 0;
 
+/** Puede elegir «Pagaré en la consulta»: con precio, abierta, sin comprobante ni pago, y antes de que empiece. */
+const canPayAtVisit = ({ appointment, allowsAtVisit, timezone }: PaymentContext) =>
+  allowsAtVisit &&
+  appointment.price > 0 &&
+  (appointment.status === "pending" || appointment.status === "confirmed") &&
+  !appointment.receiptAt &&
+  !appointment.paidAt &&
+  minutesUntilStart(appointment.date, appointment.startTime, getZonedNow(timezone)) > 0;
+
 interface PaymentContext {
   appointment: Appointment;
   businessStatus: string;
@@ -78,6 +87,8 @@ interface PaymentContext {
   logoUrl: string | null;
   phone: string;
   timezone: string;
+  /** El negocio pide el comprobante y deja pagar en la consulta (spec 082). */
+  allowsAtVisit: boolean;
   currency: string;
   brandColors: PublicPayment["business"]["brandColors"];
   clientName: string;
@@ -104,7 +115,7 @@ async function findByToken(db: Db, token: string, lock = false): Promise<Payment
     ? await one<Omit<PaymentContext, "appointment">>(
         db,
         `select b.status as "businessStatus", b.name as "businessName", b.slug as "businessSlug", b.logo_url as "logoUrl",
-                b.phone, b.timezone, b.currency, b.brand_colors as "brandColors", c.name as "clientName",
+                b.phone, b.timezone, b.payment_reminders and b.payment_at_visit as "allowsAtVisit", b.currency, b.brand_colors as "brandColors", c.name as "clientName",
                 s.name as "serviceName", s.show_price as "showPrice", p.display_name as "professionalName",
                 p.bank_accounts as "bankAccounts"
            from businesses b, clients c, services s, professionals p
@@ -168,7 +179,36 @@ export const paymentService = {
       // Un pago puesto al completar no está confirmado para el paciente: sigue viendo las cuentas (spec 065).
       paid: isPaymentConfirmed(appointment),
       receiptsEnabled: Boolean(receiptStorage),
+      canPayAtVisit: canPayAtVisit(found),
+      payAtVisit: appointment.payAtVisitAt !== null,
     };
+  },
+
+  /**
+   * «Pagaré en la consulta» (spec 082), o volver a la transferencia: detiene los recordatorios del comprobante de esta cita. No confirma que
+   * va ni cambia su estado. Volver se puede siempre, aunque el negocio ya no lo ofrezca. Repetirlo no cambia nada ni se vuelve a registrar.
+   */
+  async setAtVisit(token: string, input: unknown): Promise<PublicPayment> {
+    const { atVisit } = parseInput(z.object({ atVisit: z.boolean({ error: "Indica cómo vas a pagar" }) }), input ?? {});
+    await transaction(async (db) => {
+      const found = await findByToken(db, token, true);
+      const { appointment } = found;
+      if (atVisit === (appointment.payAtVisitAt !== null)) return;
+      if (atVisit && !canPayAtVisit(found)) {
+        throw new AppError("conflict", "Ya no se puede elegir pagar en la consulta para esta cita. Si tienes dudas, escríbele al negocio.");
+      }
+      await db.query(`update appointments set pay_at_visit_at = ${atVisit ? "now()" : "null"} where id = $1`, [appointment.id]);
+      await logAudit(db, {
+        businessId: appointment.businessId,
+        actor: null,
+        actorName: "Paciente",
+        action: atVisit ? "appointment.pay_at_visit" : "appointment.pay_by_transfer",
+        entityType: "appointment",
+        entityId: appointment.id,
+        summary: `${atVisit ? "Avisó que pagará en la consulta" : "Avisó que pagará por transferencia"}: ${await describeAppointment(db, appointment)}`,
+      });
+    });
+    return paymentService.getPublic(token);
   },
 
   /** Registra el comprobante (pendiente) y devuelve la URL firmada para subirlo. */
@@ -209,9 +249,24 @@ export const paymentService = {
   /**
    * El navegador terminó de subir: se comprueba que el archivo llegó, que no pasa de 10 MB y que es de
    * verdad una foto o un PDF, y se avisa al negocio. Si no lo es, se borran el archivo y su registro.
+   *
+   * El archivo se mira antes de la transacción (spec 082): el almacenamiento puede tardar, y esperarlo dentro ocupaba una conexión con la
+   * cita bloqueada.
    */
   async completeUpload(token: string, receiptId: string): Promise<PaymentReceipt> {
     const storage = requireReceiptStorage();
+    const { appointment: found } = await findByToken(pool, token);
+    const uploaded = isUuid(receiptId)
+      ? await one<{ storagePath: string; contentType: string }>(
+          pool,
+          `select r.storage_path as "storagePath", r.content_type as "contentType" from payment_receipts r
+            where r.id = $1 and r.appointment_id = $2 and r.status = 'pending'
+              and not exists (select 1 from payment_receipts sent where sent.appointment_id = r.appointment_id and sent.status = 'ready')`,
+          [receiptId, found.id],
+        )
+      : null;
+    // null: ya se completó, ya había otro o no existe; lo decide la transacción.
+    const checked = uploaded && (await checkReceiptFile(storage, uploaded));
     const result = await transaction(async (db) => {
       const { appointment, timezone } = await findByToken(db, token, true);
       const receipt = isUuid(receiptId)
@@ -230,18 +285,8 @@ export const paymentService = {
           await db.query("delete from payment_receipts where id = $1", [receiptId]);
           return { receipt: null, rejected: { path: receipt.storagePath, error: new AppError("conflict", ALREADY_SENT) } };
         }
-        const info = await storage.fileInfo(receipt.storagePath);
-        if (info === null) throw new AppError("conflict", NOT_UPLOADED);
-        const { size } = info;
-        let problem: string | null = null;
-        if (size > RECEIPT_MAX_BYTES) problem = "El archivo supera los 10 MB.";
-        // El tipo con que se guardó lo eligió el navegador al subirlo: tiene que ser el que se indicó (2026-11-15).
-        else if (info.contentType !== null && info.contentType !== receipt.contentType) problem = NOT_A_RECEIPT;
-        else {
-          const head = await storage.readHead(receipt.storagePath, SIGNATURE_BYTES);
-          if (head === null) throw new AppError("conflict", NOT_UPLOADED);
-          if (!matchesDeclaredType(head, receipt.contentType)) problem = NOT_A_RECEIPT;
-        }
+        if (!checked) throw new AppError("conflict", NOT_UPLOADED);
+        const { size, problem } = checked;
         if (problem) {
           await db.query("delete from payment_receipts where id = $1", [receiptId]);
           return { receipt: null, rejected: { path: receipt.storagePath, error: new AppError("validation", problem) } };
@@ -251,7 +296,7 @@ export const paymentService = {
         const updated = (await one<Appointment>(
           db,
           `update appointments
-              set receipt_at = now(),
+              set receipt_at = now(), pay_at_visit_at = null,
                   client_confirmed_at = case when $2 then coalesce(client_confirmed_at, now()) else client_confirmed_at end
             where id = $1 returning ${appointmentColumns()}`,
           [appointment.id, confirms],
@@ -340,6 +385,19 @@ export const paymentService = {
     });
   },
 };
+
+/** El archivo que subió el navegador: cuánto pesa y, si no sirve, por qué. */
+async function checkReceiptFile(storage: FileStorage, receipt: { storagePath: string; contentType: string }): Promise<{ size: number; problem: string | null }> {
+  const info = await storage.fileInfo(receipt.storagePath);
+  if (info === null) throw new AppError("conflict", NOT_UPLOADED);
+  const { size } = info;
+  if (size > RECEIPT_MAX_BYTES) return { size, problem: "El archivo supera los 10 MB." };
+  // El tipo con que se guardó lo eligió el navegador al subirlo: tiene que ser el que se indicó (2026-11-15).
+  if (info.contentType !== null && info.contentType !== receipt.contentType) return { size, problem: NOT_A_RECEIPT };
+  const head = await storage.readHead(receipt.storagePath, SIGNATURE_BYTES);
+  if (head === null) throw new AppError("conflict", NOT_UPLOADED);
+  return { size, problem: matchesDeclaredType(head, receipt.contentType) ? null : NOT_A_RECEIPT };
+}
 
 async function findAppointment(db: Db, businessId: string, appointmentId: string): Promise<Appointment> {
   const appointment = isUuid(appointmentId)

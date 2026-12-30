@@ -34,6 +34,14 @@ const envSchema = z.object({
     .min(1)
     .max(50)
     .default(process.env.AWS_LAMBDA_FUNCTION_NAME ? 2 : process.env.VERCEL ? 3 : 10),
+  // Cuánto espera la API publicada una consulta antes de responder un 503 (spec 082); 0 sin límite. Lambda corta a los 30 s, y antes hay hasta
+  // 8 s para conectar. En local y en el cron de GitHub, sin límite.
+  DATABASE_QUERY_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(0)
+    .max(60_000)
+    .default(process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL ? 15_000 : 0),
   REMINDER_JOB_INTERVAL_MINUTES: z.coerce.number().int().min(0).default(5),
   // Sólo servidor local: cada cuántos minutos pasa el paso de las invitaciones de calendario del cron (spec
   // 027; 0 = desactivado). Las pruebas lo apagan.
@@ -451,6 +459,8 @@ export const config = {
   /** Conexión cifrada (Supabase y otros proveedores gestionados). */
   databaseSsl: env.DATABASE_SSL === "true",
   databasePoolMax: env.DATABASE_POOL_MAX,
+  /** Tiempos máximos hacia la base, en milisegundos; null: sin límite (local y cron). */
+  databaseTimeouts: env.DATABASE_QUERY_TIMEOUT_MS > 0 ? { connect: 8_000, query: env.DATABASE_QUERY_TIMEOUT_MS } : null,
   /** La API corre como función de Vercel (sin servidor siempre encendido). */
   onVercel,
   onLambda,

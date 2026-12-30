@@ -3,7 +3,7 @@
 **Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Tareas**: [tasks.md](./tasks.md)
 
 **Estado**: Parte 1, publicada (2026-12-29, PR back #132, front #129). Parte 2, publicada (2026-12-29, PR back #133, front #130). Parte 3,
-en `dev`, sin publicar · **Repos**: los dos · **Migración**: sólo la
+publicada (2026-12-29, PR back #134, front #131) · **Repos**: los dos · **Migración**: sólo la
 parte 2, `076_cuentas_por_dia.sql`
 
 ## Parte 1
@@ -79,5 +79,7 @@ Pasan todas las suites del backend y las 27 comprobaciones del front.
 
 - **Base de datos:** lo técnico (tablas, consultas y archivos) queda en «Ver el detalle técnico», entero.
 - **Configuración:** en el celular, las partes se eligen con un selector.
+- **Actividad:** la parte 3 salió con la lista de antes y el dueño lo notó. La línea de tiempo aprobada se publicó aparte, sólo en el front:
+  10 casos en local, 8 anchos y `check:admin-activity`. Las copias de seguridad no salen en ella: siguen en el Resumen.
 
 **Publicación:** el PR del backend y, cuando esté arriba, el del front. Sin migración ni variables.

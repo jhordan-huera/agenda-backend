@@ -96,10 +96,17 @@ export const paymentRemindersSchema = z.strictObject(
   {
     enabled: z.boolean({ error: "Indica si el negocio pide el comprobante de pago" }),
     days: z.enum(["before_three", "after_booking", "before_and_morning"], { error: "Elige qué días salen los recordatorios" }).optional(),
+    atVisit: z.boolean({ error: "Indica si el paciente puede pagar en la consulta" }).optional(),
   },
-  { error: "Sólo se elige si se activa y qué días salen los recordatorios." },
+  { error: "Sólo se elige si se activa, qué días salen los recordatorios y si se puede pagar en la consulta." },
 );
 export type PaymentRemindersInput = z.infer<typeof paymentRemindersSchema>;
+
+/** «Avisarme de los negocios sin empezar» (spec 082): los días sin citas; 0 no avisa. */
+export const stalledNoticeSchema = z.object({
+  days: z.int({ error: "Elige los días" }).min(0, "Elige los días").max(30, "Como máximo 30 días"),
+});
+export type StalledNoticeInput = z.infer<typeof stalledNoticeSchema>;
 
 export const businessDeletionSchema = z.object({ confirmName: z.string().trim().min(1, "Escribe el nombre del negocio") });
 

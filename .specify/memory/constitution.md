@@ -137,6 +137,10 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   mano y sin contar en el tope. Al subirse el comprobante, el profesional de la agenda recibe el email y el
   aviso aunque no tenga activados los avisos de sus citas. Sin el interruptor, el enlace de pago sigue como
   siempre.
+- «Pagaré en la consulta» (spec 082, 2026-12-30): en un negocio que pide el comprobante, el paciente lo elige en su enlace de pago antes de la
+  cita y no recibe más recordatorios de ella; el negocio lo ve como «Paga en la consulta». No confirma que va ni cambia el estado, se puede
+  deshacer y se quita solo al subir el comprobante. Abrir el enlace nunca lo marca: hace falta el botón. El super admin lo apaga en los
+  negocios que exigen el pago antes.
 - El paso «Pago» de la reserva (spec 056, 2026-12-03): cuando la cita se cobra y la agenda tiene cuentas, el último
   paso, después de «Confirmar», muestra las cuentas y deja subir el comprobante o enviarlo por WhatsApp. La cita ya
   está reservada y el paso es opcional siempre («Lo subo después»), también con «Pedir el comprobante de pago». Las
@@ -344,16 +348,23 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   pasado, sólo lo suyo. «Cobrado» va por la fecha en que se confirmó. «Confirmar pago» no pide otra ventana. Las fotos se ven en el panel; los
   PDF, en otra pestaña. Sin nada por revisar, atrasado ni por pagar dice «Todo al día». En el mes actual salen los «Próximos cobros»: cada
   negocio que se cobra, su próximo día de pago y el monto esperado, con la misma cuenta que el cobro y el email de aviso.
+- «Primeros pasos» (spec 082, 2026-12-30): un negocio nuevo ve en Inicio, hasta que los completa o los oculta, cuatro pasos que se marcan solos:
+  el logo, un servicio con precio, compartir el enlace y la primera cita. Los ven el propietario y los administradores. Si pasan los días que
+  elige el super admin (3, al empezar) sin ninguna cita, él recibe un solo aviso y el negocio sale en «Por resolver»; le escribe él por WhatsApp,
+  con el mensaje ya escrito: Agenda360 nunca le escribe solo.
+- Inicio empieza por «Hoy» (spec 082): la siguiente cita y lo que pide atención, lo más urgente primero. Reportes va en pestañas (Resumen,
+  Demanda, Pacientes y Equipo); lo que se imprime sale completo.
 - El Resumen del super admin es un «Centro de control» (spec 080, 2026-12-29): arriba, «Por resolver» (lo mismo que los números
   del menú y, además, lo que esté en rojo en el sistema; sin nada, «Todo al día»); después, las cifras del mes con su mini gráfica, la
   tarjeta grande con el degradado del panel para el día a día, lo cobrado en seis meses (como «Cobrado» en Cobros) y el próximo cobro, las
-  citas por negocio, los planes, las oportunidades con los prospectos de hoy, y la salud del sistema en una sola tarjeta. Sin animaciones. Los
+  citas por negocio, los planes, las oportunidades con los prospectos de hoy, y la salud del sistema en una sola tarjeta. Los
   prospectos se leen aparte, como mucho cada 10 minutos: el Resumen nunca espera por la hoja de Google.
 - Los módulos del super admin siguen el estilo del Resumen (spec 081, 2026-12-29): arriba, las cifras con su cambio y su mini gráfica; después,
   las gráficas, y al final la lista. Una cifra sin historia lleva qué parte es, no una curva inventada. «Negocios» suma las mensualidades de los
   activos y abre en lista. En «Prospectos», las gráficas salen de la hoja o del Excel, sin guardar nada, y el dueño elige en «Configurar» qué
   estados cuentan como respuesta. En «Usuarios» se anota cuántas cuentas de los negocios entran cada día, nunca cuáles. En la analítica, la tarjeta grande lleva las citas o los ingresos de cada día, que prepara el cron con la foto.
-  «Actividad» y «WhatsApp» muestran sólo cuántos por día, nunca de quién. «Configuración» va por partes, cada una con su dirección, y «General»
+  «Actividad» y «WhatsApp» muestran sólo cuántos por día, nunca de quién. La lista de «Actividad» es una línea de tiempo: el ícono dice qué fue y
+  el color, si pide atención (ámbar), falló (rojo) o entró un pago o volvió un servicio (verde). «Configuración» va por partes, cada una con su dirección, y «General»
   empieza con el «Estado de la plataforma»: lo que falta, en ámbar y con el enlace a donde se arregla. «Base de datos» dice primero cuánto
   ocupa, cuándo se llenaría y qué hacer; lo técnico, en «Ver el detalle técnico».
 - Los filtros de las listas del super admin van en una línea, junto al buscador, con selectores: no filas de botones con su número. Los nombres
@@ -484,6 +495,8 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   con `WHATSAPP_SESSION_KEY`, que sólo tiene el cron. El dueño acepta que el chip se pueda bloquear: por eso
   es un número aparte (2026-12-22).
 - Se prefiere lo que ya existe en el proyecto antes que una dependencia nueva.
+- La API publicada tiene un tiempo máximo hacia la base (spec 082): 8 s para conectar y 15 s por consulta, contados por el propio proceso, nunca
+  con un `SET` de sesión. Si se pasa, responde un 503 y cierra esa conexión. El cron no lo lleva.
 
 ### VII. Diseño coherente, accesible y para el celular
 
@@ -515,10 +528,10 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   tiene su frase para los lectores de pantalla, su ayuda con las cifras exactas y «Ver como tabla»; alto fijo, sin
   animación y, al cambiar de periodo, la anterior queda hasta que llega la nueva.
 - La analítica del super admin es un «Tablero compacto» (specs 066 y 081): las cifras clave en todas
-  las pestañas y tarjetas de la misma altura en cada fila, sin donas. Ahí, y sólo ahí, las gráficas pueden moverse al
-  abrir una pestaña (las barras crecen desde su base y el panel entra con un fundido) y las cifras clave pueden
-  contar hasta su valor, todo en menos de un segundo, nada al filtrar, buscar u ordenar y nada con
-  `prefers-reduced-motion`. «Ver como tabla» va sólo donde las cifras no se ven escritas ni en una tabla de la misma
+  las pestañas y tarjetas de la misma altura en cada fila, sin donas. Al abrir una pestaña las gráficas se mueven
+  (las barras crecen desde su base y el panel entra con un fundido) y las cifras clave cuentan hasta su valor. Desde la spec 082 (2026-12-30),
+  a pedido del dueño, las tarjetas de todo el panel del super admin entran igual al abrir cada página. Todo en menos de un segundo, nada al
+  filtrar, buscar u ordenar y nada con `prefers-reduced-motion`. «Ver como tabla» va sólo donde las cifras no se ven escritas ni en una tabla de la misma
   pestaña.
 
 ### VIII. Módulos con límites
@@ -608,4 +621,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.83.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-29
+**Versión**: 1.84.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-30

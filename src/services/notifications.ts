@@ -927,7 +927,7 @@ export async function runDailyAgendaJob(db: Db, businessId: string, at?: ZonedNo
  * - **Qué citas:** sólo antes de la cita, Pendientes o Confirmadas que aún no empezaron, con precio, de una
  *   agenda con cuentas para transferir, sin comprobante ni pago, del paciente principal (appointments.client_id)
  *   con email, con menos de 3 recordatorios y ninguno hoy, y que tocan hoy según los días que eligió el super
- *   admin (isPaymentReminderDue). Las otras personas de una sesión en pareja nunca: los datos de pago son del
+ *   admin (isPaymentReminderDue). Una marcada «Pagaré en la consulta» (spec 082), nunca. Las otras personas de una sesión en pareja nunca: los datos de pago son del
  *   principal.
  * - **Un email al día por paciente** con todas sus citas que tocan hoy, cada una con su botón (clave
  *   `payment-reminder:<paciente>:<día>`); en la misma transacción, a cada cita se le suma un recordatorio y
@@ -951,7 +951,7 @@ export async function runPaymentReminderJob(db: Db, businessId: string, at: Date
        join professionals p on p.id = a.professional_id
        join clients c on c.id = a.client_id
       where a.business_id = $1
-        and a.price > 0 and a.receipt_at is null and a.paid_at is null
+        and a.price > 0 and a.receipt_at is null and a.paid_at is null and a.pay_at_visit_at is null
         and a.status in ('pending', 'confirmed')
         and a.payment_reminders_sent < $4
         and (a.payment_reminded_on is null or a.payment_reminded_on <> $3::date)
@@ -981,7 +981,7 @@ export async function runPaymentReminderJob(db: Db, businessId: string, at: Date
       const data = buildEmailData(context, appointment);
       if (!data.payment) continue;
       recipient ??= main;
-      items.push(data);
+      items.push({ ...data, payment: { ...data.payment, atVisit: business.paymentReminders.atVisit } });
       included.push(appointment.id);
     }
     if (!recipient || items.length === 0) continue;

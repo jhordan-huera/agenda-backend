@@ -24,6 +24,9 @@ export const pool = new pg.Pool({
   // autenticación a ~180 ms por ida y vuelta): se mantienen abiertas 5 min en vez de cerrarlas a
   // los 10 s sin uso. En Vercel y Lambda, el valor por defecto.
   ...(config.hosted ? {} : { idleTimeoutMillis: 5 * 60_000, keepAlive: true }),
+  // En la API publicada, si la base no contesta se responde un 503 antes de que Lambda corte a los 30 s (spec 082). Los cuenta este proceso:
+  // un `SET statement_timeout` de sesión se quedaría en el pooler de Supabase para los demás (2026-10-13). El cron no los lleva.
+  ...(config.databaseTimeouts && { connectionTimeoutMillis: config.databaseTimeouts.connect, query_timeout: config.databaseTimeouts.query }),
 });
 
 pool.on("error", (error) => console.error("Error en una conexión inactiva de PostgreSQL:", error.message));
@@ -52,19 +55,31 @@ export async function one<T>(db: Db, text: string, values: unknown[] = []): Prom
   return ((await db.query(text, values)).rows[0] as T | undefined) ?? null;
 }
 
-/** Ejecuta `work` en una transacción: si lanza un error, no se guarda nada. */
+/** Se pasó el tiempo máximo de una consulta (`query_timeout`): esa conexión sigue ocupada con ella. */
+export const isQueryTimeout = (error: unknown): boolean => error instanceof Error && error.message === "Query read timeout";
+
+/**
+ * Ejecuta `work` en una transacción: si lanza un error, no se guarda nada. Una conexión que no pudo deshacerla, o que sigue ocupada con una
+ * consulta que se pasó de tiempo, se cierra en vez de volver al pool (spec 082): PostgreSQL deshace la transacción al cerrarla.
+ */
 export async function transaction<T>(work: (db: Db) => Promise<T>): Promise<T> {
   const client = await pool.connect();
+  let broken = false;
   try {
     await client.query("begin");
     const result = await work(client);
     await client.query("commit");
     return result;
   } catch (error) {
-    await client.query("rollback").catch(() => undefined);
+    broken =
+      isQueryTimeout(error) ||
+      (await client.query("rollback").then(
+        () => false,
+        () => true,
+      ));
     throw error;
   } finally {
-    client.release();
+    client.release(broken);
   }
 }
 
