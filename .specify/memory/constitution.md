@@ -511,6 +511,9 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   marca ni el modo.
 - Primero el celular: las cuadrículas llevan `grid-cols-1` de base y nada se sale de la pantalla. En el celular las
   listas y las tablas van en tarjetas: una tabla lleva `table-cards` y cada celda su `data-label` (2026-12-29).
+- En el panel de un negocio (spec 083, 2026-12-30), Clientes, Servicios y Profesionales salen en tarjetas y cada persona puede pasarlos a lista,
+  también en el celular; su navegador lo recuerda. En el celular hay una barra abajo con Inicio, Agenda, «+» (cita nueva), Clientes y «Más»;
+  los filtros y las acciones menos usadas van en un botón. Inicio cabe en una vista: no repite las mismas citas en varias tarjetas.
 - Accesible: cada campo con su etiqueta, foco visible, contraste suficiente, `prefers-reduced-motion`
   respetado y textos que tengan sentido con lector de pantalla.
 - La página de reservas es la «Cabecera de marca» (spec 055, 2026-12-02): una franja ancha del color del
@@ -525,8 +528,9 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
 - Las gráficas (spec 057, 2026-12-07) van en una sola gama: el color del panel y sus tonos (la misma tinta, otra
   claridad, con 2:1 o más sobre la tarjeta) y grises para el periodo anterior y «Otros». Los únicos colores aparte
   son los que ya significan algo, como los de la salud. Un pastel tiene como mucho 5 partes y «Otros». Cada gráfica
-  tiene su frase para los lectores de pantalla, su ayuda con las cifras exactas y «Ver como tabla»; alto fijo, sin
-  animación y, al cambiar de periodo, la anterior queda hasta que llega la nueva.
+  tiene su frase para los lectores de pantalla, su ayuda con las cifras exactas y «Ver como tabla»; alto fijo y, al
+  cambiar de periodo, la anterior queda hasta que llega la nueva. Desde el 2026-12-30, a pedido del dueño, todas las gráficas se animan al
+  abrir la página, también las del negocio (`src/lib/chart-motion.ts`).
 - La analítica del super admin es un «Tablero compacto» (specs 066 y 081): las cifras clave en todas
   las pestañas y tarjetas de la misma altura en cada fila, sin donas. Al abrir una pestaña las gráficas se mueven
   (las barras crecen desde su base y el panel entra con un fundido) y las cifras clave cuentan hasta su valor. Desde la spec 082 (2026-12-30),
@@ -621,4 +625,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.84.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-30
+**Versión**: 1.85.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-30
