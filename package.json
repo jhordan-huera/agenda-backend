@@ -30,8 +30,8 @@
     "lambda:package": "node scripts/package-lambda.ts"
   },
   "dependencies": {
-    "@vercel/functions": "^4.0.5",
-    "baileys": "7.2.4",
+    "@vercel/functions": "^4.0.8",
+    "baileys": "7.3.1",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
