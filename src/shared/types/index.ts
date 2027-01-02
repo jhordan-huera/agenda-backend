@@ -2051,6 +2051,9 @@ export interface PatientsMonth {
   revenue: number;
 }
 
+/** Un día con algo que contar (spec 085): el día, los registrados, las citas atendidas, lo ganado con ellas y las reservas online. */
+export type PatientsDay = [day: ISODate, registered: number, completed: number, revenue: number, online: number];
+
 export interface BusinessPatients {
   id: string;
   name: string;
@@ -2062,12 +2065,17 @@ export interface BusinessPatients {
   months: PatientsMonth[];
   /** Las cifras del periodo pedido; null si ese periodo no se preparó. */
   figures: PatientsFigures | null;
+  /** Los días del periodo con algo, en orden; suman lo mismo que `figures`. */
+  days: PatientsDay[];
 }
 
 /** GET /api/admin/analytics/patients (spec 084): lo prepara el cron una vez al día. Sólo negocios activos. */
 export interface PatientsAnalytics {
   computedAt: ISODateTime;
   period: PatientsPeriod;
+  /** Los días del periodo: desde (incluido) y hasta (sin incluir). «Desde el inicio» empieza en el primer día con algo. */
+  from: ISODate;
+  to: ISODate;
   businesses: BusinessPatients[];
 }
 
