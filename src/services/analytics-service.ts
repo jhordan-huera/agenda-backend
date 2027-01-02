@@ -30,6 +30,7 @@ import type {
 import { authorizeSuperAdmin, parseInput, type RequestContext } from "../core/context.ts";
 import { countsForPlanSql } from "../core/plan-limits.ts";
 import { dailyFigures, fillMonthDays } from "./analytics-daily.ts";
+import { refreshPatients, type PatientsRefresh } from "./analytics-patients.ts";
 import { windowParams, WINDOWS } from "./analytics-windows.ts";
 
 /**
@@ -923,7 +924,8 @@ export async function saveSnapshot(snapshot: AnalyticsSnapshot, day: string, db:
 export async function latestSnapshot(days: AnalyticsPeriodDays, db: Db = pool): Promise<AnalyticsSnapshot | null> {
   const row = await one<{ data: AnalyticsSnapshot }>(
     db,
-    "select data from analytics_snapshots where period_days = $1 order by day desc, computed_at desc limit 1",
+    // «Pacientes e ingresos» (spec 084) va aparte: se lee en analytics-patients.ts.
+    "select data - 'patients' as data from analytics_snapshots where period_days = $1 order by day desc, computed_at desc limit 1",
     [days],
   );
   return row?.data ?? null;
@@ -1123,6 +1125,8 @@ export interface AnalyticsRefresh {
   purged: number;
   /** Las fotos de los meses (spec 057). */
   months?: MonthsRefresh;
+  /** «Pacientes e ingresos» (spec 084). */
+  patients?: PatientsRefresh;
 }
 
 /**
@@ -1160,7 +1164,12 @@ export async function refreshAnalytics(options: { now?: Date; force?: boolean } 
     console.error(`[analítica] No se pudieron preparar los meses (${(error as { code?: string })?.code ?? "error"}).`);
     return { prepared: 0, pending: 0, failed: true };
   });
-  return { ...result, months };
+  // Si falla, lo demás ya quedó y se vuelve a intentar en la próxima pasada.
+  const patients = await refreshPatients({ now, force: options.force }).catch((error: unknown): PatientsRefresh => {
+    console.error(`[analítica] No se pudieron preparar los pacientes (${(error as { code?: string })?.code ?? "error"}).`);
+    return "failed";
+  });
+  return { ...result, months, patients };
 }
 
 /* ------------------------------------------------------------- La API ---- */

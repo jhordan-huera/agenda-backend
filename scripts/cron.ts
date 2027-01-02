@@ -624,7 +624,7 @@ export function describePanelLine(report: ScheduledTasksReport): string {
  */
 export function describeAnalyticsLine(report: ScheduledTasksReport): string {
   if (!report.analytics) return "";
-  const { status, businesses, months } = report.analytics;
+  const { status, businesses, months, patients } = report.analytics;
   const detail =
     status === "prepared"
       ? `preparada (${plural(businesses ?? 0, "negocio", "negocios")})`
@@ -640,7 +640,9 @@ export function describeAnalyticsLine(report: ScheduledTasksReport): string {
       : months.prepared > 0 || months.pending > 0
         ? `, meses: ${plural(months.prepared, "preparado", "preparados")}${months.pending > 0 ? `, ${plural(months.pending, "pendiente", "pendientes")} para mañana` : ""}`
         : "";
-  return ` · analítica: ${detail}${monthsDetail}`;
+  const patientsDetail =
+    patients === "prepared" ? ", pacientes: preparados" : patients === "failed" ? ", pacientes: fallaron (se reintentan en la próxima pasada)" : "";
+  return ` · analítica: ${detail}${monthsDetail}${patientsDetail}`;
 }
 
 /**

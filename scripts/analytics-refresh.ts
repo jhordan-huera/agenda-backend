@@ -28,7 +28,7 @@ try {
     `✓ Analítica preparada: ${result.businesses ?? 0} negocios, 30 y 90 días, y ${result.months?.prepared ?? 0} meses ` +
       `(${Date.now() - started} ms). Fotos de más de 30 días borradas: ${result.purged}.`,
   );
-  if (result.months?.failed) process.exitCode = 1;
+  if (result.months?.failed || result.patients === "failed") process.exitCode = 1;
 } catch (error) {
   console.error("✗ No se pudo preparar la analítica:", error instanceof Error ? error.message : error);
   process.exitCode = 1;

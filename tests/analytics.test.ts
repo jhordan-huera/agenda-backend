@@ -677,7 +677,7 @@ const afterSix = getZonedNow(ZONE).minutes >= 6 * 60 && getZonedNow(ZONE).date =
 ok(
   cron.code === 0 &&
     (afterSix
-      ? /· analítica: preparada \(\d+ negocios\)(, meses: [^·]+)? · \d+ ms/.test(cron.output) && photosToday() === 2 && lastReport?.status === "prepared"
+      ? /· analítica: preparada \(\d+ negocios\)(, (?:meses|pacientes): [^·]+)? · \d+ ms/.test(cron.output) && photosToday() === 2 && lastReport?.status === "prepared"
       : / · analítica: se prepara después de las 06:00 · \d+ ms/.test(cron.output) && lastReport?.status === "early"),
   `el registro del cron: «analítica: ${afterSix ? "preparada (N negocios)" : "se prepara después de las 06:00"}»`,
   [cron.output.slice(-300), lastReport],

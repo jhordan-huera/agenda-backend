@@ -383,6 +383,9 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   volver a preparar un mes no bajan las cifras que salen de registros que se borran con el tiempo (la campana,
   la actividad): se avisa cuando faltan. Un negocio suspendido sale también de los meses pasados al leerlos. La
   salud y las ventas son de hoy: con un mes, se muestran las de 30 días con su aviso.
+- «Pacientes e ingresos» (spec 084, 2027-01-01) es la primera pestaña de la analítica: los pacientes registrados, los atendidos, los que han
+  vuelto y lo ganado por cita, de todos los negocios o de uno, desde el inicio o en el periodo de la página. Sólo cuentas por negocio, nunca
+  quién es cada paciente. «Ganado» es el precio de las citas atendidas del negocio, no lo que paga a Agenda360. La prepara el cron con la foto.
 - El informe mensual (spec 040, 2026-11-10): el día 1, desde las 8:00 de su hora, el propietario de cada
   negocio activo con citas el mes anterior recibe por email el resumen de ese mes: citas, reservas online,
   recordatorios, confirmaciones, cancelaciones con tiempo, pacientes nuevos, comprobantes, ingresos
@@ -625,4 +628,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.85.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2026-12-30
+**Versión**: 1.86.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2027-01-01
