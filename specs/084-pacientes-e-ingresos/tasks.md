@@ -6,4 +6,4 @@
 - [x] `check:analytics-patients`
 - [x] Recorrido de 280 a 2560 px, clics y animación
 - [x] Constitución 1.86.0 en los dos repos y README
-- [ ] Publicar: primero el servidor y después la web
+- [x] Publicar: primero el servidor y después la web
