@@ -2012,6 +2012,65 @@ export interface AnalyticsMonths {
   series: AnalyticsMonthPoint[];
 }
 
+/** El periodo de «Pacientes e ingresos» (spec 084): desde el inicio, los últimos 30 o 90 días, o un mes. */
+export type PatientsPeriod = "all" | "30" | "90" | AnalyticsMonth;
+
+/** Lo de un negocio en un periodo de «Pacientes e ingresos» (spec 084). Sólo cuentas, nunca quién es cada paciente. */
+export interface PatientsFigures {
+  /** Pacientes que se registraron en el periodo, también los importados. */
+  registered: number;
+  /** Pacientes distintos con alguna cita atendida, y de ellos los que tuvieron una que no era la primera («Han vuelto»). */
+  attended: number;
+  returned: number;
+  /** De los atendidos, cuántos vinieron en el periodo 1 vez, 2 o 3, de 4 a 9, y 10 o más. */
+  visits: [number, number, number, number];
+  /** Citas sin las canceladas, y de ellas las reservadas desde la página. */
+  booked: number;
+  online: number;
+  completed: number;
+  noShow: number;
+  cancelled: number;
+  /** El precio de las citas atendidas, en la moneda del negocio. */
+  revenue: number;
+  /** Las citas atendidas de cada servicio y lo ganado con ellas, de más a menos. */
+  services: { name: string; completed: number; revenue: number }[];
+  /** Citas sin las canceladas, por día de la semana y hora de inicio (sólo las casillas con alguna). */
+  demand: { day: DayOfWeek; hour: number; appointments: number }[];
+}
+
+/** Un mes de un negocio en «Pacientes e ingresos» (spec 084). */
+export interface PatientsMonth {
+  month: AnalyticsMonth;
+  registered: number;
+  /** Los registrados hasta el final de ese mes. */
+  totalRegistered: number;
+  /** Pacientes atendidos en el mes: los que venían por primera vez y los que ya habían venido. */
+  firstTime: number;
+  returning: number;
+  completed: number;
+  revenue: number;
+}
+
+export interface BusinessPatients {
+  id: string;
+  name: string;
+  currency: string;
+  /** Todos sus pacientes registrados al preparar las cifras. */
+  registered: number;
+  /** Pacientes con una cita por venir, pendiente o confirmada. */
+  upcoming: number;
+  months: PatientsMonth[];
+  /** Las cifras del periodo pedido; null si ese periodo no se preparó. */
+  figures: PatientsFigures | null;
+}
+
+/** GET /api/admin/analytics/patients (spec 084): lo prepara el cron una vez al día. Sólo negocios activos. */
+export interface PatientsAnalytics {
+  computedAt: ISODateTime;
+  period: PatientsPeriod;
+  businesses: BusinessPatients[];
+}
+
 /** La parte de un negocio en la última foto de 30 días, para la tarjeta «Frente a su tipo» de su ficha. */
 export interface AdminBusinessAnalytics {
   computedAt: ISODateTime;

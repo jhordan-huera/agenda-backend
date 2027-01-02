@@ -1,6 +1,6 @@
 # Reporte: primeros pasos, pago en la consulta, Inicio y Reportes
 
-**Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Fecha**: 2026-12-30 · **Estado**: Terminada, sin publicar
+**Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Fecha**: 2026-12-30 · **Estado**: Terminada y publicada (2026-12-30, PR back #135, front #133)
 
 ## Qué se entregó
 

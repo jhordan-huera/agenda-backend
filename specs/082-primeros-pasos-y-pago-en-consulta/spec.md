@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/082-primeros-pasos-y-pago-en-consulta` (rama de trabajo: `dev`) · **Creada**: 2026-12-30
 
-**Estado**: Aprobada por el dueño del producto (2026-12-30: «crea el plan y procede por favor»); sin publicar
+**Estado**: Aprobada por el dueño del producto (2026-12-30: «crea el plan y procede por favor»); publicada (2026-12-30, PR back #135, front #133)
 
 **Repos**:
 - **agenda-backend:** la migración 077, los primeros pasos, el pago en la consulta y los tiempos máximos hacia la base.

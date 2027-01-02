@@ -14,6 +14,7 @@ GET /api
 GET /api/admin/activity/days
 GET /api/admin/analytics
 GET /api/admin/analytics/months
+GET /api/admin/analytics/patients
 GET /api/admin/audit-logs
 GET /api/admin/billing
 GET /api/admin/billing-accounts

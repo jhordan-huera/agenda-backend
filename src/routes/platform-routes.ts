@@ -7,6 +7,7 @@ import { adminCalendarService } from "../services/admin-calendar-service.ts";
 import { listAccountDays } from "../services/account-days.ts";
 import { listActivityDays } from "../services/activity-service.ts";
 import { adminService, platformService } from "../services/admin-service.ts";
+import { analyticsPatientsService } from "../services/analytics-patients.ts";
 import { analyticsService } from "../services/analytics-service.ts";
 import { adminBillingService } from "../services/billing-service.ts";
 import { appointmentPageService } from "../services/appointment-page-service.ts";
@@ -274,6 +275,11 @@ adminRoutes.get(
 adminRoutes.get(
   "/analytics/months",
   handle((req) => analyticsService.getMonths(req.ctx)),
+);
+// «Pacientes e ingresos» (spec 084), ?period=all|30|90|AAAA-MM: sólo cuentas por negocio, nunca quién es cada paciente.
+adminRoutes.get(
+  "/analytics/patients",
+  handle((req) => analyticsPatientsService.get(req.ctx, req.query)),
 );
 // El calendario de la plataforma (spec 035): sólo cifras por día, hora, negocio, agenda y estado; nunca
 // pacientes ni citas sueltas. Se calcula al abrirlo, con un rango de 42 días como mucho.

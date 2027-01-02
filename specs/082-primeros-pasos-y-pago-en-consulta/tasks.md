@@ -15,4 +15,4 @@
 - [X] T011b La animación de las tarjetas en todo /admin.
 - [X] T011 Recorrido de 280 a 2560 px, en claro y en oscuro.
 - [X] T012 Constitución, reporte y todas las pruebas.
-- [ ] T013 Publicar (cuando el dueño lo pida), con la migración antes.
+- [x] T013 Publicada el 2026-12-30 (PR back #135, front #133), con la migración 077 antes.
