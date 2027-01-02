@@ -2,7 +2,7 @@
 
 **Carpeta**: `specs/084-pacientes-e-ingresos` (rama de trabajo: `dev`) · **Creada**: 2027-01-01
 
-**Estado**: Aprobada por el dueño del producto (2027-01-01: «sí, hazlo así por favor»); terminada, sin publicar
+**Estado**: Aprobada por el dueño del producto (2027-01-01: «sí, hazlo así por favor»); publicada (2027-01-01, PR back #138, front #139)
 
 **Repos**: agenda-backend (las cifras y la ruta) y agenda-front (la pestaña).
 

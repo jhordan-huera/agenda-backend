@@ -383,7 +383,7 @@ Si una tiene un riesgo, se menciona como riesgo aceptado. Vigentes:
   volver a preparar un mes no bajan las cifras que salen de registros que se borran con el tiempo (la campana,
   la actividad): se avisa cuando faltan. Un negocio suspendido sale también de los meses pasados al leerlos. La
   salud y las ventas son de hoy: con un mes, se muestran las de 30 días con su aviso.
-- «Pacientes e ingresos» (spec 084, 2027-01-01) es la primera pestaña de la analítica: los pacientes registrados, los atendidos, los que han
+- El Resumen de la analítica (specs 084 y 085, 2027-01-01) lleva los pacientes y los ingresos: los pacientes registrados, los atendidos, los que han
   vuelto y lo ganado por cita, de todos los negocios o de uno, desde el inicio o en el periodo de la página. Sólo cuentas por negocio, nunca
   quién es cada paciente. «Ganado» es el precio de las citas atendidas del negocio, no lo que paga a Agenda360. La prepara el cron con la foto.
 - El informe mensual (spec 040, 2026-11-10): el día 1, desde las 8:00 de su hora, el propietario de cada
@@ -534,8 +534,10 @@ Tipos, validaciones, constantes y plantillas de email se editan sólo en agenda-
   tiene su frase para los lectores de pantalla, su ayuda con las cifras exactas y «Ver como tabla»; alto fijo y, al
   cambiar de periodo, la anterior queda hasta que llega la nueva. Desde el 2026-12-30, a pedido del dueño, todas las gráficas se animan al
   abrir la página, también las del negocio (`src/lib/chart-motion.ts`).
-- La analítica del super admin es un «Tablero compacto» (specs 066 y 081): las cifras clave en todas
-  las pestañas y tarjetas de la misma altura en cada fila, sin donas. Al abrir una pestaña las gráficas se mueven
+- La analítica del super admin tiene tres secciones (spec 085, 2027-01-01, a pedido del dueño): «Resumen», «Negocios» y «Salud y uso». El Resumen
+  es el «Pulso»: siempre en el oscuro de la paleta del panel, una sola gráfica grande que dibuja la cifra que se toca, acumulada día por día, y
+  lo demás debajo, sin cajas. «Negocios» y «Salud y uso» siguen como «Tablero compacto» (specs 066 y 081), con las cifras clave en «Negocios» y
+  tarjetas de la misma altura en cada fila, sin donas. Al abrir una pestaña las gráficas se mueven
   (las barras crecen desde su base y el panel entra con un fundido) y las cifras clave cuentan hasta su valor. Desde la spec 082 (2026-12-30),
   a pedido del dueño, las tarjetas de todo el panel del super admin entran igual al abrir cada página. Todo en menos de un segundo, nada al
   filtrar, buscar u ordenar y nada con `prefers-reduced-motion`. «Ver como tabla» va sólo donde las cifras no se ven escritas ni en una tabla de la misma
@@ -628,4 +630,4 @@ Reglas del flujo:
   aclara la redacción.
 - Las decisiones de producto nuevas (principio III) se añaden aquí cuando se toman.
 
-**Versión**: 1.86.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2027-01-01
+**Versión**: 1.87.0 | **Ratificada**: 2026-10-13 | **Última modificación**: 2027-01-01

@@ -122,6 +122,22 @@ ok(
 );
 ok(built.businesses.find((business) => business.id === Z.id)?.periods.all.completed === 1, "cada negocio, en su zona horaria");
 ok(!built.businesses.some((business) => business.id === S.id), "los suspendidos no están");
+ok(
+  same(a.days, [
+    ["2026-08-01", 1, 0, 0, 0],
+    ["2026-10-05", 1, 0, 0, 0],
+    ["2026-10-31", 0, 1, 30, 1],
+    ["2026-11-01", 1, 1, 30, 0],
+    ["2026-11-10", 1, 0, 0, 0],
+    ["2026-11-12", 0, 1, 200, 0],
+    ["2026-11-20", 0, 1, 30, 0],
+    ["2026-11-30", 1, 0, 0, 0],
+    ["2026-12-09", 0, 1, 0, 0],
+    ["2026-12-10", 1, 0, 0, 0],
+  ]),
+  "día por día: sin los que no tienen nada, y de hoy sólo los registros",
+  a.days,
+);
 
 console.log("La pasada del cron");
 ok((await refreshPatients({ now: NOW })) === "waiting", "sin la foto de hoy, espera");
@@ -135,6 +151,18 @@ await saveSnapshot(await buildSnapshot(30, TOMORROW), "2026-12-11");
 ok((await readPatients("all"))?.computedAt === NOW.toISOString(), "hasta la nueva preparación se ven las de ayer");
 await refreshPatients({ now: TOMORROW });
 ok(sql("select count(*) from analytics_snapshots where data ? 'patients'") === "1", "las de ayer se sueltan al preparar las de hoy");
+
+for (const period of ["all", "30", "90", "2026-10", "2026-11", "2026-12"] as const) {
+  const read = (await readPatients(period))!;
+  const b = read.businesses.find((business) => business.id === A.id)!;
+  const sum = [1, 2, 3, 4].map((index) => b.days.reduce((total, day) => total + Number(day[index]), 0));
+  const f = b.figures!;
+  ok(same(sum, [f.registered, f.completed, f.revenue, f.online]), `los días suman lo mismo que las cifras (${period})`, [sum, f, b.days, read.from, read.to]);
+}
+const range = (await readPatients("2026-11"))!;
+ok(range.from === "2026-11-01" && range.to === "2026-12-01" && (await readPatients("all"))!.from === "2026-08-01", "desde y hasta de cada periodo", range);
+sql("update analytics_snapshots set data = jsonb_set(data, '{patients,version}', '1') where data ? 'patients'");
+ok((await refreshPatients({ now: TOMORROW })) === "prepared", "una preparación de una versión anterior se vuelve a hacer");
 
 console.log("La ruta");
 const response = await admin("GET", "/admin/analytics/patients?period=2026-11");

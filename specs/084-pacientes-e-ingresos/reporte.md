@@ -1,6 +1,6 @@
 # Reporte: pacientes e ingresos en la analítica
 
-**Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Fecha**: 2027-01-01 · **Estado**: Terminada, sin publicar
+**Spec**: [spec.md](./spec.md) · **Plan**: [plan.md](./plan.md) · **Fecha**: 2027-01-01 · **Estado**: Terminada y publicada (2027-01-01, PR back #138, front #139)
 
 ## Qué se entregó
 

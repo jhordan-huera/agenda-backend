@@ -2,8 +2,8 @@ import { z } from "zod";
 import { authorizeSuperAdmin, parseInput, type RequestContext } from "../core/context.ts";
 import { many, one, pool, type Db } from "../core/db/pool.ts";
 import { DEFAULT_TIMEZONE } from "../shared/lib/constants/app.ts";
-import { addMonthsISO, getZonedNow } from "../shared/lib/time.ts";
-import type { BusinessPatients, PatientsAnalytics, PatientsFigures, PatientsMonth, PatientsPeriod } from "../shared/types/index.ts";
+import { addDaysISO, addMonthsISO, getZonedNow } from "../shared/lib/time.ts";
+import type { BusinessPatients, PatientsAnalytics, PatientsDay, PatientsFigures, PatientsMonth, PatientsPeriod } from "../shared/types/index.ts";
 import { windowParams, WINDOWS } from "./analytics-windows.ts";
 
 /**
@@ -15,8 +15,11 @@ import { windowParams, WINDOWS } from "./analytics-windows.ts";
  */
 
 /** Lo que se guarda de cada negocio: todos sus periodos. El nombre se lee al pedirlo. */
+/** Sube cuando cambia lo que se guarda: la próxima pasada del cron lo vuelve a preparar. 2 desde la spec 085 (`days`). */
+const PATIENTS_VERSION = 2;
 type StoredBusiness = Omit<BusinessPatients, "name" | "figures"> & { periods: Record<PatientsPeriod, PatientsFigures> };
 interface StoredPatients {
+  version: number;
   computedAt: string;
   businesses: StoredBusiness[];
 }
@@ -70,7 +73,7 @@ export async function buildPatients(now: Date = new Date(), db: Db = pool): Prom
       )
     )?.month ?? `${today.slice(0, 7)}-01`;
   const params = [...windowParams({ days: 30 }, now), first];
-  const [businesses, registered, counts, people, services, demand] = await Promise.all([
+  const [businesses, registered, counts, people, services, demand, days] = await Promise.all([
     many<{ id: string; currency: string; registered: number; upcoming: number }>(
       db,
       `with ${PERIODS}, ${VISITS}
@@ -143,6 +146,25 @@ export async function buildPatients(now: Date = new Date(), db: Db = pool): Prom
         order by 3, 4`,
       params,
     ),
+    // Con las mismas reglas que las cifras: las citas, hasta ayer; los registros, hasta hoy.
+    many<{ businessId: string; day: string; registered: number; completed: number; revenue: number; online: number }>(
+      db,
+      `with ${PERIODS},
+       x as (
+         select c.business_id, (c.created_at at time zone w.timezone)::date as day, 1 as registered, 0 as completed, 0::numeric as revenue, 0 as online
+           from clients c join active w on w.id = c.business_id where c.created_at <= $1::timestamptz
+         union all
+         select a.business_id, a.date, 0, (a.status = 'completed')::int, case when a.status = 'completed' then a.price else 0 end,
+                (a.status <> 'cancelled' and a.source = 'booking_page')::int
+           from appointments a join active w on w.id = a.business_id where a.date < w.today
+       )
+       select business_id as "businessId", day, sum(registered)::int as registered, sum(completed)::int as completed,
+              sum(revenue)::float8 as revenue, sum(online)::int as online
+         from x join p on p.id = x.business_id and p.key = 'all'
+        group by business_id, day having sum(registered + completed + online) > 0
+        order by day`,
+      params,
+    ),
   ]);
 
   const key = (row: Keyed) => `${row.businessId}:${row.period}`;
@@ -157,11 +179,18 @@ export async function buildPatients(now: Date = new Date(), db: Db = pool): Prom
   const peopleOf = byKey(people);
   const servicesOf = grouped(services);
   const demandOf = grouped(demand);
+  const daysOf = new Map<string, PatientsDay[]>();
+  for (const row of days) {
+    const own = daysOf.get(row.businessId) ?? [];
+    own.push([row.day, row.registered, row.completed, cents(row.revenue), row.online]);
+    daysOf.set(row.businessId, own);
+  }
 
   const months: string[] = [];
   for (let month = first; month <= today; month = addMonthsISO(month, 1)) months.push(month.slice(0, 7));
 
   return {
+    version: PATIENTS_VERSION,
     computedAt: now.toISOString(),
     businesses: businesses.map((business): StoredBusiness => {
       const figures = (period: PatientsPeriod): PatientsFigures => {
@@ -201,7 +230,7 @@ export async function buildPatients(now: Date = new Date(), db: Db = pool): Prom
           revenue: own.revenue,
         };
       });
-      return { ...business, months: series.reverse(), periods };
+      return { ...business, months: series.reverse(), days: daysOf.get(business.id) ?? [], periods };
     }),
   };
 }
@@ -214,8 +243,8 @@ export async function refreshPatients({ now = new Date(), force = false }: { now
   const day = getZonedNow(DEFAULT_TIMEZONE, now).date;
   const today = await one<{ ready: boolean }>(
     db,
-    "select data ? 'patients' as ready from analytics_snapshots where period_days = 30 and day = $1",
-    [day],
+    "select coalesce((data->'patients'->>'version')::int, 0) >= $2 as ready from analytics_snapshots where period_days = 30 and day = $1",
+    [day, PATIENTS_VERSION],
   );
   if (!today) return "waiting";
   if (today.ready && !force) return "ready";
@@ -232,6 +261,18 @@ const periodSchema = z
   .string({ error: "El periodo es all, 30, 90 o AAAA-MM." })
   .regex(/^(all|30|90|\d{4}-(0[1-9]|1[0-2]))$/, { error: "El periodo es all, 30, 90 o AAAA-MM." });
 
+/** Los días de un periodo en la hora de Ecuador: [from, to), y `until`, hasta dónde cuentan los registros (los de hoy también). */
+function rangeOf(period: PatientsPeriod, today: string, businesses: { days: PatientsDay[] }[]): { from: string; to: string; until: string } {
+  const until = addDaysISO(today, 2);
+  if (period === "30" || period === "90") return { from: addDaysISO(today, -Number(period)), to: today, until };
+  if (period !== "all") {
+    const end = addMonthsISO(`${period}-01`, 1);
+    return { from: `${period}-01`, to: end < today ? end : today, until: end };
+  }
+  const first = businesses.flatMap((business) => business.days.slice(0, 1).map(([day]) => day)).sort()[0];
+  return { from: first ?? today, to: today, until };
+}
+
 /** La última preparación, con las cifras de un solo periodo. Un negocio suspendido después sale al momento. */
 export async function readPatients(period: PatientsPeriod, db: Db = pool): Promise<PatientsAnalytics | null> {
   const row = await one<{ computedAt: string; businesses: BusinessPatients[] | null }>(
@@ -244,7 +285,18 @@ export async function readPatients(period: PatientsPeriod, db: Db = pool): Promi
               where period_days = 30 and data ? 'patients' order by day desc limit 1) s`,
     [period],
   );
-  return row ? { computedAt: row.computedAt, period, businesses: row.businesses ?? [] } : null;
+  if (!row) return null;
+  // Una preparación de antes de la spec 085 no trae los días.
+  const businesses = (row.businesses ?? []).map((business) => ({ ...business, days: business.days ?? [] }));
+  const today = getZonedNow(DEFAULT_TIMEZONE, new Date(row.computedAt)).date;
+  const { from, to, until } = rangeOf(period, today, businesses);
+  return {
+    computedAt: row.computedAt,
+    period,
+    from,
+    to,
+    businesses: businesses.map((business) => ({ ...business, days: business.days.filter(([day]) => day >= from && day < until) })),
+  };
 }
 
 export const analyticsPatientsService = {
